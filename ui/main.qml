@@ -1,6 +1,6 @@
 import QtQuick
-import QtCore
-import "Art.js" as Art
+import "Catalog.js" as Catalog
+import "Library.js" as Library
 import "Logic.js" as Logic
 
 // InkBloom: a coloring book for the reMarkable Paper Pro. An AppLoad app in QML only: no helper process,
@@ -12,43 +12,79 @@ Rectangle {
 
     // AppLoad calls these.
     signal close
-    function unloading() { store.sync() }
+    function unloading() { shelf.close() }
 
     // A fixed path: the tablet's own app, which hosts this one, may run without HOME.
     property url saveFile: "file:///home/root/.config/inkbloom/inkbloom.ini"
-    Settings { id: store; location: root.saveFile }
 
+    // AppLoad runs the app full screen or in a window of any size from 400 x 533, and may resize it at any time.
+    property real screenArea: Screen.width * Screen.height
     QtObject {
-        id: saves
-        function read(art, mode) { return Logic.parse(art, mode, store.value(Logic.saveKey(art.id, mode), "")) }
-        function write(art, mode, state) { store.setValue(Logic.saveKey(art.id, mode), Logic.text(state)); store.sync() }
-        function lastMode(art) { return store.value("last/" + art.id, "free") === "numbers" ? "numbers" : "free" }
-        function page() { const n = parseInt(store.value("gallery/page", 0)); return n > 0 && n < Art.PAGES.length ? n : 0 }
-        function turn(n) { store.setValue("gallery/page", n); store.sync() }
-        function remember(art, mode) { store.setValue("last/" + art.id, mode); store.sync() }
+        id: style
+        // The size of type and controls: 1 on the full Paper Pro. It shrinks more slowly than the window (by the
+        // square root) and not below 0.6, so a small window keeps readable text and targets for a finger.
+        readonly property real u: Math.max(0.6, Math.min(1, Math.sqrt(Math.min(Math.min(root.width, root.height) / 1620, Math.max(root.width, root.height) / 2160))))
+        readonly property real margin: 44 * u
+        readonly property real head: 112 * u
+        // In a window, AppLoad's resize handle takes all taps in the lower right 100 x 100 px.
+        readonly property real corner: root.width * root.height < 0.9 * root.screenArea ? 104 : 0
     }
 
-    // The page is laid out for 1620 x 2160 and scaled to the window.
-    Item {
-        id: stage
-        readonly property real u: Math.min(root.width / 1620, root.height / 2160)
-        property var art: null
-        property string mode: "free"
-        width: 1620 * u; height: 2160 * u
-        x: Math.round((root.width - width) / 2); y: Math.round((root.height - height) / 2)
-
-        Loader { anchors.fill: parent; sourceComponent: stage.art ? colorPage : galleryPage }
-        Component {
-            id: galleryPage
-            GalleryPage {
-                u: stage.u; app: saves
-                onOpen: (art, mode) => { saves.remember(art, mode); stage.mode = mode; stage.art = art }
-                onCloseApp: root.close()
-            }
-        }
-        Component {
-            id: colorPage
-            ColorPage { u: stage.u; app: saves; art: stage.art; mode: stage.mode; onBack: stage.art = null }
+    Store {
+        id: shelf
+        file: root.saveFile
+        // What several screens ask.
+        readonly property var categories: Catalog.CATEGORIES.map((c, i) => ({ title: c.title, cover: c.cover, drawings: Catalog.DRAWINGS.filter(d => d.category === i) }))
+        readonly property var collections: Catalog.COLLECTIONS.map(c => ({ title: c.title, cover: [c.ids[0], 750], drawings: Library.pick(c.ids, Catalog.byId) }))
+        readonly property var begunOnes: Library.find(Catalog.DRAWINGS, index, -1, Library.STARTED)
+        readonly property int begun: begunOnes.length
+        function progress(drawings) { return Logic.progress(drawings, d => Library.best(index, d.id)) }
+        function percent(d) { return Math.min(99, Math.floor(100 * Library.best(index, d.id) / d.areas)) }
+        function note(d) {
+            const n = Library.best(index, d.id)
+            return n === 0 ? d.areas + " areas" : n >= d.areas ? "finished" : n + " of " + d.areas
         }
     }
+    Component.onCompleted: { shelf.start(); show([{ screen: "home", page: 0 }]) }
+
+    // The way here, the first screen at the bottom. Back goes up one step and finds the step as it was left: its page
+    // and its filters. Every screen is built anew when it is entered, so progress and pictures are always up to date.
+    property var trail: []
+    // The step on top, in a plain object: a screen reads its own step once and never sees that of the next one.
+    readonly property var now: ({ step: null })
+    function show(way) {
+        stage.sourceComponent = null
+        trail = way; now.step = way[way.length - 1]
+        stage.sourceComponent = ({ home: homePage, picks: picksPage, drawings: shelfPage, color: colorPage, people: peoplePage, name: namePage })[now.step.screen]
+    }
+    function go(step) { show(trail.concat([step])) }
+    function back() { if (now.step.screen === "color") shelf.close(); if (trail.length > 1) show(trail.slice(0, -1)) }
+    function list(title, drawings, empty) { go({ screen: "drawings", title: title, drawings: drawings, empty: empty || "", page: 0, level: -1, state: -1 }) }
+    function openDrawing(id) { go({ screen: "color", drawing: id }) }
+    function find(what) {
+        if (what === "continue") openDrawing((Library.unfinished(shelf.index, Catalog.byId) || Catalog.byId[Catalog.COLLECTIONS[0].ids[0]]).id)
+        else if (what === "surprise") { const d = Library.surprise(Catalog.DRAWINGS, shelf.index, Math.random()); if (d) openDrawing(d.id); else list("All pictures", () => Catalog.DRAWINGS) }
+        else if (what === "picks") go({ screen: "picks", page: 0 })
+        else if (what === "favorites") { const ids = shelf.index.favorites; list("Favorites", () => Library.pick(ids, Catalog.byId), "No favorites yet. Tap the heart below a picture.") }
+        else if (what === "started") { const ids = Library.pick(shelf.index.recent, Catalog.byId).concat(shelf.begunOnes).filter((d, i, all) => all.indexOf(d) === i && shelf.begunOnes.indexOf(d) >= 0); list("Started", () => ids, "Nothing started yet. Pick a picture and color a bit.") }
+        else list("All pictures", () => Catalog.DRAWINGS)
+    }
+
+    Loader { id: stage; anchors.fill: parent; focus: true }
+    Component {
+        id: homePage
+        HomePage {
+            ui: style; store: shelf; view: root.now.step
+            onOpen: n => { const c = shelf.categories[n]; root.list(c.title, () => c.drawings) }
+            onFind: what => root.find(what)
+            onSwitchPerson: root.go({ screen: "people" })
+            onCloseApp: root.close()
+        }
+    }
+    Component { id: picksPage; PicksPage { ui: style; store: shelf; view: root.now.step; onOpen: n => { const c = shelf.collections[n]; root.list(c.title, () => c.drawings) } onBack: root.back() } }
+    Component { id: shelfPage; ShelfPage { ui: style; store: shelf; view: root.now.step; onOpen: id => root.openDrawing(id); onBack: root.back() } }
+    Component { id: colorPage; ColorPage { ui: style; app: shelf; art: shelf.art(root.now.step.drawing); mode: Library.mode(shelf.index, root.now.step.drawing); onBack: root.back() } }
+    // Another person starts at the first screen, so nothing of the one before stays in sight.
+    Component { id: peoplePage; PeoplePage { ui: style; store: shelf; onBack: root.back(); onChosen: root.show([{ screen: "home", page: 0 }]); onTypeName: id => root.go({ screen: "name", who: id }) } }
+    Component { id: namePage; NamePage { ui: style; store: shelf; who: root.now.step.who; onBack: root.back(); onDone: { if (who) root.back(); else root.show([{ screen: "home", page: 0 }]) } } }
 }

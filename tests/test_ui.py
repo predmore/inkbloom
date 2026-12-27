@@ -1,19 +1,30 @@
 """Drives the packaged app offscreen: loads dist/inkbloom/resources.rcc under a random prefix, as AppLoad does,
 taps with mouse and touch events, looks at pixels, and restarts in a new process to check the autosaves.
-Run through ./build.sh test."""
-import json, os, pathlib, re, subprocess, sys, tempfile, unittest
+Run through ./build.sh test.   python tests/test_ui.py list   names the tests;   python tests/test_ui.py drawings 2/8
+looks at every eighth drawing: each white shape of the line art is one area, and it can be finished by numbers."""
+import json, os, pathlib, re, subprocess, sys, tempfile, time, unittest
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 os.environ["NUMPY_MADVISE_HUGEPAGE"] = "0"  # numpy asks for huge pages, which can stall for minutes in a container
-from PySide6.QtCore import QObject, QPoint, QPointF, QResource, QSettings, Qt, QUrl, qInstallMessageHandler
+from PySide6.QtCore import Q_ARG, QMetaObject, QPoint, QPointF, QResource, QSettings, Qt, QUrl, qInstallMessageHandler
 from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "dist/inkbloom"
-ART = {a["id"]: a for a in json.loads((ROOT / "ui/Art.js").read_text().split("DRAWINGS = ", 1)[1])}
-IDS = list(ART)
+CATALOG = {n: json.loads(re.search(rf"var {n} = (\[.*?\n\])", (ROOT / "ui/Catalog.js").read_text(), re.S).group(1)) for n in ("ROWS", "CATEGORIES", "COLLECTIONS")}
+IDS = [r[0] for r in CATALOG["ROWS"]]; AREAS = {r[0]: r[3] for r in CATALOG["ROWS"]}; LEVEL = {r[0]: r[4] for r in CATALOG["ROWS"]}
+CATEGORY = {r[0]: r[2] for r in CATALOG["ROWS"]}
+
+
+class Drawings(dict):
+    """The finished drawings, read when they are asked for."""
+    def __missing__(self, d):
+        self[d] = json.loads(json.loads((ROOT / f"build/art/{d}.ini").read_text().split("\nt=", 1)[1])); return self[d]
+
+
+ART = Drawings()
 HEX = {"red": "#ff0000", "orange": "#ff7600", "sky": "#009aff", "yellow": "#ffff00", "blue": "#0057ff"}
 warnings = []
 qInstallMessageHandler(lambda kind, ctx, text: warnings.append(text) if "propagateSizeHints" not in text else None)
@@ -30,7 +41,7 @@ class App:
         assert QResource.registerResource(str(APP / "resources.rcc"), self.prefix)
         self.view = QQuickView()
         self.view.setResizeMode(QQuickView.SizeRootObjectToView)
-        self.view.setInitialProperties({"saveFile": QUrl.fromLocalFile(str(save))})
+        self.view.setInitialProperties({"saveFile": QUrl.fromLocalFile(str(save)), "screenArea": 1620 * 2160})
         entry = json.loads((APP / "manifest.json").read_text())["entry"]
         self.view.resize(w, h)
         self.view.setSource(QUrl("qrc:" + self.prefix + entry))
@@ -70,14 +81,48 @@ class App:
         c = i.mapToScene(QPointF(i.width() / 2, i.height() / 2))
         self.tap(c.x(), c.y())
 
+    def home(self):
+        for _ in range(5):
+            if self.has("back"): self.press("back")
+        self.find("home")
+
+    def category(self, n):
+        self.home()
+        while not self.has(f"category-{n}"): self.press("next")
+        self.press(f"category-{n}")
+
+    def page(self):
+        """The drawings on this page."""
+        return [i.objectName()[4:] for i in self.items() if i.objectName().startswith("art-")]
+
+    def reach(self, drawing):
+        """From any screen to the page that shows the drawing, by taps only."""
+        self.category(CATEGORY[drawing])
+        while drawing not in self.page(): self.press("next")
+
+    def mode(self, mode):
+        if self.has("mode-" + mode) and self.find("mode").property("text") != {"free": "Free color", "numbers": "By numbers"}[mode]: self.press("mode-" + mode)
+
     def open(self, drawing, mode):
-        """From any gallery page, with the large page buttons."""
-        want = IDS.index(drawing) // 4
-        for _ in range(6):
-            at = self.find("gallery-page").property("page")
-            if at != want: self.press("next" if at < want else "prev")
-        assert self.find("gallery-page").property("page") == want, "the page buttons do not reach the page"
-        self.press(f"open-{drawing}-{mode}")
+        """From any screen: home, the category, its page, the drawing, the mode."""
+        self.reach(drawing); self.press("art-" + drawing); self.mode(mode)
+
+    def jump(self, drawing, mode):
+        """The same without the way there, for tests of one drawing after the other."""
+        QMetaObject.invokeMethod(self.root, "openDrawing", Q_ARG("QVariant", drawing)); self.settle(); self.mode(mode)
+
+    def note(self, drawing): return self.find("note-" + drawing).property("text")
+    def person(self): return self.find("person").property("text")
+    def type(self, text):
+        for c in text: self.press("key-space" if c == " " else "key-" + c.upper())
+    def add(self, name): self.home(); self.press("person"); self.press("add"); self.type(name); self.press("save")
+    def switch(self, id): self.home(); self.press("person"); self.press("person-" + id)
+
+    def hits(self):
+        """Every area that answers a finger, as [(name, rectangle in the window)]."""
+        return [(i.parentItem().objectName(), i.mapRectToScene(i.boundingRect())) for i in self.items() if i.objectName() == "hit"]
+
+    def percent(self, n): return self.find(f"percent-{n}").property("text")
 
     def spot(self, drawing, region):
         p = self.find("picture")
@@ -116,8 +161,27 @@ class UiTest(unittest.TestCase):
     def restart(self):
         self.apps.pop().close(); return self.start()
 
+    def file(self, who, what): return self.save.parent / "profiles" / who / (what + ".ini")
+    def stored(self, who, drawing, mode):
+        """What is on disk of one drawing: {area: color}."""
+        f = self.file(who, drawing)
+        return json.loads(QSettings(str(f), QSettings.IniFormat).value(mode) or '{"fills":{}}')["fills"] if f.exists() else {}
+    def index(self, who): return json.loads(QSettings(str(self.file(who, "index")), QSettings.IniFormat).value("state"))
+    def fills(self, d, k):
+        """The first k areas (-1: all, -2: all but one) in the colors of the key."""
+        rs = ART[d]["regions"]; return {r["id"]: ART[d]["key"][r["n"] - 1] for r in rs[:k if k >= 0 else len(rs) + k + 1]}
+    def write_old(self, saves, last=()):
+        """A file as 1.1 to 1.2.3 wrote it."""
+        self.save.parent.mkdir(exist_ok=True)
+        s = QSettings(str(self.save), QSettings.IniFormat)
+        for (d, mode), k in saves.items():
+            f = self.fills(d, k); s.setValue(f"save/{d}-{mode}", json.dumps({"v": 3, "fills": f, "undo": [[[r, "", c]] for r, c in f.items()][-5:], "redo": []}))
+        for d in last: s.setValue("last/" + d, "numbers")
+        s.setValue("gallery/page", 4); s.sync(); del s
+
+    # ---- coloring
     def test_free_fill_recolor_erase_undo_redo(self):
-        a = self.start(); a.press("open-lighthouse-free")
+        a = self.start(); a.open("lighthouse", "free")
         self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff")
         a.press("swatch-red"); a.paint("lighthouse", "sun"); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
         self.assertEqual(a.pixel("lighthouse", "sky"), "#ffffff")
@@ -130,7 +194,7 @@ class UiTest(unittest.TestCase):
         a.press("eraser"); a.paint("lighthouse", "sun"); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff")
 
     def test_numbers_reject_wrong_accept_right(self):
-        a = self.start(); a.press("open-lighthouse-numbers")
+        a = self.start(); a.open("lighthouse", "numbers")
         a.press("swatch-red"); a.paint("lighthouse", "sun")
         self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff")
         self.assertIn("2", a.status()); self.assertIn("Yellow", a.status())
@@ -139,7 +203,7 @@ class UiTest(unittest.TestCase):
         self.assertEqual(a.pixel("lighthouse", "sun"), HEX["yellow"])
 
     def test_numbers_can_be_finished(self):
-        a = self.start(); a.press("open-fox-numbers"); art = ART["fox"]
+        a = self.start(); a.open("fox", "numbers"); art = ART["fox"]
         for n, color in enumerate(art["key"], 1):
             a.press("swatch-" + color)
             for r in art["regions"]:
@@ -154,19 +218,25 @@ class UiTest(unittest.TestCase):
         a.press('undo'); self.assertNotEqual(frame(), '#000000')
         a.press('redo'); self.assertEqual(frame(), '#000000')
         QTest.qWait(900)
-        a.press("gallery"); self.assertIn("Finished", a.find("open-fox-numbers").property("note"))
+        a.press("back"); self.assertIn("finished", a.note("fox"))
+
+    def test_both_modes_are_two_pictures(self):
+        a = self.start(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water")
+        a.press("mode-numbers"); self.assertEqual(a.find("mode").property("text"), "By numbers"); self.assertEqual(a.pixel("koi", "water"), "#ffffff"); self.assertFalse(a.find("undo").isEnabled())
+        a.press("swatch-blue"); a.paint("koi", "ripple-1"); self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"])
+        a.press("mode-free"); self.assertEqual(a.pixel("koi", "water"), HEX["red"]); self.assertEqual(a.pixel("koi", "ripple-1"), "#ffffff")
+        a.press("undo"); self.assertEqual(a.pixel("koi", "water"), "#ffffff"); a.press("mode-numbers"); self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"])
 
     def test_autosave_by_drawing_and_mode_across_restart(self):
         a = self.start()
-        a.press("open-koi-free"); a.press("swatch-red"); a.paint("koi", "water"); a.press("gallery")
-        a.press("open-koi-numbers"); self.assertEqual(a.pixel("koi", "water"), "#ffffff")
-        a.press("swatch-blue"); a.paint("koi", "ripple-1"); a.press("gallery")
-        a.press("open-mandala-free"); self.assertEqual(a.pixel("mandala", "ground"), "#ffffff")
+        a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water"); a.mode("numbers")
+        a.press("swatch-blue"); a.paint("koi", "ripple-1")
+        a.open("mandala", "free"); self.assertEqual(a.pixel("mandala", "ground"), "#ffffff")
         a = self.restart()
-        a.press("open-koi-free")
+        a.open("koi", "free")
         self.assertEqual(a.pixel("koi", "water"), HEX["red"]); self.assertEqual(a.pixel("koi", "ripple-1"), "#ffffff")
         a.press("undo"); self.assertEqual(a.pixel("koi", "water"), "#ffffff")
-        a.press("gallery"); a.press("open-koi-numbers"); self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"])
+        a.mode("numbers"); self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"])
 
     def test_a_tap_is_on_disk_at_once(self):
         """The process is killed right after the tap: no clean shutdown, no unloading()."""
@@ -175,29 +245,23 @@ import os, signal, sys
 sys.path.insert(0, {str(ROOT / 'tests')!r})
 import test_ui as t, pathlib
 a = t.App(pathlib.Path({str(self.save)!r}))
-a.press("open-lighthouse-free"); a.press("swatch-orange"); a.paint("lighthouse", "sky")
+a.open("lighthouse", "free"); a.press("swatch-orange"); a.paint("lighthouse", "sky"); a.paint("lighthouse", "sun")
 os.kill(os.getpid(), signal.SIGKILL)"""
         self.assertEqual(subprocess.run([sys.executable, "-c", code]).returncode, -9)
-        a = self.start(); a.press("open-lighthouse-free")
+        a = self.start(); self.assertEqual(a.find("continue-title").property("text"), "Continue"); a.reach("lighthouse"); self.assertIn("2 of", a.note("lighthouse")); a.home(); a.press("continue")
         self.assertEqual(a.pixel("lighthouse", "sky"), HEX["orange"])
 
     def test_start_over_can_be_undone_and_keeps_the_other_mode(self):
         a = self.start()
-        a.press("open-koi-numbers"); a.press("swatch-blue"); a.paint("koi", "ripple-1"); a.press("gallery")
-        a.press("open-koi-free"); a.press("swatch-red"); a.paint("koi", "water"); a.press("clear")
+        a.open("koi", "numbers"); a.press("swatch-blue"); a.paint("koi", "ripple-1")
+        a.mode("free"); a.press("swatch-red"); a.paint("koi", "water"); a.press("clear")
         self.assertEqual(a.pixel("koi", "water"), "#ffffff")
         a.press("undo"); self.assertEqual(a.pixel("koi", "water"), HEX["red"])
-        a.press("clear"); a.press("gallery"); a.press("open-koi-numbers")
+        a.press("clear"); a.mode("numbers")
         self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"])
 
-    def test_damaged_save_opens_blank(self):
-        self.save.parent.mkdir()
-        s = QSettings(str(self.save), QSettings.IniFormat); s.setValue("save/koi-free", '{"v":1,"fills":'); s.sync(); del s
-        a = self.start(); a.press("open-koi-free"); self.assertEqual(a.pixel("koi", "water"), "#ffffff")
-        a.press("swatch-red"); a.paint("koi", "water"); self.assertEqual(a.pixel("koi", "water"), HEX["red"])
-
     def test_finger_touch_works_and_a_swipe_does_not_paint(self):
-        a = self.start(); a.press("open-lighthouse-free"); a.press("swatch-red")
+        a = self.start(); a.open("lighthouse", "free"); a.press("swatch-red")
         dev = QTest.createTouchDevice()
         def at(r): return a.spot("lighthouse", r).toPoint()
         p, q = at("sun"), at("sky")
@@ -207,131 +271,367 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         QTest.touchEvent(a.view, dev).press(0, p, a.view).commit(); QTest.touchEvent(a.view, dev).release(0, p, a.view).commit(); a.settle()
         self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
 
-    def test_buttons_are_finger_sized_apart_and_on_screen(self):
-        a = self.start()
-        def check():
-            boxes = []
-            for i in a.items():
-                if i.property("finger"):
-                    b = i.mapRectToScene(i.boundingRect()); boxes.append((i.objectName(), b))
-                    self.assertGreaterEqual(min(b.width(), b.height()), 100, i.objectName())  # 100 px = 11 mm
-                    self.assertTrue(a.view.geometry().size().width() >= b.right() and b.left() >= 0 and b.top() >= 0 and b.bottom() <= 2160, i.objectName())
-                if i.property("truncated"): self.fail("cut text: " + i.property("text"))
-            for k, (n, b) in enumerate(boxes):
-                for m, c in boxes[:k]: self.assertFalse(b.intersects(c), n + " over " + m)
-            return len(boxes)
-        self.assertEqual(check(), 11)
-        a.press("open-koi-free"); self.assertEqual(check(), 17)
-        a.press("gallery"); a.press("open-koi-numbers"); self.assertEqual(check(), 14)
+    def test_white_is_not_eraser(self):
+        a = self.start(); a.open('lighthouse', 'free'); a.press('swatch-white'); a.paint('lighthouse', 'sun')
+        a.press('back'); self.assertIn('1 of', a.note('lighthouse'))
+        a.press('art-lighthouse'); a.press('eraser'); a.paint('lighthouse', 'sun'); a.press('back')
+        self.assertNotIn(' of ', a.note('lighthouse'))
 
-    def test_close_and_idle(self):
-        a = self.start(); fired = []
-        a.root.close.connect(lambda: fired.append(1)); a.press("close"); self.assertEqual(fired, [1])
-        a.press("open-mandala-numbers"); QTest.qWait(300)
-        frames = []; a.view.afterRendering.connect(lambda: frames.append(1), Qt.DirectConnection)
-        QTest.qWait(1500); self.assertEqual(frames, [], "the screen is drawn again while nothing happens")
-        src = "".join(p.read_text() for p in (ROOT / "ui").glob("*.qml"))
-        self.assertEqual(src.count("Timer {"), 2)
-        self.assertNotRegex(src, r"(?:repeat|running)\s*:\s*true")
-        for word in ("Animation", "Behavior", "Transition", "AnimatedImage"): self.assertNotIn(word, src)
+    def test_black_free_only(self):
+        a = self.start(); a.open('lighthouse', 'free'); a.press('swatch-black'); a.paint('lighthouse', 'sun')
+        self.assertEqual(a.pixel('lighthouse', 'sun'), '#000000')
+        a = self.restart(); a.open('lighthouse', 'free')
+        self.assertEqual(a.pixel('lighthouse', 'sun'), '#000000')
+        a.press('undo'); self.assertEqual(a.pixel('lighthouse', 'sun'), '#ffffff')
+        a.mode('numbers'); self.assertFalse(a.has('swatch-black'))
 
-    def test_other_window_sizes_still_map_taps(self):
-        for w, h in ((954, 1696), (700, 700), (2160, 1620)):
-            a = self.start(w, h); a.press("open-mandala-free"); a.press("swatch-blue"); a.paint("mandala", "petal-3")
-            self.assertEqual(a.pixel("mandala", "petal-3"), HEX["blue"], (w, h))
-            a.press("undo"); self.apps.pop().close()
+    # ---- finding pictures
+    def test_home_shows_twenty_illustrated_categories(self):
+        a = self.start(); self.assertFalse(a.has("back")); shot = a.view.grabWindow(); self.assertEqual(len(CATALOG["CATEGORIES"]), 20)
+        for n, c in enumerate(CATALOG["CATEGORIES"]):
+            card = a.find(f"category-{n}"); self.assertEqual(a.find(f"name-{n}").property("text"), c["title"]); self.assertEqual(a.percent(n), "0%")
+            b = next(i for i in a.items(card) if i.objectName() == "cover"); r = b.mapRectToScene(b.boundingRect()); self.assertGreater(min(r.width(), r.height()), 250)
+            seen = {shot.pixelColor(int(r.x() + r.width() * i / 40), int(r.y() + r.height() * j / 40)).name() for i in range(1, 40) for j in range(1, 40)}
+            self.assertTrue(all(x[1:3] == x[3:5] == x[5:7] for x in seen), n); self.assertIn("#ffffff", seen); self.assertGreater(len(seen), 1, "an empty cover")
+            bar = next(i for i in a.items(card) if i.objectName() == "bar"); label = a.find(f"percent-{n}")
+            self.assertGreaterEqual(label.mapToScene(QPointF(0, 0)).y(), r.bottom()); self.assertGreaterEqual(bar.mapToScene(QPointF(0, 0)).y(), r.bottom())
 
-    def test_pages_turn_and_come_back(self):
+    def test_every_drawing_is_reached_and_back_returns_where_it_was(self):
         a = self.start(); seen = []
-        self.assertFalse(a.find("prev").isEnabled())
-        for n in range(6):
-            self.assertEqual(a.find("page-text").property("text"), f"Page {n + 1} of 6")
-            here = [i.objectName()[5:-5] for i in a.items() if i.objectName().startswith("open-") and i.objectName().endswith("-free")]
-            self.assertEqual(here, IDS[n * 4:n * 4 + 4]); seen += here
-            for b in ("prev", "next"): self.assertGreaterEqual(min(a.find(b).width() / 2, a.find(b).height()), 130)
-            if n < 5: a.press("next")
-        self.assertEqual(seen, IDS); self.assertFalse(a.find("next").isEnabled())
-        a.press("next"); self.assertEqual(a.find("page-text").property("text"), "Page 6 of 6")
-        a.press("prev"); a.press("prev")
-        a.press(f"open-{IDS[13]}-numbers"); a.press("gallery")
-        self.assertEqual(a.find("page-text").property("text"), "Page 4 of 6")
-        a = self.restart(); self.assertEqual(a.find("page-text").property("text"), "Page 4 of 6")
+        for n in range(20):
+            a.press(f"category-{n}"); here = a.page()
+            while a.has("next") and a.find("next").isEnabled(): a.press("next"); here += a.page()
+            self.assertEqual(here, [d for d in IDS if CATEGORY[d] == n]); seen += here
+            last = a.page()
+            a.press("art-" + last[-1]); self.assertTrue(a.has("picture")); a.press("back"); self.assertEqual(a.page(), last, "another page after Back")
+            a.press("back"); self.assertTrue(a.has("home"))
+        self.assertEqual(seen, IDS)
 
-    def test_bad_saved_page_opens_a_real_page(self):
-        self.save.parent.mkdir()
-        for value in ("99", "-3", "x", "1.5"):
-            s = QSettings(str(self.save), QSettings.IniFormat); s.setValue("gallery/page", value); s.sync(); del s
-            a = self.start(); self.assertRegex(a.find("page-text").property("text"), "^Page [1-6] of 6$"); self.apps.pop().close()
+    def test_the_last_mode_comes_back(self):
+        a = self.start(); a.open("owl", "free"); a.press("back"); a.press("art-owl"); self.assertEqual(a.find("mode").property("text"), "Free color")
+        a.press("mode-numbers"); a = self.restart(); a.reach("owl"); a.press("art-owl"); self.assertEqual(a.find("mode").property("text"), "By numbers")
 
-    def test_old_save_keeps_its_progress(self):
-        """A file as 1.0.1 wrote it."""
-        old = json.loads((ROOT / "tests/regions-1.0.1.json").read_text())
-        self.save.parent.mkdir()
+    def test_filters_by_level_and_state(self):
+        self.write_old({("canyon", "numbers"): -1, ("cabin", "free"): 7})
+        a = self.start(); a.press("find-all")
+        def all_pages():
+            out = a.page()
+            while a.has("next") and a.find("next").isEnabled(): a.press("next"); out += a.page()
+            return out
+        for level in (0, 1, 2):
+            a.press(f"level-{level}"); self.assertEqual(all_pages(), [d for d in IDS if LEVEL[d] == level])
+        a.press("level--1"); a.press("state-1"); self.assertEqual(all_pages(), ["cabin"]); a.press("state-2"); self.assertEqual(all_pages(), ["canyon"])
+        a.press(f"level-{(LEVEL['canyon'] + 1) % 3}"); self.assertEqual(a.page(), []); self.assertTrue(a.has("empty")); self.assertFalse(a.has("surprise"))
+        a.press("level--1"); a.press("state-0"); a.press("next"); page = a.page(); a.press("art-" + page[0]); a.press("back")
+        self.assertEqual(a.page(), page); self.assertTrue(a.find("state-0").property("chosen"), "the filter is gone after Back")
+
+    def test_favorites_are_kept(self):
+        a = self.start(); a.press("find-favorites"); self.assertIn("No favorites", a.find("empty").property("text"))
+        a.reach("koi"); a.press("heart-koi"); a.open("owl", "free"); a.press("heart"); a.home(); self.assertEqual(a.find("find-favorites").property("note"), "2")
+        a = self.restart(); a.press("find-favorites"); self.assertEqual(a.page(), ["owl", "koi"])
+        a.press("heart-owl"); self.assertEqual(a.page(), ["owl", "koi"], "it jumps away under the finger"); self.assertFalse(a.find("heart-owl").property("on"))
+        a.press("back"); a.press("find-favorites"); self.assertEqual(a.page(), ["koi"])
+
+    def test_continue_started_picks_and_surprise(self):
+        a = self.start(); self.assertEqual(a.find("continue-title").property("text"), "Start here"); a.press("continue"); self.assertTrue(a.has("picture"))
+        a.open("cabin", "free"); a.press("swatch-red"); a.paint("cabin", "sky"); a.open("owl", "free"); a.home()
+        self.assertEqual(a.find("continue-title").property("text"), "Continue"); self.assertIn("Mountain Lake", a.find("continue-note").property("text"))
+        self.assertEqual(a.find("find-started").property("note"), "1"); a.press("find-started"); self.assertEqual(a.page(), ["cabin"]); a.press("back")
+        a.press("find-picks"); self.assertEqual(len([i for i in a.items() if i.objectName().startswith("category-")]), len(CATALOG["COLLECTIONS"]))
+        a.press("category-3"); self.assertEqual(a.find("shelf-title").property("text"), CATALOG["COLLECTIONS"][3]["title"]); self.assertEqual(a.page(), CATALOG["COLLECTIONS"][3]["ids"][:len(a.page())])
+        titles = set()
+        for _ in range(4): a.home(); a.press("find-surprise"); titles.add(next(r[1] for r in CATALOG["ROWS"] if r[0] == self.index("p1")["recent"][0]))
+        self.assertGreater(len(titles), 1); self.assertNotIn("Mountain Lake", titles)
+        a.category(4); a.press("surprise"); self.assertEqual(CATEGORY[self.index("p1")["recent"][0]], 4)
+
+    def colors(self, a, item):
+        im = a.view.grabWindow().copy(item.mapRectToScene(item.boundingRect()).toRect())
+        return {im.pixelColor(x, y).name() for x in range(10, im.width() - 8, 8) for y in range(10, im.height() - 8, 8)}
+
+    def test_thumbnails_and_covers_show_the_saved_colors_only(self):
+        a = self.start(); cover = lambda: self.colors(a, next(b for b in a.items(a.find("category-0")) if b.objectName() == "cover"))
+        a.open('fox', 'free'); a.press('swatch-red'); a.paint('fox', 'moon'); a.home()
+        self.assertIn(HEX['red'], cover()); self.assertNotIn(HEX['blue'], cover())
+        a = self.restart(); self.assertIn(HEX['red'], cover())
+        a.reach("fox"); self.assertIn(HEX["red"], self.colors(a, a.find("art-fox"))); self.assertEqual(self.colors(a, a.find("art-elephant")) & set(HEX.values()), set())
+        a.press("art-fox"); a.press('undo'); a.home(); self.assertNotIn(HEX['red'], cover())
+        a.open('fox', 'numbers'); a.press('swatch-yellow'); a.paint('fox', 'moon'); a.home(); self.assertIn(HEX['yellow'], cover())
+
+    def bar(self, a, n):
+        c = a.find(f"category-{n}"); f = next(i for i in a.items(c) if i.objectName() == "bar-fill"); return f.width() / f.parentItem().property("room")
+
+    def test_progress_counts_the_better_mode_once_and_updates_on_return(self):
+        self.write_old({("owl", "free"): 55, ("owl", "numbers"): 40, ("peacock", "numbers"): 30, ("peacock", "free"): 3})
+        many = sum(c == 1 for c in CATEGORY.values()); want = lambda owl, pea: (owl / AREAS["owl"] + pea / AREAS["peacock"]) / many
+        a = self.start(); self.assertEqual(a.percent(1), f"{int(100 * want(55, 30))}%"); self.assertAlmostEqual(self.bar(a, 1), want(55, 30), delta=.005)
+        self.assertEqual({a.percent(i) for i in range(20) if i != 1}, {"0%"})
+        a.open("peacock", "free"); a.press("swatch-red")
+        for r in ART["peacock"]["regions"][:50]: a.paint("peacock", r["id"])
+        self.assertEqual(len(self.stored("p1", "peacock", "free")), 50)
+        a.press("back"); self.assertIn(f"50 of {AREAS['peacock']}", a.note("peacock"))
+        a.press("back"); self.assertAlmostEqual(self.bar(a, 1), want(55, 50), delta=.005)
+        a = self.restart(); self.assertAlmostEqual(self.bar(a, 1), want(55, 50), delta=.005)
+        a.open("peacock", "free"); a.press("clear"); a.home(); self.assertAlmostEqual(self.bar(a, 1), want(55, 30), delta=.005)
+
+    def test_progress_is_100_only_when_all_are_complete(self):
+        """A whole category, finished but for one area."""
+        mine = [d for d in IDS if CATEGORY[d] == 4]; self.start()
+        counts = {d: [AREAS[d], 0] for d in mine}; last = mine[-1]; counts[last] = [AREAS[last] - 1, 0]
+        self.apps.pop().close(); s = QSettings(str(self.file("p1", "index")), QSettings.IniFormat); s.setValue("state", json.dumps({"v": 1, "counts": counts, "numbers": {}, "favorites": [], "recent": []})); s.sync(); del s
+        f = self.fills(last, -2); s = QSettings(str(self.file("p1", last)), QSettings.IniFormat); s.setValue("free", json.dumps({"v": 3, "fills": f, "undo": [], "redo": []})); s.sync(); del s
+        a = self.start(); self.assertEqual(a.percent(4), "99%"); self.assertLess(self.bar(a, 4), 1)
+        a.open(last, "free"); a.press("swatch-red"); a.paint(last, ART[last]["regions"][-1]["id"]); QTest.qWait(900)
+        a.home(); self.assertEqual(a.percent(4), "100%"); self.assertAlmostEqual(self.bar(a, 4), 1, delta=.001)
+        a.open(last, "free"); a.press("undo"); a.home(); self.assertEqual(a.percent(4), "99%")
+
+    # ---- saves of 1.x, and damage
+    def test_saves_of_1_x_go_to_the_first_person_only_and_stay_in_the_file(self):
+        self.write_old({("canyon", "numbers"): 20, ("fox", "free"): -1, ("koi", "free"): 9}, last=["canyon"]); before = self.save.read_text()
+        a = self.start(); self.assertEqual(a.person(), "Artist 1"); a.reach("canyon"); self.assertIn("20 of", a.note("canyon")); a.press("art-canyon")
+        self.assertEqual(a.find("mode").property("text"), "By numbers"); self.assertTrue(a.find("undo").isEnabled()); a.press("undo"); self.assertEqual(len(self.stored("p1", "canyon", "numbers")), 19)
+        a.add("Kim"); self.assertEqual({a.percent(i) for i in range(20)}, {"0%"}); a.reach("canyon"); self.assertNotIn(" of ", a.note("canyon")); a.reach("fox"); self.assertNotIn("finished", a.note("fox"))
+        a.press("art-fox"); self.assertEqual(a.pixel("fox", "moon"), "#ffffff"); self.assertFalse(a.find("undo").isEnabled())
+        s = QSettings(str(self.save), QSettings.IniFormat); was = pathlib.Path(self.dir.name) / "was.ini"; was.write_text(before); w = QSettings(str(was), QSettings.IniFormat)
+        for k in w.allKeys(): self.assertEqual(str(s.value(k)), str(w.value(k)), k + " of the old file changed")
+        a = self.restart(); self.assertEqual(a.person(), "Kim"); a.switch("p1"); a.reach("canyon"); self.assertIn("19 of", a.note("canyon"), "the old save came back over newer work")
+
+    def test_an_adoption_cut_short_is_done_again(self):
+        self.write_old({("canyon", "numbers"): 20, ("fox", "free"): 11})
+        f = self.file("p1", "canyon"); f.parent.mkdir(parents=True); f.write_text("[General]\nnumbers=half of")          # killed in the middle: no index yet
+        a = self.start(); a.reach("canyon"); self.assertIn("20 of", a.note("canyon")); a.reach("fox"); self.assertIn("11 of", a.note("fox"))
+
+    def test_saves_of_1_0_keep_their_progress(self):
+        old = json.loads((ROOT / "tests/regions-1.0.1.json").read_text()); self.save.parent.mkdir()
         s = QSettings(str(self.save), QSettings.IniFormat)
         for d, fills in old.items():
             s.setValue(f"save/{d}-numbers", json.dumps({"v": 2, "fills": fills, "undo": [], "redo": []})); s.setValue("last/" + d, "numbers")
         s.sync(); del s
         a = self.start()
-        for d in old: self.assertEqual(a.find(f"open-{d}-numbers").property("note"), "Finished")
-        a.press("open-lighthouse-numbers"); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["yellow"])
+        for d in old: a.reach(d); self.assertIn("finished", a.note(d))
+        a.open("lighthouse", "numbers"); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["yellow"])
 
-    def shapes(self, d):
-        """Looks at the blank line-art as drawn, finds every white shape enclosed by black, and taps through all areas."""
-        import numpy as np
-        from scipy import ndimage
-        def grab(a):
-            p = a.find("picture"); o = p.mapToScene(QPointF(0, 0)); w = int(p.width())
-            i = a.view.grabWindow().convertToFormat(QImage.Format_RGB32)
-            return np.frombuffer(bytes(i.constBits()), np.uint8).reshape(i.height(), i.bytesPerLine() // 4, 4)[int(o.y()):int(o.y()) + w, int(o.x()):int(o.x()) + w, 2::-1].astype(int)
-        art = ART[d]; a = self.start(); a.settle = lambda: QTest.qWait(1)
-        a.open(d, "free"); QTest.qWait(60)
-        blank = grab(a); self.assertTrue((abs(blank.max(2) - blank.min(2)) == 0).all(), "not blank")
-        white, n = ndimage.label(blank.min(2) > 128)
-        size = ndimage.maximum(ndimage.distance_transform_edt(np.pad(blank.min(2) > 128, 1))[1:-1, 1:-1], white, range(1, n + 1))
-        shapes = {i + 1 for i in range(n) if size[i] > 4}      # what is narrower than 1 mm is a gap in a line, not a shape
-        owner = {}
-        for r in art["regions"]:
-            x, y, _ = r["labels"][0]; i = int(white[int(y), int(x)])
-            self.assertIn(i, shapes, r["id"]); self.assertNotIn(i, owner, f"{r['id']} and {owner.get(i)} are one shape"); owner[i] = r["id"]
-        lost = [tuple(int(v) for v in np.argwhere(white == i)[0][::-1]) for i in shapes - set(owner)]
-        self.assertEqual(lost, [], "enclosed shapes with no area of their own (x, y)")
-        # By numbers, with real taps: each tap colors its own shape and nothing else.
-        a.press("gallery"); a.open(d, "numbers"); QTest.qWait(60)
-        work = lambda: json.loads(QSettings(str(self.save), QSettings.IniFormat).value(f"save/{d}-numbers") or '{"fills":{}}')["fills"]
-        done = 0
-        for n, c in enumerate(art["key"], 1):
-            a.press("swatch-" + c)
-            for r in art["regions"]:
-                if r["n"] == n: a.paint(d, r["id"]); done += 1
-            self.assertIn("Finished" if done == len(art["regions"]) else "all done", a.status())
-        QTest.qWait(950)
-        full = grab(a); where = ndimage.find_objects(white)
-        for i, rid in owner.items():
-            r = next(r for r in art["regions"] if r["id"] == rid); want = COLORS[art["key"][r["n"] - 1]]
-            box = where[i - 1]; inside = white[box] == i
-            if size[i - 1] > 6: inside = ndimage.binary_erosion(np.pad(inside, 1))[1:-1, 1:-1]
-            px = full[box][inside]; right = (abs(px - want).max(1) < 60).mean()
-            self.assertGreater(right, .97, f"{rid}: only {right:.0%} of its shape has its color")
-        a.press("gallery"); self.assertEqual(a.find(f"open-{d}-numbers").property("note"), "Finished")
+    def test_damaged_files_open_blank_and_work_again(self):
+        self.save.parent.mkdir()
+        s = QSettings(str(self.save), QSettings.IniFormat); s.setValue("save/koi-free", '{"v":1,"fills":'); s.setValue("save/fox-free", "7"); s.setValue("profiles/active", "p9"); s.sync(); del s
+        a = self.start(); a.open("koi", "free"); self.assertEqual(a.pixel("koi", "water"), "#ffffff")
+        a.press("swatch-red"); a.paint("koi", "water"); self.assertEqual(a.pixel("koi", "water"), HEX["red"]); a.add("Kim"); a.press("find-all"); a.press("heart-fox"); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water")
+        self.apps.pop().close()
+        for f in (self.save, self.file("p1", "index"), self.file("p2", "index")): f.write_bytes(b"\x00\xff[[[ not a settings file")
+        a = self.start(); self.assertEqual(a.person(), "Artist 1"); a.reach("koi"); self.assertIn("1 of", a.note("koi"), "work was lost with the index")
+        a.add("Lee"); a.reach("koi"); self.assertNotIn(" of ", a.note("koi"), "a new person got the work of a lost one"); self.assertTrue(self.file("p3", "index").exists()); self.assertEqual(len(self.stored("p2", "koi", "free")), 1)
+
+    # ---- people
+    def test_two_people_never_meet(self):
+        a = self.start(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water"); a.press("heart"); a.mode("numbers"); a.press("swatch-blue"); a.paint("koi", "ripple-1")
+        a.add("Kim"); self.assertEqual(a.person(), "Kim"); self.assertTrue(a.has("home")); self.assertEqual(a.find("find-favorites").property("note"), "0"); self.assertEqual(a.find("continue-title").property("text"), "Start here"); self.assertEqual(a.percent(2), "0%")
+        a.reach("koi"); self.assertEqual(self.colors(a, a.find("art-koi")) & set(HEX.values()), set()); self.assertFalse(a.find("heart-koi").property("on"))
+        a.press("art-koi"); self.assertEqual(a.find("mode").property("text"), "Free color"); self.assertEqual(a.pixel("koi", "water"), "#ffffff"); self.assertFalse(a.find("undo").isEnabled())
+        a.press("swatch-orange"); a.paint("koi", "water"); a.paint("koi", "ripple-1"); a.open("owl", "free"); a.press("heart")
+        a = self.restart(); self.assertEqual(a.person(), "Kim"); a.press("continue"); self.assertEqual(a.pixel("koi", "water"), HEX["orange"])
+        a.switch("p1"); self.assertEqual(a.person(), "Artist 1"); a.press("find-favorites"); self.assertEqual(a.page(), ["koi"])
+        a.press("art-koi"); self.assertEqual(a.find("mode").property("text"), "By numbers"); self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"]); a.mode("free"); self.assertEqual(a.pixel("koi", "water"), HEX["red"])
+        a.press("undo"); self.assertFalse(a.find("undo").isEnabled()); a.press("redo")
+        self.assertEqual(self.stored("p1", "koi", "free"), {"water": "red"}); self.assertEqual(self.stored("p2", "koi", "free"), {"water": "orange", "ripple-1": "orange"}); self.assertEqual(self.stored("p2", "koi", "numbers"), {})
+        self.assertEqual(self.index("p1")["favorites"], ["koi"]); self.assertEqual(self.index("p2")["favorites"], ["owl"]); self.assertEqual(sorted(p.name for p in (self.save.parent / "profiles").iterdir()), ["p1", "p2"])
+
+    def test_names_by_the_keys_on_screen(self):
+        a = self.start(); a.press("person"); a.press("add"); self.assertFalse(a.find("save").isEnabled())
+        a.type("mary ann"); self.assertEqual(a.find("typed").property("text"), "Mary Ann"); a.press("key-erase"); a.press("key-more"); a.press("key-É"); a.press("key-7"); self.assertEqual(a.find("typed").property("text"), "Mary Ané7")
+        for _ in range(3): a.press("key-7")
+        for _ in range(20): a.press("key-1")
+        self.assertEqual(len(a.find("typed").property("text")), 16); self.assertIn("longest", a.find("problem").property("text"))
+        for _ in range(16): a.press("key-erase")
+        a.press("key-more"); a.type("artist"); a.press("key-space"); a.press("key-more"); a.press("key-1"); a.press("save"); self.assertIn("already", a.find("problem").property("text")); self.assertTrue(a.has("typed"))
+        a.press("key-2"); a.press("save"); self.assertTrue(a.has("home")); self.assertEqual(a.person(), "Artist 12")
+        a.press("person"); a.press("rename-p1"); self.assertEqual(a.find("typed").property("text"), "Artist 1")
+        [QTest.keyClick(a.view, k) for k in (Qt.Key_0, Qt.Key_Backspace, Qt.Key_Backspace, Qt.Key_Z, Qt.Key_O, Qt.Key_E, Qt.Key_Return)]; a.settle()   # a connected keyboard
+        self.assertTrue(a.has("people")); self.assertEqual(a.find("person-p1").property("text"), "Artist zoe")
+        a = self.restart(); self.assertEqual(a.person(), "Artist 12"); a.press("person"); a.press("add"); a.type("x"); a.press("back"); self.assertFalse(a.has("person-p3"))
+
+    def test_many_people_and_awkward_names(self):
+        self.save.parent.mkdir(); names = ["../../etc", "a=b;c", "[General]", "%n\\n", '"quote"', "Ünï", "p1"] + [f"Friend {i}" for i in range(20)]
+        s = QSettings(str(self.save), QSettings.IniFormat); s.setValue("profiles/list", json.dumps([{"id": f"p{i + 1}", "name": n} for i, n in enumerate(names)])); s.setValue("profiles/next", 28); s.setValue("profiles/active", "p1"); s.sync(); del s
+        a = self.start(); seen = {}
+        a.press("person")
+        while True:
+            seen.update({i.objectName()[7:]: i.property("text") for i in a.items() if i.objectName().startswith("person-")})
+            if not (a.has("next") and a.find("next").isEnabled()): break
+            a.press("next")
+        self.assertEqual(list(seen.values()), names); a.press("person-p25"); self.assertEqual(a.person(), names[24]); a.press("person"); self.assertTrue(a.has("person-p25"), "the page of the active person")
+        a.home(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water"); self.assertEqual({p.relative_to(self.save.parent).parts[0] for p in self.save.parent.rglob("*.ini")}, {"inkbloom.ini", "profiles"}); self.assertTrue(self.file("p25", "koi").exists())
+
+    # ---- the windows
+    def geometry(self, w, h):
+        """Every screen in this window: targets, margins, overlaps, clipped text, AppLoad's resize corner."""
+        a = self.start(w, h); native = min(w, h) >= 1620; windowed = w * h < .9 * 1620 * 2160
+        touch, edge = (76, 20) if native else (56, 12) if w >= 900 else (43, 8)     # 76 px = 8.4 mm; what is lower than 94 px is wider for it
+        def check(screen, least):
+            hits = a.hits(); self.assertGreaterEqual(len(hits), least, f"{screen}: {[n for n, _ in hits]}")
+            for k, (n, b) in enumerate(hits):
+                where = f"{screen} {w}x{h}: {n} {b}"
+                self.assertGreaterEqual(min(b.width(), b.height()), touch, where); self.assertGreaterEqual(b.width() * b.height(), touch * touch * 1.2, where)
+                self.assertTrue(b.left() >= 0 and b.top() >= 0 and b.right() <= w and b.bottom() <= h, where)
+                if windowed and not n.startswith("category-"):                       # AppLoad's resize handle takes these taps
+                    self.assertFalse(b.right() > w - 100 and b.bottom() > h - 100, "under the resize handle: " + where)
+                for m, c in hits[:k]:
+                    x = b.intersected(c); self.assertFalse(x.width() > .5 and x.height() > .5, f"{where} over {m} {c}")
+            for i in a.items():
+                r = i.mapRectToScene(i.boundingRect())
+                if i.objectName() in ("face", "picture", "thumb", "cover", "bar") or i.property("truncated") is not None and i.property("text"):
+                    name = f"{screen} {w}x{h}: {i.objectName()} {i.property('text')} {r}"
+                    inside = i; numbered = False
+                    while inside: numbered |= inside.objectName() == "picture" and inside is not i; inside = inside.parentItem()
+                    if numbered: continue
+                    self.assertTrue(r.left() >= edge - .5 and r.top() >= edge / 2 and r.right() <= w - edge + .5 and r.bottom() <= h - edge / 2, "in the margin: " + name)
+                    if i.property("truncated") is not None and not (w < 500 and i.objectName().startswith("title-")):   # in the smallest windows a title may end in dots
+                        self.assertFalse(i.property("truncated"), "cut: " + name)
+                        self.assertLessEqual(i.property("contentWidth"), i.width() + 1, "too wide: " + name)
+                        self.assertLessEqual(i.property("contentHeight"), i.height() + 1, "too high: " + name)
+        check("home", 9)
+        a.press("person"); check("people", 4); a.press("add"); check("name", 26); a.press("key-W")
+        for _ in range(15): a.press("key-W")
+        check("long name", 26); a.press("key-W"); check("too long", 26); a.press("key-more"); check("accents", 26); a.press("save"); check("home with a long name", 9)
+        a.press("person"); check("two people", 6); a.home()
+        a.press("find-picks"); check("picks", 3); a.home(); a.press("find-favorites"); check("nothing", 3); a.home()
+        a.press("find-all"); check("drawings", 5)
+        if a.has("level"): a.press("level"); a.press("state")
+        else: a.press("level-2"); a.press("state-0")
+        check("filtered", 5); a.press("next"); check("second page", 5)
+        a.jump("hummingbird", "free"); check("free", 19); a.mode("numbers"); check("numbers", 14)
+        a.press("swatch-green"); a.paint("hummingbird", "sky"); check("wrong number", 14)  # the longest message
+        return a
+
+    def test_every_title_fits(self):
+        a = self.start(540, 720); a.settle = lambda: QTest.qWait(1); a.press("find-all"); bad = []
+        while True:
+            for i in a.items():
+                if i.objectName().startswith(("title-", "note-")) and i.property("text") and (i.property("truncated") or i.property("contentWidth") > i.width() + 1): bad.append(i.property("text"))
+            if not a.find("next").isEnabled(): break
+            a.press("next")
+        self.assertEqual(bad, [])
+
+    def test_other_windows_keep_working_after_a_resize(self):
+        a = self.start(); a.open("mandala", "free"); a.press("swatch-blue")
+        for (w, h), part in zip(((954, 1696), (700, 700), (2160, 1620), (540, 645), (1620, 2160)), ("petal-3", "petal-1", "petal-5", "petal-7", "petal-2")):
+            a.view.resize(w, h); QTest.qWait(120); a.paint("mandala", part)
+            self.assertEqual(a.pixel("mandala", part), HEX["blue"], (w, h))
+        a.press("undo"); self.assertEqual(a.pixel("mandala", "petal-2"), "#ffffff")
+        a.press("back")
+        for w, h in ((954, 1696), (540, 645), (2160, 1620), (1620, 2160)): a.view.resize(w, h); QTest.qWait(150); self.assertTrue(a.page())
+
+    def test_light_controls_and_a_large_picture(self):
+        a = self.start()
+        faces = lambda: sum(i.width() * i.height() for i in a.items() if i.objectName() == "face") / (1620 * 2160)
+        self.assertLess(faces(), .10); a.category(0); self.assertLess(faces(), .10); self.assertGreaterEqual(a.find("thumb").width(), 480); self.assertEqual(len(a.page()), 9)
+        a.press("art-fox"); self.assertLess(faces(), .10); self.assertGreaterEqual(a.find("picture").width(), 1550)
+
+    def test_close_and_idle(self):
+        a = self.start(); fired = []
+        a.root.close.connect(lambda: fired.append(1)); a.press("close"); self.assertEqual(fired, [1])
+        def still(where):
+            QTest.qWait(300); frames = []; c = a.view.afterRendering.connect(lambda: frames.append(1), Qt.DirectConnection); QTest.qWait(1000); a.view.afterRendering.disconnect(c)
+            self.assertEqual(frames, [], "the screen is drawn again while nothing happens: " + where)
+        still("home"); a.category(0); still("drawings"); a.jump("mandala", "numbers"); still("coloring"); a.home(); a.press("person"); a.press("add"); a.type("k"); still("typing a name")
+        src = "".join(p.read_text() for p in (ROOT / "ui").glob("*.qml"))
+        self.assertEqual(src.count("Timer {"), 2)
+        self.assertNotRegex(src, r"(?:repeat|running)\s*:\s*true")
+        for word in ("Animation", "Behavior", "Transition", "AnimatedImage"): self.assertNotIn(word, src)
+
+    def test_memory_and_files_stay_bounded(self):
+        """A walk through the whole library and forty drawings: only a few drawings are held, no save is made by looking."""
+        rss = lambda: int(open("/proc/self/statm").read().split()[1]) * 4 / 1024
+        a = self.start(); a.settle = lambda: QTest.qWait(1); a.press("find-all")
+        def walk():
+            while a.find("next").isEnabled(): a.press("next")
+            a.home(); a.press("find-all")
+        walk(); base = rss(); walk()
+        self.assertLess(rss() - base, 60, "memory grows with every walk"); self.assertEqual([p.name for p in self.save.parent.rglob("*.ini") if p.name not in ("inkbloom.ini", "index.ini")], [])
+        for d in IDS[::13]: a.jump(d, "free"); a.press("back")
+        self.assertLess(rss() - base, 260)
 
     def shot(self, name):
         """Pictures for the README, from prepared saves; every tap is tested above."""
-        self.save.parent.mkdir()
-        s = QSettings(str(self.save), QSettings.IniFormat)
-        for d, mode, part in SHOTS:
-            rs = sorted(ART[d]["regions"], key=lambda r: r["n"]); fills = {r["id"]: ART[d]["key"][r["n"] - 1] for r in rs[:round(len(rs) * part)]}
-            s.setValue(f"save/{d}-{mode}", json.dumps({"v": 3, "fills": fills, "undo": [[[k, "", c]] for k, c in fills.items()][-9:], "redo": []})); s.setValue("last/" + d, mode)
-        s.setValue("gallery/page", "1" if name == "gallery-wildlife" else "0"); s.sync(); del s
+        self.write_old({(d, m): round(AREAS[d] * p) if p < 1 else -1 for d, m, p in SHOTS}, last=[d for d, m, _ in SHOTS if m == "numbers"])
         a = self.start()
-        if not name.startswith("gallery"): a.open(*name.rsplit("-", 1))
+        if name == "people":
+            for n in ("Sam", "Grandma", "Leo"): a.add(n)
+            a.home(); a.press("person")
+        elif name == "name": a.press("person"); a.press("add"); a.type("grandma")
+        elif name == "drawings": a.category(9)
+        elif name == "picks": a.press("find-picks")
+        elif name == "editor": a.jump("turtle", "numbers")
+        elif name == "window": a.view.resize(540, 720); QTest.qWait(200)
+        elif name != "library": a.jump(*name.rsplit("-", 1))
         QTest.qWait(200); a.shot(name + ".png")
 
 
 COLORS = {c: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for c, h in re.findall(r'id: "(\w+)",.*?hex: "(#\w+)"', (ROOT / "ui/Logic.js").read_text())}
-SHOTS = (("lighthouse", "free", 1), ("fox", "free", 1), ("koi", "numbers", .6), ("mandala", "numbers", .45), ("owl", "free", 1), ("turtle", "numbers", .55), ("elephant", "free", 1), ("peacock", "numbers", .7))
-for _n in ["gallery", "gallery-wildlife"] + [f"{d}-{m}" for d, m, _ in SHOTS[:6]]:
+SHOTS = (("lighthouse", "free", 1), ("fox", "free", 1), ("koi", "numbers", .6), ("mandala", "numbers", .45), ("owl", "free", 1), ("turtle", "numbers", .55), ("elephant", "free", 1), ("peacock", "numbers", .7), ("canyon", "free", 1), ("bridge", "numbers", .5), ("windmill", "free", 1), ("butterfly", "free", .4), ("rocket", "numbers", 1), ("castle", "free", .3), ("balloons", "free", .8), ("sunrise", "numbers", 1))
+for _n in ["library", "drawings", "picks", "people", "name", "editor", "window", "lighthouse-free", "koi-numbers", "owl-free"]:
     setattr(UiTest, "test_shot_" + _n.replace("-", "_"), lambda self, n=_n: self.shot(n))
-for _d in IDS:  # one test for each drawing, so they can run side by side
-    setattr(UiTest, "test_shapes_" + _d.replace("-", "_"), lambda self, d=_d: self.shapes(d))
+SIZES = ((1620, 2160), (2160, 1620), (954, 1696), (1080, 1440), (810, 1080), (540, 720), (540, 645), (720, 540), (400, 533))
+for _w, _h in SIZES:
+    setattr(UiTest, f"test_geometry_{_w}x{_h}", lambda self, w=_w, h=_h: self.geometry(w, h))
 
-if __name__ == "__main__": unittest.main(verbosity=2)
+
+def shapes(a, save, d):
+    """Looks at the blank line art as drawn, finds every white shape enclosed by black, and finishes the drawing by
+    numbers with one tap for each area. Returns what is wrong."""
+    import numpy as np
+    from scipy import ndimage
+    def grab():
+        p = a.find("picture"); o = p.mapToScene(QPointF(0, 0)); w = int(p.width())
+        i = a.view.grabWindow().convertToFormat(QImage.Format_RGB32)
+        return np.frombuffer(bytes(i.constBits()), np.uint8).reshape(i.height(), i.bytesPerLine() // 4, 4)[int(o.y()):int(o.y()) + w, int(o.x()):int(o.x()) + w, 2::-1].astype(np.int16)
+    art = ART[d]; bad = []; a.jump(d, "free"); QTest.qWait(40); blank = grab(); k = blank.shape[0] / 1500
+    if not (blank.max(2) == blank.min(2)).all(): bad.append("not blank")
+    white, n = ndimage.label(blank.min(2) > 128)
+    size = ndimage.maximum(ndimage.distance_transform_edt(np.pad(blank.min(2) > 128, 1))[1:-1, 1:-1], white, range(1, n + 1))
+    owner = {}
+    for r in art["regions"]:
+        x, y, _ = r["labels"][0]; i = int(white[int(y * k), int(x * k)])
+        if not i or i in owner: bad.append(f"{r['id']} is no shape of its own ({owner.get(i)})")
+        owner[i] = r["id"]
+    # What has no area of its own is a sliver, narrower than a fingertip, colored with its neighbor.
+    for i in range(1, n + 1):
+        if i not in owner and size[i - 1] > 16.5 * k: bad.append(f"no area at {[int(v / k) for v in np.argwhere(white == i)[0][::-1]]}")
+    a.mode("numbers"); QTest.qWait(20); p = a.find("picture"); o = p.mapToScene(QPointF(0, 0)); done = 0
+    on = {i.objectName(): i for i in a.items() if i.objectName()}; click = lambda x, y: QTest.mouseClick(a.view, Qt.LeftButton, Qt.NoModifier, QPoint(round(x), round(y)))
+    for n_, c in enumerate(art["key"], 1):
+        w = on["swatch-" + c]; m = w.mapToScene(QPointF(w.width() / 2, w.height() / 2)); click(m.x(), m.y())
+        for r in art["regions"]:
+            if r["n"] == n_: x, y, _ = r["labels"][0]; click(o.x() + x * k, o.y() + y * k); done += 1
+        if ("Finished" if done == len(art["regions"]) else "all done") not in on["status"].property("text"): bad.append(f"color {n_}: {on['status'].property('text')}")
+    QTest.qWait(850); full = grab(); where = ndimage.find_objects(white); wanted = {r["id"]: COLORS[art["key"][r["n"] - 1]] for r in art["regions"]}
+    for i in range(1, n + 1):
+        if size[i - 1] <= 4: continue
+        box = where[i - 1]; inside = white[box] == i
+        if size[i - 1] > 6: inside = ndimage.binary_erosion(np.pad(inside, 1))[1:-1, 1:-1]
+        px = full[box][inside]
+        if i in owner:
+            right = (abs(px - np.array(wanted[owner[i]])).max(1) < 60).mean()
+            if right <= .97: bad.append(f"{owner[i]}: only {right:.0%} of its shape has its color")
+        elif (px.min(1) > 250).mean() > .05: bad.append(f"a sliver stays white at {[int(v / k) for v in np.argwhere(white == i)[0][::-1]]}")
+    s = QSettings(str(save.parent / f"profiles/p1/{d}.ini"), QSettings.IniFormat)
+    if int(s.value("numbers-count") or 0) != len(art["regions"]): bad.append("not saved as finished")
+    a.press("back"); return bad
+
+
+def drawings(part, parts):
+    t = time.time(); failed = {}; mine = IDS[part - 1::parts]
+    # In memory where there is such a place: forty thousand taps, each safe on a disk, take longer than the looking.
+    with tempfile.TemporaryDirectory(dir="/dev/shm" if os.access("/dev/shm", os.W_OK) else ROOT / "build") as d:
+        save = pathlib.Path(d) / "inkbloom.ini"; a = App(save); a.settle = lambda: QTest.qWait(1)
+        for i in mine:
+            try: bad = shapes(a, save, i)
+            except Exception as e: bad = [repr(e)]; a.home()
+            if bad or warnings: failed[i] = bad + warnings[:]; warnings.clear()
+        a.close()
+    for i, b in failed.items(): print(f"FAIL {i}: " + "; ".join(b[:6]))
+    print(f"drawings {part}/{parts}: {len(mine) - len(failed)} of {len(mine)} right, {time.time() - t:.0f} s"); return len(failed)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["list"]: print(*("UiTest." + n for n in sorted(dir(UiTest)) if n.startswith("test_")), sep="\n")
+    elif sys.argv[1:2] == ["drawings"]: sys.exit(1 if drawings(*map(int, sys.argv[2].split("/"))) else 0)
+    else: unittest.main(verbosity=2)

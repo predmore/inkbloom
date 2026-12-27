@@ -59,7 +59,7 @@ export const windmill = (() => {
     r(n + '-back-a', c[1], s.move(s.petal(0, 90, -112, 0, 250, 118, .45), { x, y, sx: k })); r(n + '-back-b', c[1], s.move(s.petal(0, 90, -68, 0, 250, 118, .45), { x, y, sx: k }))
     r(n + '-cup-a', c[0], s.move([['M', 0, 100], ['C', -95, 100, -150, 20, -128, -118], ['C', -70, -70, -20, -20, 0, 100], ['Z']], { x, y, sx: k })); r(n + '-cup-b', c[0], s.move([['M', 0, 100], ['C', 95, 100, 150, 20, 128, -118], ['C', 70, -70, 20, -20, 0, 100], ['Z']], { x, y, sx: k }))
     r(n + '-leaf-a', 'green', s.petal(x - 10, 1560, -112, 0, 330 * k, 100 * k, .4)); r(n + '-leaf-b', 'green', s.petal(x + 10, 1560, -66, 0, 300 * k, 100 * k, .4)) }
-  tulip('tulip-1', 130, 1200, .88, ['red', 'orange']); tulip('tulip-2', 440, 1270, .82, ['yellow', 'orange']); tulip('tulip-3', 750, 1200, .92, ['rose', 'red']); tulip('tulip-4', 1060, 1270, .82, ['lilac', 'rose']); tulip('tulip-5', 1360, 1200, .88, ['orange', 'yellow'])
+  tulip('tulip-1', 130, 1200, .88, ['red', 'orange']); tulip('tulip-2', 440, 1270, .82, ['yellow', 'orange']); tulip('tulip-3', 750, 1194, .92, ['rose', 'red']); tulip('tulip-4', 1060, 1270, .82, ['lilac', 'rose']); tulip('tulip-5', 1360, 1200, .88, ['orange', 'yellow'])
   return d
 })()
 
@@ -69,9 +69,9 @@ export const canyon = (() => {
   r('sky', 'lilac', s.rect(0, 0, 1500, 1500)); r('dusk-1', 'rose', s.ground(1510, [-10, 210], [400, 160], [900, 230], [1510, 170])); r('dusk-2', 'orange', s.ground(1510, [-10, 420], [500, 480], [1000, 410], [1510, 460]))
   each(3, i => r('sun-' + (i + 1), ['red', 'orange', 'yellow'][i], s.ellipse(720, 640, 330 - i * 95)))
   const mesa = (n, x, top, w, base, c) => { // layered table mountain
-    const h = (base - top) / 4; each(4, i => { const y = top + i * h, a = w * (.62 + i * .13), b = w * (.62 + (i + 1) * .13) - (i < 3 ? 12 : 0); r(`${n}-${i + 1}`, c[i % c.length], s.poly([x - a, y], [x - a * .3, y + (i ? 8 : -12)], [x + a * .4, y - 6], [x + a, y], [x + b, y + h + 4], [x - b, y + h + 4])) }) }
+    const h = (base - top) / 4; each(4, i => { const y = top + i * h, a = w * (.62 + i * .13), b = w * (.62 + (i + 1) * .13) - (i < 3 ? 12 : 0); r(`${n}-${i + 1}`, c[i % c.length], s.poly([x - a, y], [x - a * .3, y + (i ? 8 : -12)], [x + a * .4, y - 6], [n === 'mesa-right' ? 1510 : x + a, y], [n === 'mesa-right' ? 1510 : x + b, y + h + 4], [x - b, y + h + 4])) }) }
   mesa('mesa-left', 190, 470, 300, 910, ['brown', 'sand', 'red', 'orange']); mesa('mesa-right', 1270, 390, 310, 910, ['red', 'sand', 'brown', 'orange'])
-  each(2, i => r('spire-' + (i + 1), ['brown', 'red'][i], [['M', 880 + i * 95, 900], ['L', 895 + i * 95, 650 + i * 90], ['C', 905 + i * 95, 610 + i * 90, 955 + i * 95, 610 + i * 90, 960 + i * 95, 650 + i * 90], ['L', 985 + i * 95, 900], ['Z']]))
+  each(2, i => r('spire-' + (i + 1), ['brown', 'red'][i], [['M', 880 + i * 95, 900], ['L', 895 + i * 95, 650 + i * 90], ['C', 905 + i * 95, 610 + i * 90, 955 + i * 95, 610 + i * 90, 960 + i * 95, 650 + i * 90], ['L', (i ? 985 : 1030) + i * 95, 900], ['Z']]))
   r('desert-far', 'sand', s.ground(1510, [-10, 890], [400, 870], [800, 895], [1510, 870]))
   r('river', 'lilac', [['M', 700, 884], ['C', 760, 960, 560, 1010, 640, 1090], ['C', 730, 1180, 1010, 1190, 930, 1340], ['C', 900, 1400, 820, 1450, 830, 1510], ['L', 450, 1510], ['C', 440, 1410, 640, 1350, 620, 1260], ['C', 600, 1180, 420, 1140, 440, 1040], ['C', 460, 960, 600, 940, 620, 884], ['Z']])
   r('dune-left', 'orange', [['M', -10, 1040], ['C', 150, 1000, 330, 1040, 440, 1100], ['C', 520, 1170, 630, 1220, 610, 1300], ['C', 590, 1370, 450, 1410, 450, 1510], ['L', -10, 1510], ['Z']])

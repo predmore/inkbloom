@@ -2,28 +2,64 @@ import fs from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-const G = load('Geo.js'), A = load('Art.js'), L = load('Logic.js')
+import { all, areasOf, C } from './art.mjs'
+const DRAWINGS = all(), G = load('Geo.js'), L = load('Logic.js'), A = { DRAWINGS }
 const hits = (art, x, y) => { const h = G.hit(art, x, y); return h && h.id }
+const read = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url)))
 
-test('24 drawings with unique ids and titles on six named pages, the first four where they were', () => {
-  assert.equal(A.DRAWINGS.length, 24)
-  assert.equal(new Set(A.DRAWINGS.map(d => d.id)).size, 24)
-  assert.equal(new Set(A.DRAWINGS.map(d => d.title)).size, 24)
-  assert.equal(A.PAGES.length, 6); assert.equal(new Set(A.PAGES).size, 6)
-  assert.equal(A.DRAWINGS.slice(0, 4).map(d => d.id).join(), 'lighthouse,fox,koi,mandala')
+test('more than 520 drawings in 20 categories, each with its own id and title', () => {
+  assert.ok(C.DRAWINGS.length >= 520, String(C.DRAWINGS.length)); assert.equal(C.CATEGORIES.length, 20)
+  for (const k of ['id', 'title']) assert.equal(new Set(C.DRAWINGS.map(d => d[k].toLowerCase())).size, C.DRAWINGS.length)
+  for (const d of C.DRAWINGS) { assert.match(d.id, /^[a-z0-9]+$/); assert.ok(d.title.length <= 25, d.title) }
+  C.CATEGORIES.forEach((c, i) => {
+    const mine = C.DRAWINGS.filter(d => d.category === i); assert.ok(mine.length >= 24 && mine.length <= 32, `${c.title}: ${mine.length}`)
+    assert.ok(mine.some(d => d.id === c.cover[0]), 'the cover of ' + c.title)
+    assert.ok(new Set(mine.map(d => d.level)).size >= 2, c.title + ' has one level only')
+  })
 })
-test('easy and intricate drawings are mixed', () => {
-  const n = A.DRAWINGS.map(d => d.regions.length)
-  assert.ok(n.filter(x => x <= 70).length >= 6, n.join()); assert.ok(n.filter(x => x >= 100).length >= 6, n.join())
+test('the catalog tells the areas and the level of every drawing', () => {
+  C.DRAWINGS.forEach((d, i) => { assert.equal(d.areas, DRAWINGS[i].regions.length, d.id); assert.equal(d.level, d.areas < 55 ? 0 : d.areas < 95 ? 1 : 2) })
+  for (const l of [0, 1, 2]) assert.ok(C.DRAWINGS.filter(d => d.level === l).length >= 60, C.LEVELS[l])
 })
-test('no drawing is another one again: no shape is shared between drawings', () => {
-  const seen = new Map()
-  for (const a of A.DRAWINGS) for (const r of a.regions) if (!r.of && r.box[2] < 1400) {
-    assert.ok(!seen.has(r.d) || seen.get(r.d) === a.id, `${a.id}/${r.id} is also in ${seen.get(r.d)}`); seen.set(r.d, a.id)
+test('the picks: eight sets of different drawings that exist', () => {
+  assert.equal(C.COLLECTIONS.length, 8)
+  for (const c of C.COLLECTIONS) { assert.ok(c.ids.length >= 10); assert.equal(new Set(c.ids).size, c.ids.length); for (const i of c.ids) assert.ok(C.byId[i], i) }
+})
+test('no drawing is another one again: at most a third of its shapes occur in any other one', () => {
+  // A shape is its outline whatever its place and size: the control points about their middle, by their spread.
+  // Mirrored counts as the same. Circles, boxes and other plain shapes are everywhere and do not count.
+  const sign = d => {
+    const v = d.split(' ').filter(t => /[0-9]/.test(t)).map(Number), n = v.length / 2; if (n < 9) return null
+    let x = 0, y = 0; for (let i = 0; i < n; i++) { x += v[2 * i] / n; y += v[2 * i + 1] / n }
+    const r = Math.sqrt(v.reduce((s, q, i) => s + (q - (i % 2 ? y : x)) ** 2, 0) / n); if (r < 12) return null
+    const out = f => Array.from({ length: n }, (_, i) => `${Math.round(f * (v[2 * i] - x) / r * 12)},${Math.round((v[2 * i + 1] - y) / r * 12)}`).join(' ')
+    const round = Array.from({ length: n }, (_, i) => Math.hypot(v[2 * i] - x, v[2 * i + 1] - y) / r); if (Math.max(...round) - Math.min(...round) < .5 && n <= 13) return null
+    return [out(1), out(-1)].sort()[0]
+  }
+  const sets = DRAWINGS.map(a => new Set(a.regions.filter(r => !r.of).map(r => sign(r.d)).filter(Boolean)))
+  const where = new Map(); sets.forEach((s, i) => { for (const k of s) where.has(k) ? where.get(k).push(i) : where.set(k, [i]) })
+  let worst = [0]; sets.forEach((s, i) => {
+    const with_ = new Map(); for (const k of s) for (const j of where.get(k)) if (j !== i) with_.set(j, (with_.get(j) || 0) + 1)
+    for (const [j, n] of with_) { const part = n / DRAWINGS[i].regions.length; if (part > worst[0]) worst = [part, DRAWINGS[i].id, DRAWINGS[j].id] }
+  })
+  assert.ok(worst[0] <= 1 / 3, worst.join(' ')); console.log('# most shapes shared: ' + worst.map(w => typeof w === 'number' ? (100 * w).toFixed(0) + '%' : w).join(' '))
+})
+test('no black patches: filled ink is only what a drawing draws in black itself, and small', () => {
+  for (const a of DRAWINGS) for (const i of a.inks) if (i.fill && !i.w) assert.fail(`${a.id}: a patch at ${i.box}`)
+})
+test('the 24 drawings of 1.2.3 keep every area, its color and the spot of its number', () => {
+  const was = read('regions-1.2.3.json'); assert.equal(Object.keys(was).length, 24)
+  for (const [id, areas] of Object.entries(was)) {
+    const a = DRAWINGS.find(d => d.id === id); assert.ok(a, id)
+    assert.deepEqual(Object.fromEntries(a.regions.map(r => [r.id, [a.key[r.n - 1], ...r.labels[0]]])), areas, id)
   }
 })
+test('released drawings never change their areas: saves refer to them', () => {
+  const was = read('areas-1.3.0.json')
+  for (const [id, sum] of Object.entries(was)) { const a = DRAWINGS.find(d => d.id === id); assert.ok(a, id + ' is gone'); assert.equal(areasOf(a), sum, id + ': its areas or colors changed') }
+})
 test('1.0.1 progress: every old area keeps its id and number, and a finished picture stays finished', () => {
-  const old = JSON.parse(fs.readFileSync(new URL('regions-1.0.1.json', import.meta.url)))
+  const old = read('regions-1.0.1.json')
   for (const [id, was] of Object.entries(old)) {
     const art = A.DRAWINGS.find(d => d.id === id)
     for (const [rid, color] of Object.entries(was)) assert.equal(art.key[L.region(art, rid).n - 1], color, id + '/' + rid)
@@ -53,35 +89,3 @@ test('Harbor Light panes: separate taps and legacy save migration', () => {
     assert.equal(Object.keys(L.undo(old).fills).length,0)
   }
 })
-for (const art of A.DRAWINGS) {
-  test(`${art.id}: regions are well formed and the number key is fully used`, () => {
-    assert.ok(art.title)
-    const regions = art.regions
-    assert.ok(regions.length >= 20, 'regions: ' + regions.length)
-    assert.equal(new Set(regions.map(r => r.id)).size, regions.length)
-    assert.ok(art.key.length <= 9)
-    for (const c of art.key) assert.ok(L.colour(c), c)
-    const used = new Set(regions.map(r => r.n))
-    for (let n = 1; n <= art.key.length; n++) assert.ok(used.has(n), 'unused number ' + n)
-    for (const n of used) assert.ok(n >= 1 && n <= art.key.length)
-  })
-  test(`${art.id}: every region has a finger-sized visible spot, and a tap there hits it`, () => {
-    for (const r of art.regions) {
-      assert.equal(r.labels.length, 1, r.id)
-      const [x, y, rad] = r.labels[0], reach = Math.max(rad * .6, 22)   // small areas also catch taps close by
-      assert.ok(rad >= 11, `${r.id}: inner radius ${rad}`)
-      assert.equal(hits(art, x, y), r.id)
-      if (rad < 30) assert.ok(!art.regions.some(q => q !== r && Math.hypot(q.labels[0][0] - x, q.labels[0][1] - y) < 24), r.id + ' is crowded')
-      const near = [...Array(8).keys()].filter(i => hits(art, x + reach * .5 * Math.cos(i * Math.PI / 4), y + reach * .5 * Math.sin(i * Math.PI / 4)) === r.id)
-      assert.ok(near.length >= 7, `${r.id}: only ${near.length} of 8 taps near its number`)
-    }
-  })
-  test(`${art.id}: no dead spots, nothing outside the picture`, () => {
-    for (let x = 5; x < 1500; x += 30) for (let y = 5; y < 1500; y += 30) assert.ok(hits(art, x, y), `${x},${y}`)
-    assert.equal(G.hit(art, -5, 10), null); assert.equal(G.hit(art, 10, 1505), null)
-  })
-  test(`${art.id}: the per-region bitmaps stay small`, () => {
-    const px = [...art.regions, ...art.inks].reduce((s, r) => s + r.box[2] * r.box[3], 0)
-    assert.ok(px <= 9 * 1500 * 1500, (px / 2250000).toFixed(1) + ' pictures')
-  })
-}

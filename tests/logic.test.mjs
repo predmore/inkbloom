@@ -84,12 +84,12 @@ test('save keys are separate for each drawing and mode', () => {
   const keys = new Set(['x', 'y'].flatMap(d => ['free', 'numbers'].map(m => L.saveKey(d, m))))
   assert.equal(keys.size, 4)
 })
-test('the palette has twelve named, distinct colours that keep black lines readable', () => {
-  assert.equal(L.PALETTE.length, 12)
-  assert.equal(new Set(L.PALETTE.map(c => c.hex)).size, 12)
+test('the palette has fourteen distinct colours; non-black fills contrast with ink', () => {
+  assert.equal(L.PALETTE.length, 14)
+  assert.equal(new Set(L.PALETTE.map(c => c.hex)).size, 14)
   const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
     .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0)
-  for (const c of L.PALETTE) { assert.ok(c.name); assert.ok((lum(c.hex) + .05) / .05 >= 3.5, c.name) }
+  for (const c of L.PALETTE) { assert.ok(c.name); if (c.id === "black") assert.equal(c.hex, "#000000"); else assert.ok((lum(c.hex) + .05) / .05 >= 3.5, c.name) }
 })
 test('a save from before an area was split colors the new parts as well, as one undo step', () => {
   const now = { ...art, regions: [...art.regions, { id: 'a~2', n: 1, of: 'a' }] }
@@ -101,7 +101,7 @@ test('a save from before an area was split colors the new parts as well, as one 
 })
 test('the palette follows the check on a real Paper Pro: the values, and colors that looked alike now lie apart', () => {
   const hex = Object.fromEntries(L.PALETTE.map(c => [c.id, c.hex]))
-  eq(L.PALETTE.map(c => c.id), ['red', 'orange', 'yellow', 'sand', 'brown', 'rose', 'green', 'mint', 'sky', 'blue', 'lilac', 'grey'])   // saves hold these ids
+  eq(L.PALETTE.map(c => c.id), ['red', 'orange', 'yellow', 'sand', 'brown', 'rose', 'green', 'mint', 'sky', 'blue', 'lilac', 'grey', 'black', 'white'])   // saves hold these ids
   eq([hex.red, hex.rose, hex.green, hex.mint, hex.sky, hex.grey], ['#ff0000', '#ff8dd6', '#65ae00', '#a1ffcb', '#009aff', '#667489'])
   const old = { red: '#ff0000', rose: '#ff369c', green: '#00be00', mint: '#65ffc0', sky: '#00cfff', grey: '#969696', sand: '#ffd473' }
   const lab = h => { // OKLab, times 100
@@ -114,4 +114,21 @@ test('the palette follows the check on a real Paper Pro: the values, and colors 
     assert.ok(apart(hex[a], hex[b]) > apart(old[a], old[b]) * 1.1, `${a}/${b}: ${apart(hex[a], hex[b]).toFixed(1)}, was ${apart(old[a], old[b]).toFixed(1)}`)
   const ids = Object.keys(hex), pairs = ids.flatMap((a, i) => ids.slice(i + 1).map(b => [apart(hex[a], hex[b]), a + '/' + b])).sort((p, q) => p[0] - q[0])
   assert.ok(pairs[0][0] >= 10, 'closest: ' + pairs.slice(0, 4).map(p => p[1] + ' ' + p[0].toFixed(1)).join(', '))
+})
+test('counting a save without its history gives the same number as opening it', () => {
+  const now = { ...art, regions: [...art.regions, { id: 'a~2', n: 1, of: 'a' }] }
+  for (const t of ['', '{', '{"v":1,"fills":{"a":"red","b":"red"}}', '{"v":3,"fills":{"a":"red","zz":"red"},"undo":[[["a","","red"]]]}'])
+    for (const mode of ['free', 'numbers']) assert.equal(L.filled(now, mode, t), L.count(now, L.parse(now, mode, t)), t + mode)
+})
+
+test('intentional white survives saves and erasing it restores unfinished state', () => {
+  assert.equal(L.colour('white').hex, '#ffffff')
+  const d = {id:'snow', key:['white'], regions:[{id:'snow',n:1}]}
+  for (const m of ['free','numbers']) {
+    const s = L.parse(d,m,L.text(L.tap(d,m,L.fresh(),'snow','white').state))
+    assert.ok(L.done(d,s))
+    const t = L.tap(d,m,s,'snow','').state
+    assert.equal(L.left(d,t,1),1)
+    assert.ok(L.done(d,L.undo(t)))
+  }
 })

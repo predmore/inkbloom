@@ -4,40 +4,56 @@ An offline tap-to-fill coloring book for the reMarkable Paper Pro. It runs in
 [AppLoad](https://github.com/asivery/rm-appload) (a xovi extension) and is plain QML and JavaScript: no helper
 process, no network, no idle timers, no animation.
 
-![All 24 drawings](preview/catalogue.png)
+| Library | A category | Coloring | People |
+|---|---|---|---|
+| ![Library](preview/library.png) | ![A category](preview/drawings.png) | ![Coloring by numbers](preview/editor.png) | ![People](preview/people.png) |
 
-- **24 original drawings** on six gallery pages, from easy (48 areas) to intricate (141):
-  - First Blooms: Harbor Light, Moonlit Fox, Koi Pond, Garden Mandala
-  - Wildlife: Wise Old Owl, Reef Turtle, Festival Elephant, Royal Peacock
-  - Scenic Places: Mountain Lake, Tulip Windmill, Canyon Sunset, Blossom Bridge
-  - Garden: Painted Butterfly, Sunny Bouquet, Busy Bee, Rainbow Snail
-  - Adventures: Balloon Parade, Rocket to the Stars, Deep Sea Explorer, Storybook Castle
-  - Stained Glass: Cathedral Rose, Glass Tulips, Glass Hummingbird, Glass Sunrise
-- **Large Previous and Next buttons** and a page mark. The gallery comes back to the page you left, also after a restart.
-- **Every enclosed shape is its own area**, in both modes: each pane, each bit of sky between two branches.
-- **Free color**: pick one of twelve colors, tap an area. Tap again with another color to change it, or use the eraser.
+![All 521 drawings](preview/library-overview.png)
+
+- **521 original drawings** in 20 categories, from 21 areas to 204: 168 easy, 263 medium, 90 intricate. Each one is a
+  composition of its own. Contact sheets: [wildlife](preview/sheets/wildlife.png), [birds](preview/sheets/birds.png),
+  [ocean life](preview/sheets/ocean.png), [small wonders](preview/sheets/wonders.png), [pets](preview/sheets/pets.png),
+  [flowers](preview/sheets/flowers.png), [garden corners](preview/sheets/gardens.png), [landscapes](preview/sheets/landscapes.png),
+  [coast and harbor](preview/sheets/coast.png), [around the world](preview/sheets/travel.png), [architecture](preview/sheets/buildings.png),
+  [cozy rooms](preview/sheets/interiors.png), [still life](preview/sheets/stilllife.png), [kitchen treats](preview/sheets/kitchen.png),
+  [seasons](preview/sheets/seasons.png), [night and space](preview/sheets/sky.png), [storybook](preview/sheets/storybook.png),
+  [journeys](preview/sheets/journeys.png), [stained glass](preview/sheets/glass.png), [patterns](preview/sheets/patterns.png).
+- **Several people, one tablet**: tap the name at the top to add a person or to switch. Everyone has their own colors,
+  history, favorites and progress. There are no passwords: it keeps pictures apart, it does not lock them.
+- **Ways to find a picture**: the categories with their progress; Continue; Surprise, an unfinished picture by chance;
+  Picks, eight hand-picked sets; Favorites; Started; and All. Every list has filters for level and state, and Back
+  returns to the page and the filters you left.
+- **Pictures show your own colors**, as last saved. Untouched pictures and areas are blank.
+- **Free color**: pick one of fourteen colors including black and white, tap an area. Tap again with another color to change it, or use the eraser.
 - **By numbers**: each area takes only its matching color. A wrong tap changes nothing and names the right color.
+  The two ways are two pictures of their own; switch between them below the picture.
 - **Undo, Redo, Start over**: 200 steps, kept across restarts. Start over can be undone too.
-- **Autosave after every tap**, separately for each drawing and mode.
+- **Autosave after every tap**, separately for each person, drawing and mode.
+- **Fits its window**: full screen, on its side, or in an AppLoad window. The picture gets the room; type and controls
+  stay readable and large enough for a finger.
 
-Every button is at least 100 px (11 mm). Most areas are wider than a fingertip. The smallest have a spot 22 px (2.4 mm)
-wide, so an area narrower than 60 px also catches taps up to 24 px beside its number. Gaps too narrow to tap are solid
-ink.
+A set's progress is the mean of its drawings, each counted once with its better mode. It is rounded down and says 100%
+only when all are complete. Every enclosed shape is an area of its own; a sliver narrower than about 3 mm is colored
+together with the area beside it. The smallest areas have a spot 22 px (2.4 mm) wide, so an area narrower than 60 px also
+catches taps up to 24 px beside its number (sizes at full screen).
 
 ## Install
 
+> InkBloom 1.3.0 upgrades 1.2.3 directly. No uninstall or downgrade is needed.
+
 [Download the latest release](https://github.com/predmore/inkbloom/releases/latest). Back up
-`/home/root/.config/inkbloom/inkbloom.ini` before updating. Close InkBloom first.
+the folder `/home/root/.config/inkbloom` before updating. Close InkBloom first.
 
 ### Local Vellum package (Paper Pro)
 
 This is an **unsigned local APK**, not an Android application or a listing in the official Vellum index.
 Only install a release you trust. Download the APK and SHA256SUMS from the same release,
 verify the APK against the published checksum and copy it to the tablet. With Vellum and AppLoad
-already installed, run on the tablet (replace the filename for later releases):
+already installed, run on the tablet (replace the filename
+for later releases):
 
 ```sh
-vellum add --allow-untrusted ./inkbloom-1.1.0-r0.apk
+vellum add --allow-untrusted ./inkbloom-1.3.0-r0.apk
 ```
 
 The flag is for this local package only. Do not disable signature checks globally.
@@ -50,38 +66,67 @@ folder outside AppLoad before switching to Vellum. Do not overwrite package-mana
 You need a Paper Pro with developer mode, [xovi](https://github.com/asivery/xovi), qt-resource-rebuilder and AppLoad.
 
 ```
-unzip dist/inkbloom-1.1.0.zip
+unzip dist/inkbloom-1.3.0.zip
 scp -r inkbloom root@10.11.99.1:/home/root/xovi/exthome/appload/
 ```
 
-Open AppLoad, tap its reload button once, then **InkBloom**. Update the same way. To leave, tap **Close** in the
-gallery, or swipe from the top center to the middle and use AppLoad's bar.
+Open AppLoad, tap its reload button once, then **InkBloom**. Update the same way. To leave, tap **Close** on the
+first screen, or swipe from the top center to the middle and use AppLoad's bar.
 
-Your colors are in `/home/root/.config/inkbloom/inkbloom.ini`; copy it to back them up. Progress from
-1.0.0 and 1.0.1 is kept: where 1.1.0 splits an old area into several shapes, all of them get the old color. An older
-version cannot read a drawing once 1.1.0 has saved it. To remove InkBloom, delete
-`/home/root/xovi/exthome/appload/inkbloom` and, if you want the colors gone too, `/home/root/.config/inkbloom`.
+### Your files, and updating from 1.0–1.2
+
+Everything is in `/home/root/.config/inkbloom`; copy that folder to back it up.
+
+| File | What it holds |
+|---|---|
+| `inkbloom.ini` | the names of the people and who is coloring; also the saves of 1.0–1.2, if there were any |
+| `profiles/p1/index.ini` | one person's progress, favorites and last opened drawings |
+| `profiles/p1/fox.ini` | one drawing of that person: colors and history of both modes |
+
+The first start of 1.3 **copies** what 1.0–1.2 saved to the first person, "Artist 1" (rename it on the people screen).
+Nobody else sees it. The old entries stay in `inkbloom.ini` as they were, so 1.2.3 still opens them; it does not know
+what was colored in 1.3. Folders are named p1, p2, ... and never after a person; a number is not used twice. The app
+cannot delete a person. To do it by hand, close InkBloom and delete their folder.
+
+To remove InkBloom, delete `/home/root/xovi/exthome/appload/inkbloom` and, if you want the colors gone too,
+`/home/root/.config/inkbloom`.
 
 ## Build and test
 
 ```
 ./build.sh setup    # once: Qt's Python package into .deps/venv (needs uv and network)
 ./build.sh          # dist/inkbloom/ and dist/inkbloom-VERSION.zip (needs node and zip)
-./build.sh test     # build, then all tests, headless; renders preview/*.png and the catalogue
+./build.sh test     # build, then all tests, headless; also renders the screens in preview/. TEST_JOBS=4 sets how many at a time
+./build.sh sheets   # build, then the contact sheets in preview/sheets
+python3 tools/package.py    # after build.sh: dist/inkbloom-VERSION-r0.apk for Vellum
+sh tools/check-package.sh   # installs and removes that APK in a throwaway Alpine container (needs Docker)
 ```
 
-- `tests/logic.test.mjs`: coloring rules, history, saves. `tests/art.test.mjs`: every area can be seen and hit, and
-  1.0.1 progress (`tests/regions-1.0.1.json`) survives.
-- `tests/test_ui.py`: the packaged `resources.rcc`, driven with mouse and touch events and checked by pixels; restarts
-  and a kill right after a tap; paging; no redraw while idle. For each drawing it finds every enclosed white shape in
-  the picture as drawn, checks that each is exactly one area, and finishes the drawing by numbers with one tap per area.
-- `tools/emulate.py` (optional): the same package in AppLoad's own PC emulator with real X11 clicks. It needs Xvfb,
-  bwrap, and rm-appload built with Qt 6.8 in `.deps/emulator`, with `_start.qml` set to 1620 x 2160.
+The drawings are built in parallel, and one that has not changed is not built again. From nothing, build and tests took
+10 minutes on four cores, and a bit over one minute on 24 threads.
 
-`art/*.mjs` holds the drawings, `tools/build-art.mjs` turns them into `ui/Art.js` and places the numbers.
-That tool also cuts areas that lines divide into separate ones (`sky`, `sky~2`, ...) and reports small ones.
-To add drawings, list a page of four in `art/index.mjs`. Keep area ids stable: saves refer to them.
-The cut parts are numbered from top to bottom, so changing a released drawing's lines can renumber them.
+- `tests/logic.test.mjs`, `tests/library.test.mjs`: coloring, history, saves; people, progress, filters, damaged files.
+- `tests/art.test.mjs`, `tests/drawings.test.mjs`: every area of every drawing can be seen and hit; the 24 drawings of 1.0–1.2
+  are unchanged, and released areas stay as they are (`tests/areas-1.3.0.json`); no two drawings share more than a
+  third of their shapes. `tools/similar.py` compares how all drawings look, pair by pair.
+- `tests/test_ui.py`: the packaged `resources.rcc`, driven with mouse and touch events and checked by pixels: restarts
+  and a kill right after a tap, two people, saves of 1.0–1.2, damaged files, all ways to find a picture, typing a name, the
+  geometry of every screen in nine window sizes, no redraw while idle, bounded memory. For each of the 521 drawings it
+  finds every enclosed white shape in the picture as drawn, checks that each is exactly one area, and finishes the
+  drawing by numbers with one tap per area.
+- `tools/emulate.py` (optional): the same package in AppLoad's own PC emulator with real X11 clicks, full screen and in
+  a window. It needs Xvfb, bwrap, and rm-appload built with Qt 6.8 in `.deps/emulator`, with `_start.qml` set to
+  1620 x 2160, and that Qt in `.deps/qt`.
+
+`art/scenes/*.mjs` holds the drawings new in 1.3, one file for each category, written with the small drawing language and
+the motifs of `art/kit.mjs`; the older ones are in `art/*.mjs`. To add one, write a `scene` with a new id.
+`tools/build-art.mjs` turns each into one file in `build/art`, places the numbers, and writes `ui/Catalog.js`, the
+index the app keeps in memory. It cuts areas that lines divide into separate ones (`sky`, `sky~2`, ...), leaves out what
+is hidden or too small to tap, and closes hairline gaps between lines. Saves refer to the ids of the areas, so do not
+change a released drawing; after adding new ones run `node tests/art.mjs lock`.
+
+The reasons for the layout: [docs/ux-review-1.3.md](docs/ux-review-1.3.md), and for the sizes
+[docs/ux-review-1.2.0.md](docs/ux-review-1.2.0.md).
 
 ## AppLoad conventions used
 
@@ -89,12 +134,18 @@ Checked against rm-appload `df974a6` (loader source and its frontend-only exampl
 [guide-paper](https://github.com/weyfy/guide-paper) and [reGames](https://github.com/weyfy/reGames):
 `manifest.json` + `icon.png` + binary `resources.rcc`; `loadsBackend: false`; a root item with `signal close` and
 `unloading()`; relative imports, because the loader adds a random resource prefix; saves through `QtCore.Settings`
-at a fixed path under `/home/root/.config`. No code was copied from them.
+at a fixed path under `/home/root/.config`. Qt 6 opens no packaged file with XMLHttpRequest, so a drawing is read through
+`Settings` as well, from its own file in the package. No code was copied from them.
 
 ## Limits
 
+- **1.3.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
+  and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
 - **Colors on the panel**: rose, green, mint, sky and gray were changed after a look at a real Paper Pro, where the old
   ones ran together. The new values are measured apart on screen, but not yet checked on the tablet. The previews show
-  screen colors; the panel shows them differently. Speed, ghosting and palm touches of 1.1.0 are not tested there either.
-- Upright only. Other window sizes scale the page; on small windows the buttons get small too.
+  screen colors; the panel shows them differently.
+- Anyone can switch to anyone. A person cannot be deleted in the app.
+- The name keys cover Latin letters with common accents. A connected keyboard can type others.
+- The app does not turn with the tablet; a wide layout is used when AppLoad gives it a wide window.
+- In AppLoad's smallest windows many areas are too small for a finger, and long titles end in dots.
 - If the disk is full or not writable, the app cannot tell you that a save failed.

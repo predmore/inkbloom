@@ -1,7 +1,7 @@
 .pragma library
 // Shapes are strings of absolute commands in picture units (0..1500): "M x y", "L x y", "C x1 y1 x2 y2 x y", "Z".
 var SIZE = 1500
-var cache = {}
+var cache = {}, held = 0, MOST = 3000   // parsed paths of the drawings in use; forgotten all at once when full
 
 function ops(d) {
     if (cache[d]) return cache[d]
@@ -11,6 +11,7 @@ function ops(d) {
         while (n--) a.push(Number(t[i++]))
         out.push(a)
     }
+    if (++held > MOST) { cache = {}; held = 1 }
     return cache[d] = out
 }
 function trace(ctx, d) {
@@ -74,7 +75,13 @@ function hit(art, x, y) {
         var l = r.labels[0], d = Math.sqrt((l[0] - x) * (l[0] - x) + (l[1] - y) * (l[1] - y))
         if (l[2] < FINGER && d < near) { near = d; close = r }
     })
-    return close || found
+    if (close || found) return close || found
+    // On a line between two shapes with nothing below it: what lies right beside it.
+    for (var q = 4; q <= 16; q += 4) for (var k = 0; k < 8; k++) {
+        var u = x + q * Math.cos(k * Math.PI / 4), v = y + q * Math.sin(k * Math.PI / 4)
+        for (i = art.regions.length - 1; i >= 0; i--) if (covers(art.regions[i], u, v)) return art.regions[i]
+    }
+    return null
 }
 // Regions and ink lines in painting order.
 function layers(art) { return art.regions.concat(art.inks).sort(function (a, b) { return a.z - b.z }) }

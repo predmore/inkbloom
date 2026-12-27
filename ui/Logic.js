@@ -15,7 +15,9 @@ var PALETTE = [
     { id: "sky",    name: "Sky",    hex: "#009aff" },
     { id: "blue",   name: "Blue",   hex: "#0057ff" },
     { id: "lilac",  name: "Lilac",  hex: "#992aff" },
-    { id: "grey",   name: "Gray",   hex: "#667489" }
+    { id: "grey",   name: "Gray",   hex: "#667489" },
+    { id: "black",  name: "Black",  hex: "#000000" },
+    { id: "white",  name: "White",  hex: "#ffffff" }
 ]
 
 function colour(id) {
@@ -80,13 +82,16 @@ function saveKey(drawing, mode) { return "save/" + drawing + "-" + mode }
 function text(state) { return JSON.stringify({ v: 3, fills: state.fills, undo: state.undo, redo: state.redo }) }
 
 // Reads a save. What this version does not know (a region, a colour, a broken step) is left out, never shown.
-function parse(art, mode, saved) {
+// `fillsOnly` leaves the history out, for counting.
+function parse(art, mode, saved, fillsOnly) {
     var o = null
     try { o = JSON.parse(saved) } catch (e) { }
     if (!o || (o.v !== 1 && o.v !== 2 && o.v !== 3)) return fresh()
     var split = o.v === 1 && art.id === "lighthouse"
+    var byId = {}
+    art.regions.forEach(function (r) { byId[r.id] = r })
     function ok(id, c) {
-        var r = typeof id === "string" ? region(art, id) : null
+        var r = typeof id === "string" && has(byId, id) ? byId[id] : null
         return !!r && (c === "" || (!!colour(c) && (mode !== "numbers" || wanted(art, r) === c)))
     }
     function steps(list) {
@@ -99,8 +104,10 @@ function parse(art, mode, saved) {
     var out = fresh()
     if (o.fills && typeof o.fills === "object")
         for (var k in o.fills) if (o.fills[k] && ok(k, o.fills[k])) out.fills[k] = o.fills[k]
-    out.undo = steps(o.undo)
-    out.redo = steps(o.redo)
+    if (!fillsOnly) {
+        out.undo = steps(o.undo)
+        out.redo = steps(o.redo)
+    }
     if (split) {
         if (out.fills.lamp) out.fills["lamp-left"] = out.fills["lamp-right"] = out.fills.lamp
         // Keep each pre-split edit a single undoable action.
@@ -119,4 +126,19 @@ function parse(art, mode, saved) {
         })
     })
     return out
+}
+function filled(art, mode, saved) { return count(art, parse(art, mode, saved, true)) }
+
+// How far a set of drawings is: the mean over them, each with its better mode, so no drawing counts twice.
+// percent is rounded down and reaches 100 only when every drawing is complete. best(drawing) gives its filled areas;
+// a drawing is an entry of the catalog.
+function progress(drawings, best) {
+    var sum = 0, all = drawings.length > 0
+    drawings.forEach(function (d) {
+        var n = Math.min(best(d), d.areas)
+        if (n < d.areas) all = false
+        sum += n / d.areas
+    })
+    var part = all ? 1 : drawings.length ? Math.min(sum / drawings.length, 0.999) : 0
+    return { part: part, percent: all ? 100 : Math.min(99, Math.floor(part * 100 + 1e-9)) }
 }
