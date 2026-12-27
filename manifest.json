@@ -1,0 +1,8 @@
+{
+    "id": "inkbloom",
+    "name": "InkBloom",
+    "loadsBackend": false,
+    "entry": "/ui/main.qml",
+    "supportsScaling": true,
+    "canHaveMultipleFrontends": false
+}
