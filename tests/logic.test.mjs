@@ -67,22 +67,18 @@ test('save text round-trips fills and history', () => {
   eq(L.redo(back).fills, { a: 'red', b: 'sky' })
 })
 test('damaged or outdated saves never crash and never show wrong numbers', () => {
-  for (const t of ['', undefined, null, '{', '[]', 'null', '7', '{"v":9}', '{"v":1,"fills":7,"undo":{},"redo":"x"}'])
+  for (const t of ['', undefined, null, '{', '[]', 'null', '7', '{"v":9}', '{"v":2,"fills":{"a":"red"}}', '{"v":3,"fills":7,"undo":{},"redo":"x"}'])
     eq(L.parse(art, 'free', t), { fills: {}, undo: [], redo: [] })
-  const t = JSON.stringify({ v: 1, fills: { a: 'red', b: 'nocolour', zz: 'red' }, undo: [], redo: [] })
+  const t = JSON.stringify({ v: 3, fills: { a: 'red', b: 'nocolour', zz: 'red' }, undo: [], redo: [] })
   eq(L.parse(art, 'free', t).fills, { a: 'red' })
-  const wrong = JSON.stringify({ v: 1, fills: { a: 'sky' }, undo: [], redo: [] })
+  const wrong = JSON.stringify({ v: 3, fills: { a: 'sky' }, undo: [], redo: [] })
   eq(L.parse(art, 'numbers', wrong).fills, {})
-  const badStep = JSON.stringify({ v: 1, fills: { a: 'red' }, undo: [[['a', '', 'red']], [['zz', '', 'red']], 5], redo: [] })
+  const badStep = JSON.stringify({ v: 3, fills: { a: 'red' }, undo: [[['a', '', 'red']], [['zz', '', 'red']], 5], redo: [] })
   const p = L.parse(art, 'free', badStep); eq(p.fills, { a: 'red' }); eq(p.undo, [])
 })
 test('prototype names in a save are not regions or colours', () => {
-  const t = '{"v":1,"fills":{"a":"constructor","toString":"red"},"undo":[],"redo":[]}'
+  const t = '{"v":3,"fills":{"a":"constructor","toString":"red"},"undo":[],"redo":[]}'
   eq(L.parse(art, 'free', t).fills, {})
-})
-test('save keys are separate for each drawing and mode', () => {
-  const keys = new Set(['x', 'y'].flatMap(d => ['free', 'numbers'].map(m => L.saveKey(d, m))))
-  assert.equal(keys.size, 4)
 })
 test('the palette has fourteen distinct colours; non-black fills contrast with ink', () => {
   assert.equal(L.PALETTE.length, 14)
@@ -90,14 +86,6 @@ test('the palette has fourteen distinct colours; non-black fills contrast with i
   const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
     .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0)
   for (const c of L.PALETTE) { assert.ok(c.name); if (c.id === "black") assert.equal(c.hex, "#000000"); else assert.ok((lum(c.hex) + .05) / .05 >= 3.5, c.name) }
-})
-test('a save from before an area was split colors the new parts as well, as one undo step', () => {
-  const now = { ...art, regions: [...art.regions, { id: 'a~2', n: 1, of: 'a' }] }
-  for (const v of [1, 2]) {
-    const s = L.parse(now, 'numbers', JSON.stringify({ v, fills: { a: 'red' }, undo: [[['a', '', 'red']]], redo: [[['b', '', 'sky']]] }))
-    eq(s.fills, { a: 'red', 'a~2': 'red' }); eq(L.undo(s).fills, {}); eq(L.redo(s).fills, { a: 'red', 'a~2': 'red', b: 'sky' })
-  }
-  eq(L.parse(now, 'free', L.text(L.tap(now, 'free', L.fresh(), 'a', 'red').state)).fills, { a: 'red' })
 })
 test('the palette follows the check on a real Paper Pro: the values, and colors that looked alike now lie apart', () => {
   const hex = Object.fromEntries(L.PALETTE.map(c => [c.id, c.hex]))
@@ -117,7 +105,7 @@ test('the palette follows the check on a real Paper Pro: the values, and colors 
 })
 test('counting a save without its history gives the same number as opening it', () => {
   const now = { ...art, regions: [...art.regions, { id: 'a~2', n: 1, of: 'a' }] }
-  for (const t of ['', '{', '{"v":1,"fills":{"a":"red","b":"red"}}', '{"v":3,"fills":{"a":"red","zz":"red"},"undo":[[["a","","red"]]]}'])
+  for (const t of ['', '{', '{"v":1,"fills":{"a":"red"}}', '{"v":3,"fills":{"a":"red","b":"red"}}', '{"v":3,"fills":{"a":"red","zz":"red"},"undo":[[["a","","red"]]]}'])
     for (const mode of ['free', 'numbers']) assert.equal(L.filled(now, mode, t), L.count(now, L.parse(now, mode, t)), t + mode)
 })
 

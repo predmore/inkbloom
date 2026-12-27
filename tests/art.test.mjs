@@ -1,10 +1,8 @@
 import fs from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { load } from './load.mjs'
 import { all, areasOf, C } from './art.mjs'
-const DRAWINGS = all(), G = load('Geo.js'), L = load('Logic.js'), A = { DRAWINGS }
-const hits = (art, x, y) => { const h = G.hit(art, x, y); return h && h.id }
+const DRAWINGS = all()
 const read = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url)))
 
 test('more than 520 drawings in 20 categories, each with its own id and title', () => {
@@ -18,7 +16,7 @@ test('more than 520 drawings in 20 categories, each with its own id and title', 
   })
 })
 test('the catalog tells the areas and the level of every drawing', () => {
-  C.DRAWINGS.forEach((d, i) => { assert.equal(d.areas, DRAWINGS[i].regions.length, d.id); assert.equal(d.level, d.areas < 55 ? 0 : d.areas < 95 ? 1 : 2) })
+  C.DRAWINGS.forEach((d, i) => { assert.equal(d.areas, DRAWINGS[i].regions.length, d.id); assert.equal(d.level, d.areas < 80 ? 0 : d.areas < 120 ? 1 : 2) })
   for (const l of [0, 1, 2]) assert.ok(C.DRAWINGS.filter(d => d.level === l).length >= 60, C.LEVELS[l])
 })
 test('the picks: eight sets of different drawings that exist', () => {
@@ -47,45 +45,7 @@ test('no drawing is another one again: at most a third of its shapes occur in an
 test('no black patches: filled ink is only what a drawing draws in black itself, and small', () => {
   for (const a of DRAWINGS) for (const i of a.inks) if (i.fill && !i.w) assert.fail(`${a.id}: a patch at ${i.box}`)
 })
-test('the 24 drawings of 1.2.3 keep every area, its color and the spot of its number', () => {
-  const was = read('regions-1.2.3.json'); assert.equal(Object.keys(was).length, 24)
-  for (const [id, areas] of Object.entries(was)) {
-    const a = DRAWINGS.find(d => d.id === id); assert.ok(a, id)
-    assert.deepEqual(Object.fromEntries(a.regions.map(r => [r.id, [a.key[r.n - 1], ...r.labels[0]]])), areas, id)
-  }
-})
 test('released drawings never change their areas: saves refer to them', () => {
-  const was = read('areas-1.3.0.json')
+  const was = read('areas.json')
   for (const [id, sum] of Object.entries(was)) { const a = DRAWINGS.find(d => d.id === id); assert.ok(a, id + ' is gone'); assert.equal(areasOf(a), sum, id + ': its areas or colors changed') }
-})
-test('1.0.1 progress: every old area keeps its id and number, and a finished picture stays finished', () => {
-  const old = read('regions-1.0.1.json')
-  for (const [id, was] of Object.entries(old)) {
-    const art = A.DRAWINGS.find(d => d.id === id)
-    for (const [rid, color] of Object.entries(was)) assert.equal(art.key[L.region(art, rid).n - 1], color, id + '/' + rid)
-    for (const mode of ['numbers', 'free']) {
-      const ids = Object.keys(was), step = r => [[r, '', was[r]]]
-      const s = L.parse(art, mode, JSON.stringify({ v: 2, fills: was, undo: ids.map(step), redo: [] }))
-      assert.ok(L.done(art, s), id)
-      let u = s; for (const _ of ids) u = L.undo(u)
-      assert.equal(L.count(art, u), 0); assert.equal(u.undo.length, 0)
-      const now = L.parse(art, mode, L.text(L.tap(art, mode, s, ids[0], '').state))   // a new save is not migrated again
-      assert.equal(L.count(art, now), art.regions.length - 1)
-    }
-  }
-})
-test('Harbor Light panes: separate taps and legacy save migration', () => {
-  const d = A.DRAWINGS.find(x => x.id === 'lighthouse')
-  const ids = [450,515,580].map(x => hits(d,x,260))
-  assert.deepEqual(ids,['lamp-left','lamp','lamp-right'])
-  for (const mode of ['numbers','free']) {
-    let s = L.fresh()
-    for (const id of ids) s = L.tap(d,mode,s,id,'yellow').state
-    assert.equal(Object.keys(s.fills).length,3)
-    const partial = L.parse(d,mode,L.text(L.undo(s)))
-    assert.equal(Object.keys(partial.fills).length,2)
-    const old = L.parse(d,mode,JSON.stringify({v:1,fills:{lamp:'yellow'},undo:[[['lamp','','yellow']]]}))
-    assert.equal(Object.keys(old.fills).length,3)
-    assert.equal(Object.keys(L.undo(old).fills).length,0)
-  }
 })

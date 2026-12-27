@@ -77,10 +77,14 @@ export const cloud = (x, y, k = 1, ky = k) => move(blob([-170, 40], [-195, -15],
 // One drawing: region() adds an area to colour, ink() a black line (w) or black mark (fill); later is in front.
 // `skip` names areas of a repeated pattern that would lie wholly behind something else.
 export function drawing(id, title, key, skip = '') {
-  const items = [], out = new Set(skip.split(' '))
+  let items = []; const all = items, out = new Set(skip.split(' '))
   return {
-    id, title, key, items,
+    id, title, key, items: all,
     region(name, colour, shape, w = 6) { if (!out.has(name)) items.push({ id: name, n: key.indexOf(colour) + 1, shape, w }) },
-    ink(shape, w = 6, fill = false) { items.push({ shape, w, fill }) }
+    ink(shape, w = 6, fill = false) { items.push({ shape, w, fill }) },
+    // One heavy contour around everything drawn in it, w units outside the shapes.
+    bold(draw, w = 6) {
+      const was = items; items = []; try { draw() } finally { const own = items; items = was; for (const e of new Set(own.filter(i => i.id).map(i => i.w))) items.push({ shape: own.filter(i => i.id && i.w === e).flatMap(i => i.shape), w: e + 2 * w, fill: false }); items.push(...own) }
+    }
   }
 }

@@ -21,7 +21,10 @@ CATEGORY = {r[0]: r[2] for r in CATALOG["ROWS"]}
 class Drawings(dict):
     """The finished drawings, read when they are asked for."""
     def __missing__(self, d):
-        self[d] = json.loads(json.loads((ROOT / f"build/art/{d}.ini").read_text().split("\nt=", 1)[1])); return self[d]
+        a = json.loads(json.loads((ROOT / f"build/art/{d}.ini").read_text().split("\nt=", 1)[1])); own = [r["d"] for r in a["regions"]]
+        for r in a["regions"] + a["inks"]:      # as unpack in ui/Geo.js
+            if not isinstance(r["d"], str): r["d"] = " ".join(own[p] if isinstance(p, int) else p for p in r["d"])
+        self[d] = a; return a
 
 
 ART = Drawings()
@@ -161,7 +164,7 @@ class UiTest(unittest.TestCase):
     def restart(self):
         self.apps.pop().close(); return self.start()
 
-    def file(self, who, what): return self.save.parent / "profiles" / who / (what + ".ini")
+    def file(self, who, what): return self.save.parent / "artists" / who / (what + ".ini")
     def stored(self, who, drawing, mode):
         """What is on disk of one drawing: {area: color}."""
         f = self.file(who, drawing)
@@ -170,14 +173,15 @@ class UiTest(unittest.TestCase):
     def fills(self, d, k):
         """The first k areas (-1: all, -2: all but one) in the colors of the key."""
         rs = ART[d]["regions"]; return {r["id"]: ART[d]["key"][r["n"] - 1] for r in rs[:k if k >= 0 else len(rs) + k + 1]}
-    def write_old(self, saves, last=()):
-        """A file as 1.1 to 1.2.3 wrote it."""
-        self.save.parent.mkdir(exist_ok=True)
-        s = QSettings(str(self.save), QSettings.IniFormat)
+    def seed(self, saves, last=()):
+        """The first person's files as the app writes them: {(drawing, mode): areas colored}; `last` were colored by numbers last."""
+        counts = {}
         for (d, mode), k in saves.items():
-            f = self.fills(d, k); s.setValue(f"save/{d}-{mode}", json.dumps({"v": 3, "fills": f, "undo": [[[r, "", c]] for r, c in f.items()][-5:], "redo": []}))
-        for d in last: s.setValue("last/" + d, "numbers")
-        s.setValue("gallery/page", 4); s.sync(); del s
+            f = self.fills(d, k); at = self.file("p1", d); at.parent.mkdir(parents=True, exist_ok=True); s = QSettings(str(at), QSettings.IniFormat)
+            s.setValue(mode, json.dumps({"v": 3, "fills": f, "undo": [[[r, "", c]] for r, c in f.items()][-5:], "redo": []})); s.setValue(mode + "-count", len(f)); s.sync(); del s
+            counts.setdefault(d, [0, 0])[mode == "numbers"] = len(f)
+        s = QSettings(str(self.file("p1", "index")), QSettings.IniFormat); s.setValue("owner", "p1")
+        s.setValue("state", json.dumps({"v": 1, "counts": counts, "numbers": {d: 1 for d in last}, "favorites": [], "recent": list(counts)[:24]})); s.sync(); del s
 
     # ---- coloring
     def test_free_fill_recolor_erase_undo_redo(self):
@@ -197,7 +201,7 @@ class UiTest(unittest.TestCase):
         a = self.start(); a.open("lighthouse", "numbers")
         a.press("swatch-red"); a.paint("lighthouse", "sun")
         self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff")
-        self.assertIn("2", a.status()); self.assertIn("Yellow", a.status())
+        self.assertIn(str(ART["lighthouse"]["key"].index("yellow") + 1), a.status()); self.assertIn("Yellow", a.status())
         self.assertFalse(a.find("undo").isEnabled())
         a.press("swatch-yellow"); a.paint("lighthouse", "sun")
         self.assertEqual(a.pixel("lighthouse", "sun"), HEX["yellow"])
@@ -312,7 +316,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         a.press("mode-numbers"); a = self.restart(); a.reach("owl"); a.press("art-owl"); self.assertEqual(a.find("mode").property("text"), "By numbers")
 
     def test_filters_by_level_and_state(self):
-        self.write_old({("canyon", "numbers"): -1, ("cabin", "free"): 7})
+        self.seed({("canyon", "numbers"): -1, ("cabin", "free"): 7})
         a = self.start(); a.press("find-all")
         def all_pages():
             out = a.page()
@@ -350,18 +354,19 @@ os.kill(os.getpid(), signal.SIGKILL)"""
 
     def test_thumbnails_and_covers_show_the_saved_colors_only(self):
         a = self.start(); cover = lambda: self.colors(a, next(b for b in a.items(a.find("category-0")) if b.objectName() == "cover"))
-        a.open('fox', 'free'); a.press('swatch-red'); a.paint('fox', 'moon'); a.home()
+        art = ART['fox']; moon = max((r for r in art['regions'] if art['key'][r['n'] - 1] == 'yellow'), key=lambda r: r['labels'][0][2])['id']
+        a.open('fox', 'free'); a.press('swatch-red'); a.paint('fox', moon); a.home()
         self.assertIn(HEX['red'], cover()); self.assertNotIn(HEX['blue'], cover())
         a = self.restart(); self.assertIn(HEX['red'], cover())
         a.reach("fox"); self.assertIn(HEX["red"], self.colors(a, a.find("art-fox"))); self.assertEqual(self.colors(a, a.find("art-elephant")) & set(HEX.values()), set())
         a.press("art-fox"); a.press('undo'); a.home(); self.assertNotIn(HEX['red'], cover())
-        a.open('fox', 'numbers'); a.press('swatch-yellow'); a.paint('fox', 'moon'); a.home(); self.assertIn(HEX['yellow'], cover())
+        a.open('fox', 'numbers'); a.press('swatch-yellow'); a.paint('fox', moon); a.home(); self.assertIn(HEX['yellow'], cover())
 
     def bar(self, a, n):
         c = a.find(f"category-{n}"); f = next(i for i in a.items(c) if i.objectName() == "bar-fill"); return f.width() / f.parentItem().property("room")
 
     def test_progress_counts_the_better_mode_once_and_updates_on_return(self):
-        self.write_old({("owl", "free"): 55, ("owl", "numbers"): 40, ("peacock", "numbers"): 30, ("peacock", "free"): 3})
+        self.seed({("owl", "free"): 55, ("owl", "numbers"): 40, ("peacock", "numbers"): 30, ("peacock", "free"): 3})
         many = sum(c == 1 for c in CATEGORY.values()); want = lambda owl, pea: (owl / AREAS["owl"] + pea / AREAS["peacock"]) / many
         a = self.start(); self.assertEqual(a.percent(1), f"{int(100 * want(55, 30))}%"); self.assertAlmostEqual(self.bar(a, 1), want(55, 30), delta=.005)
         self.assertEqual({a.percent(i) for i in range(20) if i != 1}, {"0%"})
@@ -384,31 +389,19 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         a.home(); self.assertEqual(a.percent(4), "100%"); self.assertAlmostEqual(self.bar(a, 4), 1, delta=.001)
         a.open(last, "free"); a.press("undo"); a.home(); self.assertEqual(a.percent(4), "99%")
 
-    # ---- saves of 1.x, and damage
-    def test_saves_of_1_x_go_to_the_first_person_only_and_stay_in_the_file(self):
-        self.write_old({("canyon", "numbers"): 20, ("fox", "free"): -1, ("koi", "free"): 9}, last=["canyon"]); before = self.save.read_text()
-        a = self.start(); self.assertEqual(a.person(), "Artist 1"); a.reach("canyon"); self.assertIn("20 of", a.note("canyon")); a.press("art-canyon")
-        self.assertEqual(a.find("mode").property("text"), "By numbers"); self.assertTrue(a.find("undo").isEnabled()); a.press("undo"); self.assertEqual(len(self.stored("p1", "canyon", "numbers")), 19)
-        a.add("Kim"); self.assertEqual({a.percent(i) for i in range(20)}, {"0%"}); a.reach("canyon"); self.assertNotIn(" of ", a.note("canyon")); a.reach("fox"); self.assertNotIn("finished", a.note("fox"))
-        a.press("art-fox"); self.assertEqual(a.pixel("fox", "moon"), "#ffffff"); self.assertFalse(a.find("undo").isEnabled())
-        s = QSettings(str(self.save), QSettings.IniFormat); was = pathlib.Path(self.dir.name) / "was.ini"; was.write_text(before); w = QSettings(str(was), QSettings.IniFormat)
-        for k in w.allKeys(): self.assertEqual(str(s.value(k)), str(w.value(k)), k + " of the old file changed")
-        a = self.restart(); self.assertEqual(a.person(), "Kim"); a.switch("p1"); a.reach("canyon"); self.assertIn("19 of", a.note("canyon"), "the old save came back over newer work")
-
-    def test_an_adoption_cut_short_is_done_again(self):
-        self.write_old({("canyon", "numbers"): 20, ("fox", "free"): 11})
-        f = self.file("p1", "canyon"); f.parent.mkdir(parents=True); f.write_text("[General]\nnumbers=half of")          # killed in the middle: no index yet
-        a = self.start(); a.reach("canyon"); self.assertIn("20 of", a.note("canyon")); a.reach("fox"); self.assertIn("11 of", a.note("fox"))
-
-    def test_saves_of_1_0_keep_their_progress(self):
-        old = json.loads((ROOT / "tests/regions-1.0.1.json").read_text()); self.save.parent.mkdir()
-        s = QSettings(str(self.save), QSettings.IniFormat)
-        for d, fills in old.items():
-            s.setValue(f"save/{d}-numbers", json.dumps({"v": 2, "fills": fills, "undo": [], "redo": []})); s.setValue("last/" + d, "numbers")
-        s.sync(); del s
-        a = self.start()
-        for d in old: a.reach(d); self.assertIn("finished", a.note(d))
-        a.open("lighthouse", "numbers"); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["yellow"])
+    # ---- saves of 1.3, and damage
+    def test_people_and_favorites_of_1_3_stay_and_progress_starts_anew(self):
+        old = self.save.parent / "profiles"; (old / "p2").mkdir(parents=True); (old / "p1").mkdir()
+        s = QSettings(str(self.save), QSettings.IniFormat); s.setValue("profiles/list", json.dumps([{"id": "p1", "name": "Ann"}, {"id": "p2", "name": "Kim"}])); s.setValue("profiles/next", 3); s.setValue("profiles/active", "p2")
+        s.setValue("save/canyon-free", json.dumps({"v": 3, "fills": self.fills("canyon", 9), "undo": [], "redo": []})); s.sync(); del s
+        s = QSettings(str(old / "p2/index.ini"), QSettings.IniFormat); s.setValue("owner", "p2"); s.setValue("state", json.dumps({"v": 1, "counts": {"fox": [20, 3]}, "numbers": {}, "favorites": ["koi", "fox"], "recent": ["fox"]})); s.sync(); del s
+        s = QSettings(str(old / "p2/fox.ini"), QSettings.IniFormat); s.setValue("free", json.dumps({"v": 3, "fills": self.fills("fox", 20), "undo": [], "redo": []})); s.setValue("free-count", 20); s.sync(); del s
+        files = {f: f.read_bytes() for f in old.rglob("*.ini")}
+        a = self.start(); self.assertEqual(a.person(), "Kim"); self.assertEqual({a.percent(i) for i in range(20)}, {"0%"})
+        self.assertEqual(self.index("p2")["favorites"], ["koi", "fox"]); self.assertEqual(self.index("p2")["counts"], {})
+        a.open("fox", "free"); self.assertFalse(a.find("undo").isEnabled()); r = ART["fox"]["regions"][0]["id"]; a.press("swatch-red"); a.paint("fox", r); self.assertEqual(self.stored("p2", "fox", "free"), {r: "red"})
+        a = self.restart(); a.reach("fox"); self.assertIn("1 of", a.note("fox")); a.reach("canyon"); self.assertNotIn(" of ", a.note("canyon"))
+        self.assertEqual(files, {f: f.read_bytes() for f in old.rglob("*.ini")}, "the old files changed")
 
     def test_damaged_files_open_blank_and_work_again(self):
         self.save.parent.mkdir()
@@ -432,7 +425,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         a.press("art-koi"); self.assertEqual(a.find("mode").property("text"), "By numbers"); self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"]); a.mode("free"); self.assertEqual(a.pixel("koi", "water"), HEX["red"])
         a.press("undo"); self.assertFalse(a.find("undo").isEnabled()); a.press("redo")
         self.assertEqual(self.stored("p1", "koi", "free"), {"water": "red"}); self.assertEqual(self.stored("p2", "koi", "free"), {"water": "orange", "ripple-1": "orange"}); self.assertEqual(self.stored("p2", "koi", "numbers"), {})
-        self.assertEqual(self.index("p1")["favorites"], ["koi"]); self.assertEqual(self.index("p2")["favorites"], ["owl"]); self.assertEqual(sorted(p.name for p in (self.save.parent / "profiles").iterdir()), ["p1", "p2"])
+        self.assertEqual(self.index("p1")["favorites"], ["koi"]); self.assertEqual(self.index("p2")["favorites"], ["owl"]); self.assertEqual(sorted(p.name for p in (self.save.parent / "artists").iterdir()), ["p1", "p2"])
 
     def test_names_by_the_keys_on_screen(self):
         a = self.start(); a.press("person"); a.press("add"); self.assertFalse(a.find("save").isEnabled())
@@ -458,7 +451,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
             if not (a.has("next") and a.find("next").isEnabled()): break
             a.press("next")
         self.assertEqual(list(seen.values()), names); a.press("person-p25"); self.assertEqual(a.person(), names[24]); a.press("person"); self.assertTrue(a.has("person-p25"), "the page of the active person")
-        a.home(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water"); self.assertEqual({p.relative_to(self.save.parent).parts[0] for p in self.save.parent.rglob("*.ini")}, {"inkbloom.ini", "profiles"}); self.assertTrue(self.file("p25", "koi").exists())
+        a.home(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water"); self.assertEqual({p.relative_to(self.save.parent).parts[0] for p in self.save.parent.rglob("*.ini")}, {"inkbloom.ini", "artists"}); self.assertTrue(self.file("p25", "koi").exists())
 
     # ---- the windows
     def geometry(self, w, h):
@@ -551,7 +544,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
 
     def shot(self, name):
         """Pictures for the README, from prepared saves; every tap is tested above."""
-        self.write_old({(d, m): round(AREAS[d] * p) if p < 1 else -1 for d, m, p in SHOTS}, last=[d for d, m, _ in SHOTS if m == "numbers"])
+        self.seed({(d, m): round(AREAS[d] * p) if p < 1 else -1 for d, m, p in SHOTS}, last=[d for d, m, _ in SHOTS if m == "numbers"])
         a = self.start()
         if name == "people":
             for n in ("Sam", "Grandma", "Leo"): a.add(n)
@@ -612,7 +605,7 @@ def shapes(a, save, d):
             right = (abs(px - np.array(wanted[owner[i]])).max(1) < 60).mean()
             if right <= .97: bad.append(f"{owner[i]}: only {right:.0%} of its shape has its color")
         elif (px.min(1) > 250).mean() > .05: bad.append(f"a sliver stays white at {[int(v / k) for v in np.argwhere(white == i)[0][::-1]]}")
-    s = QSettings(str(save.parent / f"profiles/p1/{d}.ini"), QSettings.IniFormat)
+    s = QSettings(str(save.parent / f"artists/p1/{d}.ini"), QSettings.IniFormat)
     if int(s.value("numbers-count") or 0) != len(art["regions"]): bad.append("not saved as finished")
     a.press("back"); return bad
 

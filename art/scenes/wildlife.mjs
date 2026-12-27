@@ -1,154 +1,1295 @@
-import { B, E, F, L, NG, O, P, PET, Q, RR, SEC, STAR, T, at, bg, birdie, blades, bush, cloud, daisy, dot, each, eye, fir, fish, glint, ink, land, leaf, mush, pair, pairInk, poppy, r, rock, scene, star, stone, sun, tree, tuft, waves } from '../kit.mjs'
+import { curve, move } from '../shapes.mjs'
+import { along, ARC, at, B, bg, birds, bold, dot, E, each, F, ink, L, land, O, P, pair, pairInk, pen, PET, pol, Q, r, rnd, RR, scene, star, T, ticks, within } from '../kit.mjs'
+// ---- helpers of this file
+const nums = t => typeof t === 'string' ? t.trim().split(/\s+/).map(q => q.replace(/[!_]/g, '').split(',').map(Number)) : t
+const area = p => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + (x * v - u * y) / 2 }, 0)
+// Points about every `step` units along an outline, each with its direction and the normal that points out of it.
+function walk(t, step, vary = 0, closed = true, side = 0) {
+  const p = nums(t), e = closed ? [p.at(-1), ...p, p[0], p[1]] : p, n = e.length - 1, a = closed ? 1 / n : 0, b = closed ? (n - 1) / n : 1, way = []
+  for (let i = 0; i <= p.length * 24; i++) way.push(along(e, a + (b - a) * i / (p.length * 24)))
+  const len = [0]; for (let i = 1; i < way.length; i++) len.push(len[i - 1] + Math.hypot(way[i].p[0] - way[i - 1].p[0], way[i].p[1] - way[i - 1].p[1]))
+  const k = Math.max(2, Math.round(len.at(-1) / step)), s = side || (area(p) < 0 ? -1 : 1), out = []
+  for (let i = 0; i <= k; i++) { const u = len.at(-1) * (i + (i && i < k ? rnd(-vary, vary) : 0)) / k; let j = len.findIndex(q => q >= u - 1e-6); if (j < 0) j = len.length - 1; const { p: q, t: d } = way[j]; out.push({ p: q, t: d, n: [d[1] * s, -d[0] * s] }) }
+  return out
+}
+const mix = (p, t, a, n, b) => [p[0] + t[0] * a + n[0] * b, p[1] + t[1] * a + n[1] * b]
+// The tufted edge from a walk: every tuft swells along the way and springs back to the skin.
+const tufts = (w, l, lean) => w.slice(1).flatMap((b, i) => {
+  const a = w[i], s = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]), h = l * [1, .5, .8, .35, .65, .9, .45][i % 7], tip = mix(b.p, b.t, h * lean * .3, b.n, h * .95)
+  return [['C', ...mix(a.p, a.t, s * .4, a.n, h * .2), ...mix(tip, b.t, -s * .42, b.n, -h * .18), ...tip], ['C', ...mix(tip, b.t, -h * .12, b.n, -h * .35), ...mix(b.p, b.t, -h * .06, b.n, h * .3), ...b.p]]
+})
+// HAIR: a closed outline of fur. "!" makes a corner; a stretch that starts at a corner with "_" stays smooth. Points run from head to tail.
+function HAIR(t, step = 80, l = 24, lean = .6) {
+  const raw = t.trim().split(/\s+/), p = nums(t), side = area(p) < 0 ? -1 : 1
+  if (!raw.some(q => q.includes('!'))) { const w = walk(p, step, .25); return [['M', ...w[0].p], ...tufts(w, l, lean), ['Z']] }
+  const f = raw.findIndex(q => q.includes('!')), R = [...raw.slice(f), ...raw.slice(0, f), raw[f]], q = nums(R.join(' ')), out = [['M', ...q[0]]]; let from = 0
+  for (let i = 1; i < q.length; i++) if (R[i].includes('!') || i === q.length - 1) {
+    const run = q.slice(from, i + 1)
+    if (R[from].includes('_')) out.push(...(run.length === 2 ? [['L', ...run[1]]] : curve(run).slice(1))); else out.push(...tufts(walk(run, step, .2, false, side), l, lean))
+    from = i
+  }
+  return [...out, ['Z']]
+}
+// PUFF: a closed outline of round lobes: foliage, clouds, foam, wool.
+const PUFF = (t, step = 90, h = .34, vary = .22) => { const w = walk(t, step, vary); return [['M', ...w[0].p], ...w.slice(1).map((b, i) => { const a = w[i], x = b.p[0] - a.p[0], y = b.p[1] - a.p[1], s = Math.hypot(x, y) || 1, k = area(nums(t)) < 0 ? -1 : 1, n = [y / s * k, -x / s * k], q = s * h * 1.33; return ['C', a.p[0] - x * .1 + n[0] * q, a.p[1] - y * .1 + n[1] * q, b.p[0] + x * .1 + n[0] * q, b.p[1] + y * .1 + n[1] * q, ...b.p] }), ['Z']] }
+// SYM: a closed outline from its right half, given from the top to the bottom about x = 0.
+const SYM = t => { const a = t.trim().split(/\s+/); return B(a.join(' ') + ' ' + a.filter(q => !/^-?0(\.0*)?,/.test(q)).map(q => q.startsWith('-') ? q.slice(1) : '-' + q).reverse().join(' ')) }
+// A blade of grass from its foot; a tuft of them, the near ones in front.
+const BLADE = (x, y, h, lean, w) => [['M', x - w / 2, y], ['C', x - w * .5, y - h * .45, x + lean * .3 - w * .4, y - h * .8, x + lean, y - h], ['C', x + lean * .45 + w * .4, y - h * .72, x + w * .55, y - h * .4, x + w / 2, y], ['Z']]
+const grass = (x, y, h, n = 5, c = 'G', c2 = 'M', spread = 1) => at('grass', x, y, 1, 0, () => { const o = Array.from({ length: n }, (_, i) => i - (n - 1) / 2).sort((a, b) => Math.abs(b) - Math.abs(a)), w = Math.max(50, h * .24); o.forEach((k, i) => r(i % 2 ? c2 : c, BLADE(k * w * .86, 6, h * (1 - Math.abs(k) / n * .7) * rnd(.86, 1.08), k * h * .17 * spread + rnd(-.06, .06) * h, w))) })
+// A lock of hair from (x, y) towards `a` degrees, its tip bent sideways.
+const LOCK = (x, y, a, l, w, bend = 0) => move([['M', 0, -w / 2], ['C', l * .3, -w * .78, l * .64, -w * .42 + bend * .12, l, bend], ['C', l * .74, bend * .3 + w * .34, l * .42, w * .78, 0, w / 2], ['Z']], { x, y, rot: a })
+const lock = (c, x, y, a, l, w, bend = 0) => { r(c, LOCK(x, y, a, l, w, bend)); ink(move([['M', l * .3, w * .12], ['C', l * .45, w * .1, l * .6, bend * .3, l * .76, bend * .62]], { x, y, rot: a }), 4) }
+// A stripe that swells and runs out to a point at both ends (or only at the last).
+const STREAK = (t, w, open = false) => T(t, open ? [w, w * .95, w * .7, 1.5] : [1.5, w * .85, w, w * .7, 1.5])
+// An eye with a light in it; a lid over it.
+const gaze = (x, y, q, dx = -.32, dy = -.36, k = .3) => ink([...E(x, y, q), ...F(E(x + q * dx, y + q * dy, q * k), x + q * dx)], 2, true)
+// The front of a big paw, 200 wide, its foot at y = 0.
+const PAW = [...B('-97,-2! -101,-40 -90,-94 -52,-128 0,-138 52,-128 90,-94 101,-40 97,-2!').slice(0, -2), ['C', 94, 28, 60, 30, 52, 2], ['C', 46, 34, 6, 34, 0, 4], ['C', -6, 34, -46, 34, -52, 2], ['C', -60, 30, -94, 28, -97, -2], ['Z']]
+const paw = (x, y, k, c, rot = 0, claws = false) => at('paw', x, y, k, rot, () => { r(c, PAW); ink(O('0,2 -4,-30 -2,-58'), 5); pairInk(O('52,0 52,-28 44,-50'), 5); if (claws) for (const u of [-74, -27, 27, 74]) ink(B(`${u - 9},16! ${u + 9},16! ${u + 1},44!`), 2, true) })
+// A leaf from (x, y) towards `a`, l long, w wide, its tip bent; its midrib from a width of 66, with side veins where there is room.
+const LEAF = (x, y, a, l, w = l * .42, bend = 0) => move([['M', 0, 0], ['C', l * .14, -w * .66, l * .6, -w * .7 + bend, l, bend], ['C', l * .66, w * .62 + bend, l * .2, w * .68, 0, 0], ['Z']], { x, y, rot: a })
+const leafy = (c, x, y, a, l, w = l * .42, bend = 0, veins = 0) => {
+  r(c, LEAF(x, y, a, l, w, bend)); if (w < 66) return
+  const q = t => [l * t, bend * t * t], s = [['M', ...q(.05)], ['C', l * .3, bend * .06, l * .6, bend * .4, ...q(.84)]]
+  each(veins, i => { const u = .2 + i * .46 / Math.max(1, veins - 1), [m, n] = q(u); s.push(['M', m, n], ['L', m + l * .12, n - w * .22], ['M', m, n], ['L', m + l * .12, n + w * .22]) }); ink(move(s, { x, y, rot: a }), 4)
+}
+// Cells of a cracked or patched field: jittered points, each with the ground nearest to it, `gap` apart, corners rounded.
+function patches(x, y, w, h, step, gap, round = .7) {
+  const c = []; for (let j = -1; j <= h / step / .87 + 1; j++) for (let i = -1; i <= w / step + 1; i++) c.push([x + (i + (j & 1) / 2 + rnd(-.27, .27)) * step, y + (j * .87 + rnd(-.24, .24)) * step])
+  return c.map(([a, b]) => {
+    let p = [[a - step * 1.4, b - step * 1.4], [a + step * 1.4, b - step * 1.4], [a + step * 1.4, b + step * 1.4], [a - step * 1.4, b + step * 1.4]]
+    for (const [u, v] of c) { const l = Math.hypot(u - a, v - b); if (!l || l > step * 2.6) continue; const nx = (u - a) / l, ny = (v - b) / l, m = l / 2 - gap / 2, f = q => (q[0] - a) * nx + (q[1] - b) * ny - m, o = []; p.forEach((q, i) => { const z = p[(i + 1) % p.length], s = f(q), e = f(z); if (s <= 0) o.push(q); if (s < 0 !== e < 0) o.push([q[0] + (z[0] - q[0]) * s / (s - e), q[1] + (z[1] - q[1]) * s / (s - e)]) }); p = o; if (p.length < 3) break }
+    p = p.filter((q, i) => { const z = p[(i + 1) % p.length]; return Math.hypot(q[0] - z[0], q[1] - z[1]) > step * .12 }); if (p.length < 3) return null
+    const mid = i => { const q = p[i % p.length], z = p[(i + 1) % p.length]; return [(q[0] + z[0]) / 2, (q[1] + z[1]) / 2] }, s = [['M', ...mid(p.length - 1)]]
+    p.forEach((q, i) => { const m = mid(i + p.length - 1), z = mid(i); s.push(['C', m[0] + (q[0] - m[0]) * round, m[1] + (q[1] - m[1]) * round, z[0] + (q[0] - z[0]) * round, z[1] + (q[1] - z[1]) * round, ...z]) }); return [...s, ['Z']]
+  }).filter(Boolean)
+}
+// A flat-topped acacia: a forked trunk that carries layered crowns.
+const acacia = (x, y, h, c = 'G', c2 = 'M', side = 1) => at('acacia', x, y, [h / 400 * side, h / 400], 0, () => {
+  r('B', B('-20,4! -10,-90 -14,-170 -70,-262! -48,-268! 0,-196 14,-176! 40,-230 70,-300! 90,-292! 50,-190 18,-120 22,4!'))
+  r(c2, PUFF('60,-300 -20,-312 0,-350 80,-372 170,-350 190,-312 130,-296', 62)); r(c, PUFF('-70,-246 -180,-252 -190,-290 -110,-328 0,-330 60,-300 40,-256', 66))
+})
+// A small bird that rides on the big ones, looking to the left; its feet at (x, y).
+const perch = (x, y, k, rot, c, c2, c3) => at('bird', x, y, k, rot, () => {
+  bold(() => {
+    r(c, B('60,-60! 130,-30 196,10! 176,34! 100,4 40,-10!')); r(c, B('-92,-128 -60,-164 -14,-160 14,-124 60,-84 80,-40 50,-8 0,0 -44,-16 -70,-60 -80,-96'))
+    r(c2, B('-70,-70! -30,-60 0,-30 0,0! -40,-12 -64,-40')); r(c3, B('-14,-104! 40,-100 80,-66 120,-14! 60,-20 14,-46')); r('R', B('-84,-152! -122,-140 -160,-116! -120,-104 -82,-98!'))
+  }, 3); gaze(-52, -128, 11); ink(O('20,-76 50,-62 76,-40'), 4); ink(L('-14,0 -16,26 -34,32'), 6); ink(L('14,-2 14,24 -2,32'), 6)
+})
+// A leaping salmon looking to the left, about 400 long.
+const salmon = (x, y, k, rot, c, c2) => at('salmon', x, y, k, rot, () => {
+  r(c2, B('150,-16! 190,-50 250,-92! 226,-30 226,30 252,96! 190,54 150,20!')); r(c2, B('-34,-70! 0,-128 60,-130! 52,-96 76,-54!')); r(c2, B('60,50! 90,96 130,104! 124,70 120,38!')); 
+  const f = B('-206,6! -170,-40 -110,-66 -20,-74 70,-56 160,-20 160,22 80,50 -20,66 -110,56 -170,34'); r(c, f); within(f, () => r('S', B('-240,14! -120,20 0,24 180,4! 180,120! -240,120!')))
+  ink(f, 6); ink(O('-104,-64 -84,-20 -104,54'), 6); r(c2, B('-70,14! -20,20 10,56! -40,54 -76,38')); gaze(-146, -20, 12); ink(O('-204,8 -176,12 -156,24'), 5); for (const [u, v] of [[-50, -44], [-10, -30], [30, -44], [70, -28], [10, -54], [110, -16]]) dot(u, v, 5, 4)
+})
+// Groups of fur on a coat, each [x, y, direction it lies in, size]: three hooked strokes that hang together.
+const fur = (list, w = 4) => ink(list.flatMap(([x, y, a, k = 1], i) => move(i % 2 ? O('-30,-6 -20,8 -12,26! -8,4 2,10 8,30! 12,6 22,8 30,20') : O('-22,-2 -12,10 -6,28! 0,6 10,8 18,24'), { x, y, rot: a - 90, sx: k })), w)
+// Hair that stands along a crest and runs out at both ends: `w` high in the middle, its edge in tufts. side 1 is to the right of the way.
+function MANE(t, w, step = 60, l = 24, side = 1, lean = 1) {
+  const q = walk(t, step, .2, false, -side), n = q.length - 1, o = q.map((v, i) => ({ ...v, p: mix(v.p, v.t, 0, v.n, w * Math.min(1, Math.sin(Math.PI * Math.min(.5, 1.6 * Math.min(i, n - i) / n)) + (i === 0 ? .35 : 0))) }))
+  return [['M', ...q[0].p], ['L', ...o[0].p], ...tufts(o, l, lean), ...curve(q.map(v => v.p).reverse()).slice(1), ['Z']]
+}
+// The front edge of a hoofless foot in side view: n lines between the toes from x, `step` apart.
+const toes = (x, y, n, step = 44, h = 40) => { for (let i = 0; i < n; i++) ink(O(`${x + i * step},${y} ${x + i * step - 7},${y - h * .55} ${x + i * step + 3},${y - h}`), 5) }
+// LOCKS: an outline whose fur is set by hand. From a point with "^" to the next marked one hangs a single lock, its tip swept past
+// that point; from a "!" the line runs smooth. `out` and `over`: how far the tip stands off and overshoots, in parts of the lock.
+function LOCKS(t, out = .3, over = .06, closed = true) {
+  let k = t.trim().split(/\s+/); if (closed) { const f = k.findIndex(q => /[!^]/.test(q)); k = [...k.slice(f), ...k.slice(0, f), k[f]] }
+  const p = k.map(q => q.replace(/[!^]/, '').split(',').map(Number)), side = area(p) < 0 ? -1 : 1, way = [['M', ...p[0]]]; let from = 0
+  for (let i = 1; i < p.length; i++) if (/[!^]/.test(k[i]) || i === p.length - 1) {
+    const a = p[from], b = p[i], s = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / s, (b[1] - a[1]) / s], n = [d[1] * side, -d[0] * side], q = (o, u, v) => mix(o, d, u * s, n, v * s)
+    if (k[from].endsWith('^')) way.push(['C', ...q(a, .3, .16), ...q(b, over - .42, out * .84), ...q(b, over, out)], ['C', ...q(b, over * .55, out * .62), ...q(b, over * .15, out * .24), ...b])
+    else way.push(...(i - from === 1 ? [['L', ...b]] : curve(p.slice(from, i + 1)).slice(1)))
+    from = i
+  }
+  return closed ? [...way, ['Z']] : way
+}
+// TWIN: closes the right half of an outline, given from the top to the bottom at x = 0, with its mirrored left half.
+function TWIN(half) {
+  const out = [...half], back = []; let p = half[0].slice(1)
+  for (const [o, ...v] of half.slice(1)) { back.push(o === 'L' ? ['L', -p[0], p[1]] : ['C', -v[2], v[3], -v[0], v[1], -p[0], p[1]]); p = v.slice(-2) }
+  return [...out, ...back.reverse(), ['Z']]
+}
+const RUFF = (t, out, over) => TWIN(LOCKS(t, out, over, false))
+// FRINGE: points along the roots of a row of hair; between two of them hangs one flame-like lock, `h` long, swept `lean` along the way.
+// Closed over the last point through `back`, a list of further points.
+function FRINGE(t, h, lean = .3, back = '') {
+  const p = nums(t), out = [['M', ...p[0]]]
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i], s = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / s, (b[1] - a[1]) / s], n = [-d[1], d[0]], l = h * [1, .74, .9, .66, .96, .8][i % 6], m = (u, v) => mix(a, d, s * u + lean * v * v * l, n, v * l), e = m(.56, 1)
+    out.push(['C', ...m(-.04, .34), ...m(.2, .72), ...e], ['C', ...m(.66, .7), ...m(.92, .36), ...b])
+  }
+  for (const q of nums(back || '0,0').slice(back ? 0 : 1)) out.push(['L', ...q])
+  return [...out, ['Z']]
+}
+// The same as a colored row with a line in every lock.
+const fringe = (c, t, h, lean, back) => {
+  r(c, FRINGE(t, h, lean, back)); const p = nums(t)
+  for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], s = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / s, (b[1] - a[1]) / s], n = [-d[1], d[0]], m = (u, v) => mix(a, d, s * u + lean * v * v * h, n, v * h); ink(O([m(.5, -.12), m(.46, .14), m(.52, .42)]), 4) }
+}
+// COAT: a mirrored outline from its right half: smooth from the top, then tufts hanging down along `fur`, then smooth to the foot.
+const COAT = (top, fur, foot, step = 90, l = 26, lean = .7) => {
+  const f = nums(fur), side = area(nums(top + ' ' + fur + ' ' + foot)) < 0 ? -1 : 1, last = q => q.at(-1).slice(-2)
+  const a = curve(nums(top + ' ' + fur.trim().split(/\s+/)[0])), b = tufts(walk(f, step, .2, false, side), l, lean), c = O(last(b).join(',') + '! ' + foot).slice(1)
+  return TWIN([...a, ...b, ...c])
+}
+// A lock of a mane that swings one way and back again, from (x, y) towards `a`.
+const SWING = (x, y, a, l, w, b = 40) => move([['M', 0, -w * .5], ['C', l * .22, -w * .88, l * .46, -w * .64, l * .62, -w * .24], ['C', l * .75, w * .06, l * .88, w * .1, l, -Math.abs(b) * .1], ['C', l * .88, w * .26, l * .72, w * .48, l * .5, w * .56], ['C', l * .34, w * .64, l * .14, w * .7, 0, w * .5], ['Z']], { x, y, rot: a, sy: b < 0 ? -1 : 1 })
+const swing = (c, x, y, a, l, w, b = 40) => { r(c, SWING(x, y, a, l, w, b)); ink(move([['M', l * .28, w * -.06], ['C', l * .46, -w * .04, l * .6, w * .08, l * .78, w * .18]], { x, y, rot: a, sy: b < 0 ? -1 : 1 }), 4) }
+// PLUMEifeB: a bushy tail along `t`, `w` its half widths from the root to the tip; the fur of both edges lies towards the tip.
+const PLUMEifeB = (t, w, step = 70, l = 26) => {
+  const n = 12, edge = s => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, { p, t: v } = along(t, u), h = Math.hypot(...v), q = u * (w.length - 1), j = Math.min(w.length - 2, Math.floor(q)), z = w[j] + (w[j + 1] - w[j]) * (q - j); return [p[0] - v[1] / h * z * s, p[1] + v[0] / h * z * s] })
+  const a = edge(1), b = edge(-1), out = [['M', ...a[0]], ...tufts(walk(a, step, .2, false, -1), l, 1.2)], back = tufts(walk(b, step, .2, false, 1), l, 1.2), { p, t: v } = along(t, 1), h = Math.hypot(...v), e = back.at(-1).slice(-2)
+  out.push(['C', p[0] + v[0] / h * w.at(-1) * 1.2 - v[1] / h * w.at(-1) * .6, p[1] + v[1] / h * w.at(-1) * 1.2 + v[0] / h * w.at(-1) * .6, p[0] + v[0] / h * w.at(-1) * 1.4, p[1] + v[1] / h * w.at(-1) * 1.4, ...e])
+  return [...out, ...back.map((q, i) => ['C', q[3], q[4], q[1], q[2], ...(i ? back[i - 1].slice(-2) : b[0])]).reverse(), ['Z']]
+}
+// revA: an open way walked backwards; joinA: a closed outline from two ways that start at the head and run down on both sides.
+const revA = w => { const back = []; let p = w[0].slice(1); for (const [o, ...v] of w.slice(1)) { back.push(o === 'L' ? ['L', ...p] : ['C', v[2], v[3], v[0], v[1], ...p]); p = v.slice(-2) } return [['M', ...p], ...back.reverse()] }
+const joinA = (a, b) => [...a, ['L', ...b.at(-1).slice(-2)], ...revA(b).slice(1), ['Z']]
+const spruceA = (x, y, h, c) => { const w = h * .3; r(c, B(`${x},${y - h}! ${x + w * .3},${y - h * .72} ${x + w * .5},${y - h * .64}! ${x + w * .3},${y - h * .6}! ${x + w * .55},${y - h * .42} ${x + w * .8},${y - h * .34}! ${x + w * .5},${y - h * .3}! ${x + w * .8},${y - h * .1} ${x + w},${y}! ${x - w},${y}! ${x - w * .8},${y - h * .1} ${x - w * .5},${y - h * .3}! ${x - w * .8},${y - h * .34}! ${x - w * .55},${y - h * .42} ${x - w * .3},${y - h * .6}! ${x - w * .5},${y - h * .64}! ${x - w * .3},${y - h * .72}!`)) }
+// rowA: a row of long locks hanging from the points (left to right), their tips swept away from x = mid; its strands are ink.
+const rowA = (c, t, h, mid, top = 200) => {
+  const p = nums(t), o = [['M', ...p[0]]], hair = []
+  for (let i = 1; i < p.length; i++) { const [x, y] = p[i - 1], [u, v] = p[i], l = h * [1, .74, .9, .66, 1.05, .82][(i + p.length) % 6], s = (x + u) / 2 < mid, q = (a, b) => { const f = s ? 1 - a : a; return [x + (u - x) * f, y + (v - y) * f + l * b] }
+    o.push(...(s ? [['C', ...q(.92, .35), ...q(.74, .68), ...q(.74, 1)], ['C', ...q(.46, .88), ...q(.05, .45), ...q(0, 0)]] : [['C', ...q(.05, .45), ...q(.46, .88), ...q(.74, 1)], ['C', ...q(.74, .68), ...q(.92, .35), ...q(1, 0)]]))
+    hair.push(O([q(.42, .06), q(.46, .3), q(.6, .56)])); if (i % 2) hair.push(O([q(.72, .1), q(.74, .26), q(.8, .4)])) }
+  r(c, [...o, ['L', p.at(-1)[0], top], ['L', p[0][0], top], ['Z']]); ink(hair.flat(), 4)
+}
+// bendA: bows a drawing that lies along y = 0 round a circle of radius q below it (above it when q < 0); salmonA: a bowed salmon, its nose to the left.
+const bendA = (sh, q) => sh.map(([o, ...v]) => { const p = [o]; for (let i = 0; i < v.length; i += 2) { const a = v[i] / q; p.push((q - v[i + 1]) * Math.sin(a), q - (q - v[i + 1]) * Math.cos(a)) } return p })
+const salmonA = (x, y, k, rot, q, c, c2, w = 4, held = false) => at('salmon', x, y, k, rot, () => {
+  const b = sh => bendA(sh, q), f = b(B('-214,14! -196,-14 -160,-42 -100,-66 -20,-76 70,-58 150,-26 180,-22! 180,24! 150,26 70,50 -20,66 -110,58 -170,44 -200,32!'))
+  bold(() => {
+    r(c2, b(B('172,-24! 206,-52 262,-92! 244,-40 246,36 266,92! 208,56 172,26!'))); if (!held) r(c2, b(B('-40,-72! -20,-118 40,-132! 40,-96 66,-56!'))); r(c2, b(B('70,46! 84,88 130,106! 130,70 136,28!'))); if (!held) r(c2, b(B('-40,60! -40,98 0,120! 16,88 16,60!'))); r(c, f)
+  }, w)
+  within(f, () => r('S', b(B('-240,22! -150,24 0,24 200,6! 200,120! -240,120!')))); ink(f, 6)
+  ink(b(O('-96,-66 -72,-20 -92,56')), 6); r(c2, b(B('-66,16! -20,14 24,40! -20,52 -62,38'))); gaze(...b([['M', -142, -20]])[0].slice(1), 13); ink(b(O('-212,16 -180,20 -150,14')), 5)
+  for (const [u, v] of [[-46, -46], [-8, -32], [30, -46], [68, -28], [10, -8], [104, -20], [60, -4]]) { const [, m, n] = b([['M', u, v]])[0]; dot(m, n, 5, 4) }
+  for (const v of [-36, -8, 18]) ink(b(L([[200, v * .5], [236, v * 1.3]])), 4)
+})
+// maneA: one mirrored ring of a mane: the locks of LOCKS (right half, top to bottom) with two strands of hair in each.
+const maneA = (c, t, out = .42, over = .14) => {
+  r(c, RUFF(t, out, over)); const k = t.trim().split(/\s+/), p = nums(t.replace(/\^/g, '')), hair = []
+  for (let i = 1; i < p.length; i++) { if (!k[i - 1].endsWith('^')) break; const a = p[i - 1], b = p[i], s = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / s, (b[1] - a[1]) / s], n = [d[1], -d[0]], q = (u, v) => mix(a, d, u * s, n, v * s)
+    hair.push(O([q(.3, -.3), q(.52, -.04), q(.86, .17)])); if (i % 2) hair.push(O([q(.62, -.32), q(.76, -.12), q(.96, .04)])) }
+  pairInk(hair.flat(), 4)
+}
+// ruffA: a row of locks of a thick ruff, no two alike: broad and narrow, long and short, some parted at the tip.
+const ruffA = (c, t, h, mid, k = 0, top = 200) => {
+  const p = nums(t), o = [['M', ...p[0]]], hair = []
+  for (let i = 1; i < p.length; i++) {
+    const [x, y] = p[i - 1], [u, v] = p[i], j = i * 3 + k, w = Math.abs(u - x), l = h * (.5 + w / 210) * [1, .84, 1.12, .94, 1.06][j % 5], s = (x + u) / 2 < mid, e = [.82, .66, 1.02, .74, .9][(j + 1) % 5]
+    const q = (a, b) => { const f = s ? 1 - a : a; return [x + (u - x) * f, y + (v - y) * f + l * b] }, go = w > 130 && j % 2 ? [[[.02, .4], [.26, .82], [e - .2, 1]], [[e - .22, .9], [e - .2, .8], [e - .14, .74]], [[e - .1, .82], [e, .9], [e + .1, .92]], [[e + .06, .66], [1, .36], [1, 0]]] : [[[.02, .42], [.3, .84], [e, 1]], [[e - .1, .72], [.94, .4], [1, 0]]]
+    let segs = go, from = [0, 0]
+    if (s) { const all = [[0, 0], ...go.flat()].reverse(); segs = []; for (let n = 1; n < all.length; n += 3) segs.push(all.slice(n, n + 3)) }
+    for (const g of segs) o.push(['C', ...g.flatMap(([a, b]) => q(a, b))])
+    hair.push(O([q(.36, .02), q(.42, .3), q(.58, .6)])); if (w > 110) hair.push(O([q(.66, .06), q(.7, .28), q(.78, .46)]))
+  }
+  r(c, [...o, ['L', p.at(-1)[0], top], ['L', p[0][0], top], ['Z']]); ink(hair.flat(), 4)
+}
+// WAYlifeB: a line whose bends are arcs, as round as the points allow. "!" makes a corner; "^" (or "^30") lets a tuft of fur stand off
+// there, its tip swept along the way. smB closes it, syB mirrors a right half given from the top to the bottom.
+function WAYlifeB(t, closed = false) {
+  let k = t.trim().split(/\s+/); const turn = closed ? k.findIndex(q => /[!^]/.test(q)) : 0; if (turn > 0) k = [...k.slice(turn), ...k.slice(0, turn)]
+  const p = k.map(q => q.split(/[!^]/)[0].split(',').map(Number)), mark = k.map(q => q.includes('!') ? 1 : q.includes('^') ? Number(q.split('^')[1] || 22) : 0), n = p.length
+  if (p.flat().some(q => q !== q)) throw Error('way ' + t)
+  const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, l] }, P0 = i => p[(i + n) % n], last = closed ? n : n - 1
+  const bend = i => { const u = unit(P0(i - 1), P0(i)), v = unit(P0(i), P0(i + 1)), a = u[0] / u[2] + v[0] / v[2], b = u[1] / u[2] + v[1] / v[2], l = Math.hypot(a, b) || 1; return [a / l, b / l] }
+  const free = i => mark[(i + n) % n] === 1 || !closed && (i === 0 || i === n - 1), side = area(p) < 0 ? -1 : 1
+  const mirror = (d, c) => { const s = 2 * (d[0] * c[0] + d[1] * c[1]); return [s * c[0] - d[0], s * c[1] - d[1]] }
+  const out = [['M', ...p[0]]]; let from = p[0]
+  for (let i = 0; i < last; i++) {
+    const a = P0(i), b = P0(i + 1), c = unit(a, b), fa = free(i), fb = free(i + 1), m = mark[(i + 1) % n], ma = mark[i % n]
+    let ta = fa ? null : bend(i), tb = fb ? null : bend(i + 1); if (!ta && !tb) { out.push(['L', ...b]); from = b; continue }
+    ta ||= mirror(tb, c); tb ||= mirror(ta, c)
+    let end = b; if (m > 1) { const o = [tb[1] * side, -tb[0] * side]; end = [b[0] + tb[0] * m * .55 + o[0] * m * .72, b[1] + tb[1] * m * .55 + o[1] * m * .72]; const w = [tb[0] + o[0] * .3, tb[1] + o[1] * .3], l = Math.hypot(...w); tb = [w[0] / l, w[1] / l] }
+    const d = unit(from, end), h = u => { const s = Math.max(-.2, Math.min(1, u[0] * d[0] + u[1] * d[1])); return d[2] / (3 * (1 + s) / 2) }, ha = Math.min(h(ta), d[2] * .62), hb = Math.min(h(tb), d[2] * .62)
+    out.push(['C', from[0] + ta[0] * ha, from[1] + ta[1] * ha, end[0] - tb[0] * hb, end[1] - tb[1] * hb, ...end]); from = end
+    if (m > 1) { const v = bend(i + 1), o = [v[1] * side, -v[0] * side], z = [b[0] + v[0] * m * .1 - o[0] * m * .22, b[1] + v[1] * m * .1 - o[1] * m * .22]; if (closed && i === last - 1) { out[0] = ['M', ...z] } out.push(['C', end[0] - v[0] * m * .1 - o[0] * m * .25, end[1] - v[1] * m * .1 - o[1] * m * .25, z[0] + o[0] * m * .3 + v[0] * m * .06, z[1] + o[1] * m * .3 + v[1] * m * .06, ...z]); from = z }
+  }
+  if (closed) { if (mark[0] > 1) { const c = out[1]; const z = out[0].slice(1), s = p[0]; if (c[0] === 'C') { c[1] += z[0] - s[0]; c[2] += z[1] - s[1] } } out.push(['Z']) }
+  return out
+}
+const smB = t => WAYlifeB(t, true), soB = t => WAYlifeB(t), syB = t => { const a = t.trim().split(/\s+/); return smB(a.join(' ') + ' ' + a.filter(q => !/^-?0(\.0*)?,/.test(q)).map(q => q.startsWith('-') ? q.slice(1) : '-' + q).reverse().join(' ')) }
 export default [
 scene('giraffes', 'Giraffe Meeting', () => {
-  bg('K'); sun(1230, 260, 130, 'Y', 12, 'O'); cloud(300, 220, .9, 'M'); land('S', '-10,1130 400,1090 900,1140 1510,1100'); land('O', '-10,1330 500,1290 1000,1340 1510,1300')
-  tree(1330, 1160, 520, 'G', 3); tree(110, 1140, 360, 'G', 3)
-  const spots = [[0, 0, 46, 40], [90, 20, 40, 46], [170, -6, 38, 44], [40, 90, 44, 34], [140, 100, 40, 34], [215, 80, 30, 40]]
-  at('tall', 560, 760, 1, 0, () => { for (const x of [-120, -30, 120, 200]) r(x === -120 || x === 200 ? 'O' : 'Y', B(`${x},130! ${x + 70},130! ${x + 56},380 ${x + 54},620! ${x + 4},620! ${x + 10},380`))
-    r('Y', B('-160,40 -130,-60! -60,-460! 60,-470! 70,-120! 250,-60 290,80 240,190 40,210 -120,170')); spots.forEach(([x, y, a, b]) => r('B', NG(x, y, a, 6, x)))
-    each(4, i => r('B', NG(-20 + i * 4, -120 - i * 90, 38 - i * 3, 5, i * 31))); r('O', B('-60,-460! -80,-500 -50,-540! 60,-540! 60,-470!')) })
-  at('head', 545, 260, 1, 0, () => { r('B', Q(-34, -160, 22, 80)); r('B', Q(34, -160, 22, 80)); r('O', E(-23, -164, 24)); r('O', E(45, -164, 24)); r('Y', PET(-50, -60, 195, 0, 110, 56)); r('Y', PET(66, -60, -15, 0, 110, 56))
-    r('Y', B('-64,-90 0,-110 74,-90 74,-20 50,80 8,110 -36,80 -60,-20')); r('S', B('-44,50 8,20 58,50 60,110 8,140 -46,110')); eye(-32, -30, 13); eye(46, -30, 13); dot(-12, 86); dot(28, 86) })
-  at('small', 1010, 960, .72, 0, () => { for (const x of [-150, -40, 60, 130]) r(x === -40 || x === 60 ? 'O' : 'Y', B(`${x},120! ${x + 62},120! ${x + 52},300 ${x + 50},480! ${x + 6},480! ${x + 10},300`))
-    r('Y', B('150,40 120,-60! 100,-330! -20,-330! -50,-90! -190,-50 -230,60 -180,170 20,190 120,150')); each(6, i => r('B', NG([-150, -70, 20, -120, -20, 70][i], [0, 20, 0, 90, 110, 80][i], 38, 6, i * 20))); each(3, i => r('B', NG(30 + i * 4, -90 - i * 85, 34, 5, i * 40)))
-    r('B', Q(0, -500, 20, 70)); r('B', Q(60, -500, 20, 70)); r('O', E(10, -506, 24)); r('O', E(70, -506, 24)); r('Y', PET(100, -420, -10, 0, 110, 54)); r('Y', B('-30,-440 40,-460 110,-440 110,-350 30,-310 -50,-300 -130,-290 -150,-340 -90,-380')); r('S', B('-90,-385! -60,-340 -70,-296! -130,-290 -150,-340')); eye(20, -390, 13) })
-  each(7, i => blades(80 + i * 220, 1510, 150, 3, i % 2 ? 'G' : 'M'))
+  bg('K'); r('Y', E(870, 300, 200))
+  pen(4, () => { birds(1300, 640, .8, 3); r('M', PUFF('-40,560 40,520 110,540 130,590 40,610 -40,600', 74)); land('L', '-10,1080 300,1020 700,1070 1100,1010 1510,1060'); land('G', '-10,1180 500,1140 1000,1180 1510,1140') }); pen(5, () => at('tree', 775, 1290, [1.5, 1], 0, () => acacia(0, 0, 250, 'G', 'M')))
+  land('S', '-10,1300 600,1270 1510,1300')
+  // everything looks to the left; the poll is at 0,0
+  const giraffe = (x, y, k, rot, s, neck, crest, cells) => {
+    at('neck', x, y, [k * s, k], 0, () => {
+      bold(() => { r('B', MANE(crest, 50, 44, 20, -1, .8)); r('S', neck) }, 5)
+      within(neck, () => cells.forEach(q => r('O', q))); ink(neck, 6)
+    })
+    at('head', x, y, [k * s, k], rot, () => {
+      bold(() => {
+        r('S', B('70,-30! 130,-110 220,-150 300,-150! 280,-80 210,-10 110,30!'))
+        r('S', B('-30,10! -120,-20 -186,-86 -210,-160! -130,-150 -50,-100 10,-30!')); r('P', B('-50,-22! -112,-46 -156,-90 -174,-128! -118,-116 -66,-82 -24,-40!'))
+        for (const [u, a] of [[52, 18], [-22, -12]]) at('horn', u, -20, 1, a, () => { r('S', B('-24,10! -18,-70 -22,-120! 22,-120! 18,-70 26,10!')); r('B', B('-28,-112! -38,-150 0,-172 38,-150 28,-112! 0,-102')) })
+        r('S', B('80,-20! 20,-40 -50,-20 -100,40 -156,116 -220,176 -280,212 -326,246 -344,288 -332,324! -322,350 -286,364 -244,358 -190,338 -110,326 -20,298 60,240 110,140 120,50!'))
+      }, 5)
+      r('P', B('110,-36! 160,-96 220,-124 268,-124! 240,-74 190,-30 130,0!'))
+      r('B', B('-20,-10! 20,-20 50,10 30,50 -10,70 -50,40!')); r('O', B('40,120! 80,110 100,150 70,210 20,230 0,180!')); r('O', B('-60,200! -20,190 -10,240 -50,280 -96,280 -100,236!')); r('O', B('-150,190! -116,186 -100,170 -92,130 -122,130 -160,160!'))
+      ink(O('-332,324 -280,322 -230,326 -190,306'), 7); ink(O('-190,306 -178,294 -182,282'), 5); ink(O('-300,262 -276,248 -260,266 -270,284'), 7); for (const [u, v] of [[-240, 290], [-220, 276], [-226, 300]]) dot(u, v, 4)
+      gaze(-50, 100, 23); ink(O('-90,100 -78,72 -48,60 -16,70 0,96'), 10); ink(L('-88,82 -110,66'), 6); ink(L('-70,66 -84,46'), 6); ink(O('-80,136 -50,142 -20,126'), 4)
+    })
+  }
+  const big = B('60,20! 120,160 170,340 210,560 260,800 360,1020 460,1400! -110,1400! -90,1060 -60,760 -40,520 -40,300!')
+  const small = B('60,20! 110,140 140,300 180,460 270,620 340,900! -130,900! -110,640 -70,440 -40,260!')
+  giraffe(470, 330, 1, -6, -1, big, '60,20 120,160 170,340 210,560 260,800 360,1020 420,1220', patches(-200, 100, 760, 1250, 152, 17, .3))
+  giraffe(1040, 760, .92, 22, 1, small, '60,20 110,140 140,300 180,460 270,620 330,800', patches(-200, 90, 640, 800, 134, 16, .3))
+  // the acacia branch they have come for
+  const spray = (x, y, a, l, n, b, c, c2) => at('spray', x, y, 1, a, () => { const t = [[0, 0], [l * .35, b * .12], [l * .7, b * .46], [l, b]]; ink(O(t), 6); each(n, i => { const u = .14 + .74 * i / (n - 1), { p, t: v } = along(t, u), q = Math.atan2(v[1], v[0]) * 180 / Math.PI, k = 88 * (1 - u * .3); for (const s of [-1, 1]) r((i + (s > 0)) % 2 ? c : c2, PET(p[0], p[1], q + s * 62, 0, k, 42, .5)) }); const { t: v } = along(t, 1); r(c, PET(...t[3], Math.atan2(v[1], v[0]) * 180 / Math.PI, -14, 78, 42, .5)) })
+  bold(() => { r('B', B('1530,60! 1400,96 1280,86 1160,104 1040,92 960,104! 1040,116 1160,132 1280,116 1400,132 1530,110!')) }, 2)
+  bold(() => { spray(990, 104, 168, 250, 4, -40, 'G', 'M'); spray(1130, 116, 104, 230, 4, 30, 'M', 'G'); spray(1370, 116, 82, 300, 5, 40, 'G', 'M') }, 2)
+  bold(() => { grass(620, 1512, 200, 5, 'G', 'M'); grass(780, 1520, 150, 4, 'M', 'G'); grass(1440, 1512, 190, 4, 'G', 'M') }, 2)
 }),
 scene('lion', 'Lion of the Plains', () => {
-  bg('S'); each(9, i => r(i % 2 ? 'Y' : 'O', SEC(750, 760, 0, 1300, i * 40, i * 40 + 40)))
-  each(18, i => r(i % 2 ? 'B' : 'R', PET(750, 760, i * 20, 300, 660, 170, .5))); each(18, i => r(i % 2 ? 'O' : 'Y', PET(750, 760, i * 20 + 10, 240, 520, 130, .5)))
-  at('face', 750, 780, 1, 0, () => { pair('O', E(-250, -250, 90)); pair('P', E(-250, -250, 50)); r('Y', B('-300,-60 -250,-250 0,-320 250,-250 300,-60 230,170 0,300 -230,170')); r('O', B('0,-310! 60,-200 40,-60 0,0 -40,-60 -60,-200'))
-    pair('O', B('-60,-230! -200,-200 -170,-160 -80,-170')); pair('S', B('-190,-60 -130,-110 -60,-60 -120,-20')); pairInk(E(-122, -62, 24), 4, true)
-    r('S', B('0,60 -110,60 -170,130 -110,210 0,190 110,210 170,130 110,60')); r('S', B('-60,190 0,180 60,190 40,250 0,264 -40,250')); r('B', B('-80,30! 0,10 80,30! 40,90 0,110 -40,90')); ink(O('0,108 0,170 -50,196'), 8); ink(O('0,170 50,196'), 8)
-    for (const [x, y] of [[90, 120], [120, 150], [80, 165]]) { dot(x, y, 6); dot(-x, y, 6) } })
+  bg('K'); r('Y', E(750, 540, 620))
+  pen(4, () => { r('S', PUFF('-60,250 60,196 170,210 210,262 100,290 -40,290', 84)); r('S', PUFF('1330,150 1390,90 1560,100 1560,210 1380,210', 80)); land('M', '-10,905 160,850 330,880 520,930 760,900 1010,930 1200,860 1360,840 1510,890'); land('G', '-10,985 300,960 750,1000 1200,955 1510,990') })
+  pen(5, () => { acacia(140, 1010, 440, 'G', 'M'); acacia(1420, 1000, 330, 'M', 'G', -1) })
+  land('S', '-10,1120 250,1090 700,1110 1200,1080 1510,1110')
+  pen(5, () => { r('E', B('-20,1400! 60,1330 230,1296 500,1310 1000,1300 1270,1290 1440,1320 1520,1380! 1520,1520! -20,1520!')); ink(O('430,1440 520,1466 640,1454 720,1480'), 4); ink(O('240,1380 300,1400 290,1440'), 4) })
+  // uneven ground in front: he lies in it
+  land('S', '-10,1400 160,1376 330,1384 420,1400 640,1386 750,1360 860,1384 1080,1402 1180,1396 1300,1410 1420,1440 1510,1430'.replace('1080,1402 1180,1396 1300,1410 1420,1440 1510,1430', '980,1420 1080,1500 1300,1520 1510,1516'))
+  ink(O('300,1440 420,1456 540,1440'), 4); ink(O('640,1470 740,1484 840,1468'), 4)
+  bold(() => r('O', T('1300,1150 1400,1200 1440,1300 1416,1396 1330,1430 1210,1434', [44, 42, 38, 34, 28, 24], 0, 1, false)), 5)
+  bold(() => {
+    // he lies turned a little: back and rump to the right, the hind leg folded beside him, the tail round it on the ground
+    r('O', B('820,860! 1000,880 1160,910 1290,980 1370,1080 1390,1200 1370,1350! 1200,1360 700,1350! 460,1320 500,900!'))
+    r('O', B('1090,1352! 1050,1270 1056,1170 1120,1080 1220,1050 1320,1090 1382,1190 1390,1290 1360,1352!'))
+    r('O', B('1390,1290! 1400,1340 1372,1366! 1330,1386 1290,1372 1250,1388 1200,1376 1150,1390! 1096,1376 1070,1330 1086,1290 1130,1272 1200,1276 1290,1290 1340,1270!')); toes(1150, 1384, 3, 48)
+    for (const s of [-1, 1]) at('leg', 750, 0, [s, 1], 0, () => { r('O', B('90,960! 240,930 340,1000 396,1100 414,1210 392,1320 320,1350! 110,1350! 90,1180')); ink(O('150,1168 210,1152 270,1164'), 6) })
+    paw(975, 1352, 1.24, 'O', -3); paw(525, 1352, 1.24, 'O', 3)
+  }, 5)
+  fur([[1200, 990, 60, 1.3], [1300, 1010, 60, .9], [1190, 1150, 80, 1.3], [1270, 1190, 80, 1.2], [1240, 1120, 75, 1.1]])
+  at('mane', 750, 570, 1, 0, () => {
+    bold(() => maneA('B', '0,-440^ 130,-436^ 256,-386^ 360,-292^ 430,-168^ 462,-30^ 458,112^ 420,250^ 350,376^ 250,480^ 130,570! 80,596 34,640 0,700!'), 5)
+    maneA('O', '0,-372^ 112,-366^ 222,-318^ 310,-230^ 364,-112^ 382,18^ 366,148^ 316,270^ 232,372^ 122,450! 76,472 32,508 0,556!')
+    maneA('B', '0,-306^ 104,-300^ 196,-250^ 262,-160^ 296,-46^ 292,76^ 254,190^ 182,284^ 92,344! 58,362 24,392 0,430!'); pairInk(O('20,560 14,600 2,640'), 4); pairInk(O('46,400 34,424 26,444'), 4)
+    for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('O', B('100,-190! 116,-262 172,-304 230,-278 246,-212 204,-130!')); r('P', B('140,-186! 146,-236 178,-266 210,-244 214,-200 190,-150!')); ink(O('160,-180 168,-212 184,-232'), 4) })
+    r('O', RUFF('0,-262^ 62,-256^ 122,-222^ 166,-164^ 192,-90! 204,-10 210,64! 188,84 200,126! 172,140 176,180! 142,190 112,240 60,284 0,296!', .22, .04))
+    ink(O('0,-226 5,-196 0,-168'), 4); pairInk(O('34,-218 36,-190 28,-164'), 4)
+    r('S', SYM('0,-150! 26,-100 38,-50 60,20 74,84! 0,84!'))
+    pair('Y', B('52,-10! 78,-52 122,-66 166,-54! 158,-22 128,0 88,4')); pairInk(O('46,0 70,-50 120,-74 176,-60'), 9); gaze(112, -32, 24); gaze(-112, -32, 24)
+    pairInk(O('58,18 100,26 150,6'), 4); pairInk(O('70,-104 110,-124 156,-112'), 6)
+    r('S', SYM('0,180! 60,196 76,240 40,278 0,286')); ink(O('-40,236 0,250 40,236'), 5)
+    for (const s of [1, -1]) at('lip', 0, 0, [s, 1], 0, () => r('S', B('0,118! 40,90 96,88 146,122 152,172 116,208 60,214 0,186!')))
+    r('P', SYM('0,58! 50,58 82,76! 62,110 24,130 0,138!')); pairInk(O('62,84 44,92 32,106'), 6); ink(L('0,138 0,184'), 7)
+    for (const [x, y] of [[62, 142], [98, 132], [82, 168], [120, 160]]) { dot(x, y, 5); dot(-x, y, 5) }
+  })
+  at('tuft', 0, -12, 1, 0, () => { bold(() => { r('B', B('1222,1418! 1180,1400 1130,1396 1076,1404! 1092,1414 1050,1418 1000,1430! 1018,1440 970,1452 910,1484! 980,1488 1024,1484! 1016,1496 1060,1500 1110,1492! 1140,1492 1190,1488 1222,1474!')) }, 4)
+  ink(O('1190,1430 1130,1428 1070,1440'), 4); ink(O('1196,1456 1130,1458 1050,1470'), 4) })
+  bold(() => { grass(70, 1512, 270, 6, 'G', 'M'); grass(690, 1512, 120, 5, 'M', 'G') }, 2)
+  // a few savanna flowers and stones before him
+  for (const [x, y, k, a] of [[356, 1440, .82, -8], [500, 1462, .62, 12]]) bold(() => at('bloom', x, y, k, a, () => { ink(O('0,0 4,40 -4,90'), 9); each(6, i => r(i % 2 ? 'P' : 'Y', PET(0, 0, i * 60 + 10, 16, 84, 66, .62))); r('B', E(0, 0, 28)) }), 2)
 }),
 scene('tiger', 'Tiger in the Bamboo', () => {
-  bg('M'); each(9, i => { const x = 60 + i * 175; if (i % 3 !== 1) return; r('G', Q(x, -10, 62, 1530)) })
-  each(6, i => { const x = [20, 180, 330, 1100, 1260, 1410][i]; each(6, j => r((i + j) % 2 ? 'G' : 'Y', RR(x, j * 270 - 60 - i * 37, 78, 262, 14))) })
-  at('tiger', 740, 840, 1.12, 0, () => { r('O', B('-300,640! -330,300 -200,120 200,120 330,300 300,640!')); r('S', B('-120,640! -150,340 0,230 150,340 120,640!')); each(4, i => pair('B', PET(-316 + i * 8, 260 + i * 95, 4, 0, 150, 48, .3)))
-    pair('O', E(-230, -270, 92)); pair('P', E(-230, -270, 50)); r('O', B('-310,-40 -270,-230 0,-310 270,-230 310,-40 230,150 0,220 -230,150'))
-    r('B', PET(0, -290, 90, 0, 170, 60, .3)); pair('B', PET(-70, -280, 110, 0, 150, 46, .3)); pair('B', PET(-300, -90, 12, 0, 150, 46, .3)); pair('B', PET(-302, 10, -2, 0, 130, 46, .3)); pair('B', PET(-260, 100, -20, 0, 120, 44, .3))
-    pair('S', B('-170,-60 -110,-120 -40,-50 -110,-20')); pair('G', E(-108, -66, 32)); pairInk(E(-108, -66, 13), 3, true); pair('S', B('0,20 -90,10 -150,80 -90,150 0,130')); r('P', B('-50,0! 50,0! 24,40 0,54 -24,40')); ink(O('0,52 0,110'), 7); r('R', B('-60,128! 0,112 60,128! 0,180'))
-    for (const x of [-120, -90]) { dot(x, 80, 5); dot(-x, 90, 5) } })
-  each(5, i => { leaf(120, 260 + i * 60, i * 30 - 20, 210, 66, i % 2 ? 'M' : 'G'); leaf(1400, 300 + i * 55, 200 - i * 28, 200, 62, i % 2 ? 'M' : 'G') }); each(6, i => blades(i * 300, 1515, 190, 4, 'G', 'Y'))
+  bg('Y')
+  // smooth lengths of cane, a pair of rings where they join
+  const cane = (x, w, lean, ys, c, c2) => at('cane', x, 0, 1, 0, () => { const f = y => lean * (1500 - y) / 1500; for (let i = 0; i + 1 < ys.length; i++) { const a = ys[i], b = ys[i + 1], h = (b - a) * .2, u = w * .5, v = w * .43; r(i % 2 ? c2 : c, [['M', f(a) - u, a], ['C', f(a) - v, a + h, f(b) - v, b - h, f(b) - u, b], ['L', f(b) + u, b], ['C', f(b) + v, b - h, f(a) + v, a + h, f(a) + u, a], ['Z']]); if (i) ink(L([[f(a) - u * .94, a + 14], [f(a) + u * .94, a + 14]]), 4) } })
+  pen(4, () => { land('M', '-10,860 400,820 900,850 1510,810'); cane(330, 62, 0, [-20, 150, 480, 1060], 'S', 'S'); cane(790, 60, 0, [-20, 230, 620], 'S', 'S'); cane(1080, 62, 0, [-20, 330, 700], 'S', 'S') })
+  cane(140, 104, 40, [-20, 300, 700, 1130], 'G', 'M'); cane(1370, 108, -30, [-20, 200, 560, 1100], 'M', 'G')
+  for (const [x, y, a, l, c, b] of [[196, 304, 14, 200, 'M', 20], [120, 304, 130, 200, 'G', -18], [1310, 204, 160, 230, 'G', -20], [1320, 204, 112, 200, 'M', 16], [1400, 564, 60, 180, 'G', 14]]) leafy(c, x, y, a, l, 84, b)
+  // a ledge of rock: its top, on which he rests, and the face below
+  r('L', B('-20,1010! 200,990 700,1000 1300,980 1520,1000! 1520,1150! 1380,1128 1240,1146! 1080,1160 940,1144! 760,1150 600,1162! 420,1146 200,1160! 80,1142 -20,1150!'))
+  r('E', B('-20,1150! 80,1142 200,1160! 420,1146 600,1162! 760,1150 940,1144! 1080,1160 1240,1146! 1380,1128 1520,1150! 1520,1540! -20,1540!'))
+  for (const t of ['200,1160 216,1240 190,1310', '600,1162 590,1260 640,1340 624,1420', '640,1340 720,1360 790,1350', '940,1144 960,1230 930,1300 950,1380', '930,1300 860,1316', '1240,1146 1226,1210 1250,1270']) ink(O(t), 5)
+  const band = (t, w) => r('E', T(t, [w, w, w * .8, 2])), stripe = list => { for (const [t, w] of list) band(t, w) }
+  // the tail hangs over the edge, its tip turned up
+  const tail = '1310,1050 1380,1110 1400,1210 1370,1316 1290,1388 1190,1386 1130,1310', wide = [50, 49, 47, 46, 45, 43, 36]
+  bold(() => r('O', T(tail, wide)), 5); within(T(tail, wide), () => { for (const u of [.24, .4, .56, .72]) r('E', T(tail, wide.map(q => q + 3), u, u + .075, false)); r('E', T(tail, wide.map(q => q + 3), .87, 1, true)) }); ink(T(tail, wide), 6)
+  // he lies turned to the right: high shoulder, long back, the folded hind leg; one foreleg hangs over the edge
+  const body = B('380,640! 600,480 760,420 880,404 990,430 1100,474 1220,500 1330,570 1410,690 1440,840 1434,980 1416,1060 1376,1106! 1000,1110 420,1110! 310,980 320,800')
+  const haunch = B('1060,1100! 1014,980 1034,840 1120,720 1240,664 1360,700 1430,830 1438,970 1418,1060 1376,1106!')
+  const shoulder = B('700,700! 860,600 950,640 1000,760 1004,880 970,980 910,1050 884,1130! 664,1130! 652,1050 640,960!')
+  bold(() => r('O', body), 5)
+  within(body, () => { stripe([['930,380 940,470 920,560', 30], ['1040,410 1060,560 1030,700', 34], ['1150,450 1150,560 1110,660', 30], ['1260,490 1230,560 1180,620', 28], ['1040,1130 1030,1050 1000,960', 26]]) }); ink(body, 6)
+  ink(O('970,980 910,1050 884,1130'), 14); ink(O('664,1130 652,1050 640,960'), 14); r('O', shoulder); within(shoulder, () => stripe([['1020,740 930,730 850,690', 30], ['1030,860 940,860 850,810', 32], ['1000,980 920,970 850,930', 28]])); ink(shoulder, 6)
+  ink(O('1376,1106 1418,1060 1438,970 1430,830'), 16); r('O', haunch)
+  within(haunch, () => stripe([['1240,640 1230,730 1190,790', 28], ['1360,660 1330,750 1280,810', 30], ['1460,800 1380,840 1300,880', 32], ['1460,940 1380,950 1290,970', 32], ['990,900 1080,900 1150,860', 28], ['1000,1010 1090,1000 1170,960', 26]])); ink(haunch, 6)
+  bold(() => paw(1120, 1150, 1.02, 'O'), 5)
+  const hang = B('420,840! 320,900 290,1000 294,1120 312,1240 322,1350! 500,1350! 510,1240 524,1130 560,1030 620,900!')
+  bold(() => { paw(772, 1154, 1.2, 'O', -2) }, 5)
+  bold(() => r('O', hang), 5); within(hang, () => stripe([['260,980 350,990 430,1030', 28], ['260,1090 350,1100 420,1126', 28], ['270,1210 350,1216 420,1236', 26], ['600,1080 510,1090 450,1070', 26], ['560,1190 480,1196 420,1180', 24]])); ink(hang, 6)
+  bold(() => paw(410, 1410, 1.1, 'O', 2), 5)
+  at('head', 570, 640, 1.4, 0, () => {
+    const head = COAT('0,-222 70,-216 130,-188 178,-128', '200,-50 230,30 238,104 214,170 166,220 108,256 54,280', '26,292 0,296!', 56, 28, .8)
+    bold(() => { for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('E', B('80,-160! 86,-220 126,-262 180,-250 208,-196 190,-106!')); r('S', B('106,-150! 110,-204 136,-230 168,-218 182,-180 166,-116!')) }); r('O', head) }, 3.2)
+    within(head, () => {
+      r('S', TWIN(O('0,120! 90,140 140,96 156,56 196,34 300,20! 320,320! 0,320!')))
+      r('E', T('0,-240 0,-180 0,-110', [22, 22, 18, 2]))
+      for (const [t, w] of [['54,-240 56,-186 26,-130', 19], ['112,-230 104,-180 62,-140', 18], ['236,-150 196,-106 160,-84', 18], ['256,-66 210,-46 172,-36', 18], ['290,20 232,26 186,16', 18], ['300,96 236,92 178,72', 20], ['300,164 230,150 168,130', 20], ['260,240 200,204 148,186', 19]]) for (const s of [1, -1]) r('E', F(F(T(t, [w, w, w * .8, 1.5])), 0).map(q => s > 0 ? q : F([q])[0]))
+    })
+    ink(head, 6)
+    pair('S', B('26,-62 32,-96 70,-116 122,-100 126,-78 76,-66 40,-50'))
+    pairInk(O('30,-40 24,-6 32,26 42,48'), 4)
+    for (const s of [1, -1]) at('lip', 0, 0, [s, 1], 0, () => r('S', B('0,100! 32,72 78,68 114,94 122,140 94,172 48,178 0,160!'))); ink(O('-46,196 -26,210 0,214 26,210 46,196'), 5)
+    r('P', SYM('0,44! 40,44 62,60! 48,90 20,108 0,114!')); pairInk(O('44,70 32,78 26,90'), 4); ink(L('0,114 0,160'), 5); for (const [x, y] of [[50, 118], [82, 106], [62, 144], [94, 136]]) { dot(x, y, 4); dot(-x, y, 4) }
+    pair('Y', B('40,2! 56,-36 90,-50 134,-46! 128,-16 104,2 72,6')); pairInk(O('30,18 44,-14 60,-40 94,-56 146,-52'), 8); gaze(88, -24, 19); gaze(-88, -24, 19); pairInk(O('60,18 96,18 128,0'), 4); pairInk(O('104,112 190,92 290,104'), 3); pairInk(O('104,130 190,132 288,160'), 3)
+  })
+  bold(() => { grass(60, 1520, 300, 5, 'G', 'M'); grass(690, 1524, 170, 5, 'M', 'G'); grass(960, 1524, 120, 4, 'G', 'M'); grass(1480, 1516, 260, 4, 'M', 'G') }, 2)
 }),
 scene('zebras', 'Two Zebras', () => {
-  bg('Y'); r('O', E(750, 640, 480)); r('R', E(750, 640, 330)); land('S', '-10,1250 700,1210 1510,1260')
-  const zebra = (n, f) => at(n, 750 + f * 40, 760, [f * 1.05, 1.05], 0, () => { r('S', B('40,740! 30,440 90,180 130,-40! 330,60 480,330 520,740!')); each(5, i => r(i % 2 ? 'S' : 'E', B(`${50 + i * 6},${640 - i * 130}! ${250 + i * 22},${560 - i * 110} ${500 - i * 66},${640 - i * 128}! ${490 - i * 62},${560 - i * 126}! ${240 + i * 20},${490 - i * 108} ${46 + i * 6},${560 - i * 126}!`)))
-    r('B', B('130,-250! 250,-260 350,-120 420,100 440,240! 380,160 300,-20 200,-120')); each(4, i => r(i % 2 ? 'O' : 'B', PET(200 + i * 62, -200 + i * 92, -38 + i * 14, 0, 90, 60)))
-    r('S', B('100,-250! 60,-370! 150,-310! 210,-220 230,-60 130,20 60,70 0,200 -80,230 -130,170 -110,60 -30,-110 30,-210')); r('E', B('-110,60! -50,90 10,150! 0,200 -80,230 -130,170')); eye(66, -130, 15); dot(-90, 170, 9, 14, 30)
-    r('E', PET(130, -240, 130, 0, 130, 40, .3)); r('E', PET(215, -130, 170, 0, 130, 44, .3)); r('E', PET(205, -40, 168, 0, 130, 44, .3)); r('E', PET(20, -40, 40, 0, 110, 36, .4)) })
-  zebra('left', 1); zebra('right', -1); each(9, i => blades(i * 190, 1515, 170, 3, i % 2 ? 'G' : 'O'))
+  bg('K'); r('Y', E(750, 430, 400)); pen(4, () => { land('L', '-10,900 200,840 420,880 700,820 1000,880 1260,830 1510,880'); land('G', '-10,980 500,940 1000,980 1510,940') }); pen(5, () => { acacia(110, 1010, 360, 'G', 'M'); acacia(1420, 1000, 280, 'M', 'G', -1) })
+  land('O', '-10,1140 400,1110 900,1140 1510,1100')
+  // a zebra to the shoulder, looking to the left: its poll at 0,0; the mane stands along the crest
+  const zebra = (x, y, k, rot, s) => at('zebra', x, y, [k * s, k], rot, () => {
+    const crest = '10,-10 90,16 170,100 240,210 300,330 360,450 440,560 560,680', body = B('10,-6! 90,16 170,100 240,210 300,330 360,450 440,560 560,680 630,860 660,1400! -190,1400! -180,1100 -130,900 -80,740 -20,580 10,470 0,400! 60,300')
+    const head = B('20,-16! -40,-10 -92,44 -140,130 -190,220 -240,296 -284,350 -304,396 -290,436! -268,462 -254,492 -224,508 -188,498 -158,466! -110,452 -50,458 10,438 64,384 100,300 112,210 100,110 70,30!')
+    bold(() => {
+      r('E', B('60,-20! 40,-120 60,-200 104,-250! 150,-190 160,-100 130,0!'))
+      const m = MANE(crest, 74, 46, 20, -1, .5); r('S', m)
+      within(m, () => { for (let i = 0; i < 8; i++) r('E', T('-10,-60 110,-40 220,60 300,180 360,310 420,430 500,540 620,650', [84, 84, 84, 84, 84, 84, 84, 84], (i + .1) / 8, (i + .56) / 8, false)) }); ink(m, 6)
+      r('S', body)
+    }, 5)
+    within(body, () => { for (const [t, w] of [['150,20 130,130 90,240 40,320', 25], ['240,120 200,260 120,380 -10,440', 26], ['310,250 260,410 140,530 -60,570', 28], ['380,390 320,560 160,680 -110,700', 30], ['470,510 400,700 200,830 -90,860', 32], ['590,640 500,850 300,980 20,1010', 34], ['680,820 590,1010 410,1130 180,1160', 34]]) r('E', T(t, [w, w, w * .8, 2])); for (const [t, w] of [['-230,960 -110,970 40,920', 24], ['-230,1100 -20,1110 140,1070', 26]]) r('E', T(t, [w, w * .8, 2])) })
+    ink(body, 6)
+    bold(() => { r('S', head); r('S', B('-6,-10! -50,-110 -46,-200 -10,-262! 50,-210 72,-110 64,-6! 30,10')); r('P', B('8,-50! -22,-110 -16,-180 0,-216! 30,-170 42,-100 40,-46!')) }, 5)
+    within(head, () => {
+      r('B', B('-300,320! -250,336 -204,366 -190,410 -140,470! -170,540 -270,540 -340,440 -320,330!'))
+      // bands around the cheek, streaks down the face
+      for (const [t, w] of [['140,70 80,76 34,60', 18], ['150,160 80,164 20,150', 20], ['150,250 80,250 -10,214', 21], ['130,340 50,330 -56,270', 21], ['80,430 0,400 -106,316', 21], ['-30,490 -60,440 -140,360', 19], ['-120,60 -84,70 -44,60', 16], ['-150,120 -120,136 -84,124', 16], ['-176,176 -140,196 -84,196', 17], ['-190,196 -156,222 -96,240', 16], ['-230,256 -190,280 -126,292', 16]]) r('E', T(t, [w, w * .9, 2]))
+    })
+    ink(head, 6); bold(() => r('E', B('-26,-14! -10,-52 26,-66 60,-48 76,-8! 62,10 58,42! 40,24 30,20! 26,50 8,82! -2,50 -8,34! -22,48 -44,58! -36,26')), 3); gaze(-44, 128, 21); ink(O('-82,142 -70,100 -36,92 -4,118'), 9); ink(O('-72,160 -44,168 -16,156'), 4); ink(O('-272,376 -248,364 -236,384 -248,402'), 7); ink(O('-290,436 -240,430 -204,436'), 6)
+  })
+  zebra(960, 300, 1, 4, -1); zebra(560, 470, 1.02, -4, 1)
+  bold(() => { grass(70, 1512, 260, 5, 'G', 'M'); grass(1420, 1512, 270, 5, 'M', 'G') }, 2)
 }),
 scene('hippo', 'Hippo at Dusk', () => {
-  bg('P'); r('R', E(1130, 420, 170)); each(3, i => glint('O', [340, 820, 1300][i], [180, 260, 620][i], 210, 34)); land('L', '-10,690 300,640 700,690 1100,650 1510,700'); land('U', '-10,830 750,810 1510,830')
-  at('hippo', 760, 900, 1.15, 0, () => { r('E', B('-420,120 -380,-120 -150,-230 180,-220 400,-90 440,120 300,220 -300,220')); pair('E', E(-190, -330, 56)); pair('P', E(-190, -330, 28)); r('E', B('-230,-160 -160,-330 0,-360 160,-330 230,-160 180,-40 -180,-40')); r('E', B('-290,60 -240,-90 -90,-130 90,-130 240,-90 290,60 200,190 0,220 -200,190')); pair('P', E(-110, -66, 40, 28, -20)); pairInk(E(-108, -62, 17, 11), 3, true); pair('S', E(-122, -240, 38)); pairInk(E(-122, -238, 18), 3, true); ink(O('-200,100 -100,140 0,120 100,140 200,100'), 8); r('S', RR(-150, 128, 56, 60, 14)); r('S', RR(94, 128, 56, 60, 14)) })
-  land('K', '-10,1120 260,1150 520,1110 760,1140 1020,1110 1270,1150 1510,1120'); land('U', '-10,1300 380,1330 760,1290 1130,1330 1510,1300')
-  each(3, i => { r('G', SEC(230 + i * 500, 1240 + (i % 2) * 150, 0, 120, 20, 330)); daisy(300 + i * 500, 1200 + (i % 2) * 150, 62, 7, i % 2 ? 'S' : 'P', 'Y') })
-  birdie(840, 555, .9, 'S', 'R', 'O'); each(4, i => { ink(L([[70 + i * 60, 1510], [60 + i * 66, 880 - i % 2 * 90]]), 8); r('B', E(60 + i * 66, 860 - i % 2 * 90, 22, 66)) }); each(3, i => { ink(L([[1330 + i * 66, 1510], [1340 + i * 62, 940 - i % 2 * 110]]), 8); r('B', E(1340 + i * 62, 920 - i % 2 * 110, 22, 66)) })
+  bg('O'); r('S', E(1130, 470, 330)); r('Y', E(1130, 470, 230))
+  pen(4, () => { r('P', B('-20,190! 120,150 260,170 380,150 520,196! 380,216 200,226 -20,230!')); r('P', B('860,130! 980,96 1100,110 1240,86 1380,126! 1240,150 1040,160')); r('P', B('20,390! 140,350 240,366 330,400! 200,420'))
+    land('L', '-10,600 180,560 420,590 700,560 1000,590 1260,550 1510,590'); r('G', PUFF('-40,650 -40,540 90,500 200,560 230,650', 80)); r('G', PUFF('1290,650 1310,570 1420,520 1540,560 1540,650', 80)) })
+  r('U', Q(-10, 640, 1520, 880)); 
+  pen(5, () => { r('K', B('-20,780! 180,760 330,790 420,830! 280,850 100,830 -20,846!')) })
+  bold(() => {
+    r('E', B('240,1110! 266,820 390,660 560,590 940,590 1110,660 1234,820 1260,1110!')); ink(O('330,860 350,780 410,710'), 5); ink(O('1170,860 1150,780 1090,710'), 5)
+    at('head', 750, 0, 1, 0, () => {
+      for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('E', B('150,470! 160,390 210,330 270,336 290,396 262,460 200,510!')); r('P', B('186,462! 196,404 228,370 256,384 256,424 224,470!')) })
+      r('E', SYM('0,392 90,396 170,414 240,446 278,506 266,590! 256,660 280,740! 300,900 0,960'))
+      r('P', SYM('0,960! 200,980 340,990 330,1080 200,1150 0,1160'))
+      r('L', SYM('0,734! 60,748 120,712 196,704 268,734 350,790 398,884 396,980 352,1050 280,1072! 180,1036 90,1012 0,1006'))
+    })
+  }, 5)
+  at('head', 750, 0, 1, 0, () => {
+  // eyes under heavy lids
+    pair('P', B('156,552! 180,506 216,492 250,508 268,546! 246,578 210,588 176,576')); gaze(212, 540, 25); gaze(-212, 540, 25); pairInk(O('146,560 172,504 214,484 254,500 276,548'), 9); pairInk(O('160,464 208,446 256,462'), 5); pairInk(O('170,604 212,616 250,600'), 4)
+    // muzzle with its nostrils and mouth
+    pair('L', B('80,800! 90,748 150,726 206,750 216,806! 180,838 120,836')); pairInk([...E(148, 790, 32, 19, -14)], 4, true)
+    pair('S', B('194,1130! 186,1050 196,980 230,926! 258,980 268,1050 262,1130!')); pairInk(O('218,1056 216,1012 228,974'), 4); bold(() => r('E', SYM('0,1052! 90,1056 180,1080 260,1086 344,1056! 366,1110 340,1160 200,1190 0,1190!')), 3); ink(O('-60,1100 0,1110 60,1100'), 4); for (const [x, y] of [[70, 900], [120, 916], [90, 944], [180, 890], [300, 900], [320, 940]]) { dot(x, y, 6); dot(-x, y, 6) }
+    pairInk(O('70,640 100,662 150,664'), 4); pairInk(O('50,680 90,700 140,698'), 4); ink(O('-40,500 0,512 40,500'), 4); ink(O('-54,540 0,554 54,540'), 4)
+  })
+  // an oxpecker on his crown
+  perch(738, 396, .9, -12, 'B', 'O', 'S')
+  // water over his chin
+  r('K', B('-20,1070! 90,1056 200,1090 300,1080 380,1120 500,1150 620,1132 750,1154 880,1132 1000,1150 1120,1120 1200,1080 1300,1090 1410,1056 1520,1070! 1520,1220! 1380,1190 1200,1230 1000,1196 800,1236 600,1200 400,1236 200,1196 -20,1220!'), 8)
+  r('U', B('-20,1360! 160,1330 360,1370 560,1330 760,1370 960,1330 1160,1370 1360,1330 1520,1360! 1520,1520! -20,1520!')); ink(O('930,1186 1010,1198 1090,1180'), 5); ink(O('620,1290 730,1306 840,1286'), 5); ink(O('1100,1280 1190,1296 1270,1280'), 5); ink(O('240,1290 330,1300 400,1284'), 5)
+  const pad = (x, y, w, h, a) => { r('G', [['M', ...pol(0, 0, 1, a)]].concat(ARC(0, 0, 1, a, a + 325).slice(1)).map(([o, ...v]) => [o, ...v.map((q, i) => i % 2 ? y + q * h : x + q * w)]).concat([['L', x, y], ['Z']])); each(5, i => { const p = pol(0, 0, .8, a + 50 + i * 56), q = pol(0, 0, .25, a + 50 + i * 56); ink(L([[x + q[0] * w, y + q[1] * h], [x + p[0] * w, y + p[1] * h]]), 4) }) }
+  const lotus = (x, y, k) => at('lotus', x, y, k, 0, () => { for (const [a, l, w, c] of [[-158, 130, 56, 'P'], [-22, 130, 56, 'P'], [-124, 150, 66, 'R'], [-56, 150, 66, 'R'], [-90, 160, 76, 'P'], [-142, 110, 58, 'P'], [-38, 110, 58, 'P'], [-108, 112, 60, 'R'], [-72, 112, 60, 'R'], [-90, 96, 60, 'Y']]) r(c, PET(0, 6, a, 0, l, w, .55)) })
+  bold(() => { pad(340, 1400, 210, 66, -60); pad(1090, 1430, 230, 70, 200); pad(770, 1480, 130, 40, 20) }, 3); bold(() => { lotus(330, 1392, 1.05); lotus(1130, 1424, .9) }, 3)
+  const reed = (x, t, y, h) => { ink(O([[x, 1520], [(x + t) / 2 + 6, (1520 + y) / 2], [t, y]]), 9); r('B', RR(t - 24, y - h, 48, h, 22)); ink(L([[t, y - h], [t + 3, y - h - 46]]), 7) }
+  bold(() => { reed(70, 84, 800, 170); reed(150, 190, 900, 150); reed(1430, 1412, 780, 170); for (const [x, h, l, w, c] of [[30, 560, -40, 60, 'M'], [120, 480, 60, 62, 'G'], [60, 340, -10, 60, 'M'], [1380, 420, -80, 60, 'G'], [1480, 620, -20, 64, 'M'], [1440, 380, 50, 62, 'G']]) r(c, BLADE(x, 1520, h, l, w)) }, 2)
 }),
 scene('rhino', 'Rhino and Oxpeckers', () => {
-  bg('S'); sun(300, 300, 150, 'O'); cloud(1130, 230, 1, 'P', 3); cloud(700, 360, .7, 'P', 3); land('G', '-10,980 500,930 1000,990 1510,940'); tree(1330, 960, 380, 'G', 3); land('Y', '-10,1190 700,1150 1510,1200')
-  at('rhino', 800, 860, 1.25, 0, () => { for (const x of [-210, 190]) r('L', B(`${x},120! ${x + 110},120! ${x + 100},330! ${x - 4},330!`)); r('E', B('-260,-80 -160,-220 60,-240 280,-200 380,-60 370,120 300,200! 280,340! 170,340! 160,210! -80,220! -100,340! -210,340! -220,190! -330,150 -420,190 -520,170 -540,100 -480,20 -400,-60 -340,-130'))
-    r('S', B('-500,60! -570,-80 -560,-190! -480,-90 -430,-10!')); r('S', B('-410,-50! -430,-130 -400,-170! -360,-120 -350,-90!')); r('L', B('-300,-60! -330,-180 -280,-230! -215,-170 -230,-60!')); r('L', B('-230,-60! -100,-220 -40,-226! -70,-60 -120,170 -210,186! -190,60')); r('L', B('150,-232! 300,-196 384,-40 366,130! 250,160 160,40')); eye(-370, 0, 12); dot(-510, 110, 9); ink(O('-530,140 -470,150 -430,130'), 7); ink(O('-60,40 20,60 100,30'), 6); r('E', B('380,-60! 450,20 440,110 410,116 420,40 372,0!')) })
-  birdie(760, 520, .8, 'B', 'O', 'Y'); birdie(1010, 545, .62, 'B', 'R', 'O'); each(8, i => i % 3 && tuft(100 + i * 190, 1330 + (i % 2) * 90, 1.4)); each(5, i => stone(140 + i * 320, 1460 + i % 2 * 20, 160, 90, i % 2 ? 'O' : 'E'))
+  bg('K'); r('Y', E(340, 440, 300))
+  pen(4, () => { r('M', PUFF('470,190 520,130 620,120 690,160 650,210 520,216', 72)); land('L', '-10,960 200,890 480,950 760,880 1100,900'); land('G', '-10,1050 300,1020 700,1050 1100,1010') })
+  pen(5, () => { acacia(170, 1080, 400, 'G', 'M') })
+  land('Y', '-10,1190 400,1160 900,1190 1510,1150')
+  // nape, hump over the shoulder, a dip, then the long back that leaves the page; the belly behind the foreleg does so too
+  const body = B('900,470! 960,424 1030,382 1110,347 1200,326 1290,320 1380,328 1470,336 1560,332! 1560,1240! 1480,1244 1390,1216 1300,1160! 1240,1200 1080,1230 960,1216 850,1180 770,1120 720,1040 760,700')
+  const head = B('930,440! 880,408 800,400 720,430 640,494 560,580 470,650 380,712 300,786 254,850 232,920 236,990 262,1040! 300,1086 360,1110 440,1110 540,1104 650,1090 760,1060 860,990 940,880 980,740 980,580')
+  // foreleg: from the shoulder plate down over the elbow and knee to the broad foot with its three nails
+  const leg = B('1100,351! 1170,332 1250,322! 1340,450 1410,640 1424,830 1412,980 1384,1090 1340,1170 1316,1236 1312,1300 1336,1370 1356,1436! 1310,1462 1080,1462 1014,1436! 1030,1370 1050,1300 1030,1240 1034,1180 1000,1090! 1110,980 1190,820 1206,620 1170,450')
+  bold(() => {
+    r('E', B('760,460! 700,390 690,300 730,216! 792,270 818,350 820,450!'))
+    const far = B('768,1080! 780,1160 806,1220 800,1270 806,1320 784,1370 766,1412! 800,1434 960,1436 1050,1420! 1060,1160 1080,1040!'); r('E', far); within(far, () => { ink(O('780,1236 860,1262 960,1260 1060,1236'), 5); ink(O('780,1276 870,1296 1060,1280'), 5); ink(O('780,1346 880,1362 1040,1350'), 4) }); for (const x of [822, 894, 964]) r('S', B(`${x - 32},1434! ${x - 27},1396 ${x},1382 ${x + 27},1396 ${x + 31},1434!`))
+    r('E', body)
+  }, 5)
+  within(body, () => {
+    // the plate of the shoulder, the flank behind it, the rolls of the neck
+    r('L', B('1080,300! 1190,440 1240,620 1220,820 1140,980 960,1240! 880,1240 840,1230! 1000,1000 1080,840 1100,650 1060,480 980,370!'))
+    r('L', B('980,380! 1040,520 1050,680 1010,850 900,1020 780,1160! 700,1060 900,860 960,700 950,540 890,450!'))
+  })
+  ink(O('1014,1436 1030,1370 1050,1300 1030,1240 1034,1180 1000,1090'), 16); ink(O('1412,980 1384,1090 1340,1170 1316,1236 1312,1300 1336,1370 1356,1436! 1310,1462 1080,1462 1014,1436'), 16); r('E', leg)
+  ink(O('900,470! 960,424 1030,382 1110,347 1200,326 1290,320 1380,328 1470,336 1560,332'), 6)
+  within(leg, () => { ink(O('1010,1196 1090,1224 1200,1232 1330,1200'), 5); ink(O('1010,1240 1090,1262 1210,1268 1330,1244'), 5); ink(O('1080,1294 1170,1304 1260,1296'), 5); ink(O('1010,1348 1120,1364 1240,1364 1350,1346'), 5); ink(O('1420,960 1370,1040 1290,1090'), 6); ink(O('1080,1120 1150,1150 1230,1150'), 5) })
+  for (const x of [1078, 1180, 1282]) r('S', B(`${x - 44},1459! ${x - 37},1412 ${x},1394 ${x + 37},1412 ${x + 43},1459!`))
+  ink(O('1230,440 1290,640 1296,800'), 5); for (const t of ['1310,860 1296,920 1260,980', '1450,560 1476,680 1470,800', '1470,900 1466,980 1450,1060', '1130,560 1150,640 1146,720', '990,620 996,690 984,760', '1340,620 1350,700 1346,780', '1460,420 1490,440 1510,470']) ink(O(t), 4)
+  bold(() => {
+    r('E', head)
+    r('E', B('830,196! 890,258 912,346 890,420 868,470 846,500 816,494 794,456 768,396 764,300'))
+    r('S', B('466,662! 420,590 398,500 414,398! 456,470 526,526 620,530! 590,600 530,650')); r('S', B('262,850! 182,740 138,590 156,360! 210,500 300,600 440,672! 420,750 350,820'))
+  }, 5)
+  r('P', B('832,250! 868,304 878,366 862,420 846,452 826,444 800,384 798,306')); ink(O('800,470 822,478 850,462'), 5); ink(O('780,480 800,520 840,526 872,500'), 5)
+  for (const t of ['226,780 300,760 376,664', '186,680 236,670 290,606', '164,570 194,560 222,520', '438,600 490,586 530,540', '418,520 440,512 456,480']) ink(O(t), 4)
+  // the heavy skin of the head: a jowl that hangs from the ear to the jaw, a pad under the eye, rolls over the nose
+  within(head, () => {
+    ink(O('908,560 926,680 896,800 826,900 730,970'), 6); ink(O('880,610 890,700 864,800 800,880'), 5); ink(O('640,1040 740,1010 830,950'), 5)
+  }); ink(O('540,812 600,836 660,826 700,800'), 5); ink(O('530,850 590,880 660,872 710,840'), 5); ink(O('560,910 610,924 660,914'), 4)
+  ink(O('400,730 440,770 450,820'), 4); ink(O('436,716 480,752 494,800'), 4); ink(O('770,600 800,680 780,760'), 4); ink(O('600,960 640,950 680,930'), 4)
+  // eye in its wrinkles, nostril, the pointed lip
+  gaze(600, 730, 24); ink(O('556,740 578,698 622,694 650,730'), 9); ink(O('566,762 604,776 644,756'), 5); ink(O('540,680 590,656 646,672'), 5); ink(O('680,690 700,730 690,780'), 4); ink(O('712,670 738,726 728,790'), 4)
+  ink(O('300,900 330,868 372,880 372,920 340,940'), 7); ink(O('286,850 330,826 384,836'), 4)
+  ink(O('262,1040 330,1010 410,1010 480,980'), 7); ink(O('480,980 498,960 494,934'), 5); ink(O('520,940 548,980 540,1020'), 4); ink(O('420,1060 500,1064 570,1046'), 4)
+  for (const [x, y] of [[424, 870], [452, 896], [414, 920]]) dot(x, y, 5, 4)
+  ink(O('700,520 740,540 780,530'), 4); ink(O('710,560 744,576 780,566'), 4)
+  perch(1236, 294, .98, -9, 'B', 'O', 'S'); perch(170, 346, .78, -10, 'O', 'S', 'B')
+  ink(O('660,1440 700,1452 750,1446'), 5); ink(O('900,1482 980,1488 1050,1480'), 5); bold(() => { grass(70, 1512, 330, 5, 'G', 'M'); grass(330, 1516, 230, 5, 'M', 'G'); grass(600, 1520, 180, 5, 'G', 'M'); grass(1462, 1512, 250, 4, 'M', 'G') }, 2)
 }),
 scene('bearfishing', 'Salmon Run', () => {
-  bg('K'); land('U', '-10,470 250,300 480,420 760,220 1060,430 1290,310 1510,440'); land('G', '-10,600 500,560 1000,610 1510,560'); each(5, i => fir([90, 260, 1130, 1290, 1440][i], [690, 660, 660, 700, 670][i], [420, 330, 340, 430, 330][i], i % 2 ? 'M' : 'G', 'G'))
-  land('M', '-10,700 1510,690'); land('U', '-10,850 400,840 1510,850')
-  each(5, i => r(i % 2 ? 'K' : 'M', B(`${880 + i * 124},850! ${1004 + i * 124},850! ${1010 + i * 124},1100 ${990 + i * 130},1290! ${870 + i * 130},1290! ${890 + i * 124},1080`)))
-  at('bear', 560, 760, 1.2, 0, () => { for (const x of [-260, 60]) r('O', B(`${x},120! ${x + 130},120! ${x + 120},400! ${x},400!`)); r('B', B('-340,0 -240,-170 0,-200 190,-150 270,-60! 240,130 230,400! 110,400! 100,210 -120,210! -130,400! -260,400! -270,200 -330,130')); r('B', E(220, -190, 40)); r('S', E(220, -190, 20)); r('B', B('140,-60 190,-180 300,-190 360,-110 440,-80 460,-30 400,10 290,40 180,30')); r('S', B('370,-100! 440,-80 460,-30 400,10 350,-20')); dot(446, -62, 16, 13); eye(330, -112, 12) })
-  fish(1120, 720, .95, -30, 'R', 'P', 2); fish(1300, 930, .8, -50, 'R', 'P', 2); waves('K', 1290, 16); waves('U', 1420, 16, 130); each(3, i => rock([150, 760, 1380][i], [1300, 1330, 1420][i], [260, 220, 260][i], 'E', 'S')); each(5, i => r('M', E(880 + i * 150, 1270 + i % 2 * 24, 40)))
+  bg('K'); r('S', E(420, 360, 220), 4)
+  pen(4, () => {
+    const m = B('-20,560! 90,430 190,330 290,250 380,330 470,300 640,470 760,560 1100,560 1290,400 1400,300 1520,410! 1520,900! -20,900!'); r('L', m); within(m, () => { r('S', B('60,200! 560,200! 500,400! 440,370 390,420 330,360 270,410 200,370 130,430!')); r('S', B('1240,260! 1520,260! 1520,500! 1460,420 1400,460 1350,410 1290,450!')) }); ink(m, 4)
+    r('M', PUFF('560,130 640,70 770,80 880,130 820,180 620,180', 78)); birds(120, 130, .8, 3)
+  })
+  pen(5, () => { for (const [x, y, h, c] of [[230, 880, 330, 'M'], [70, 900, 500, 'G'], [1440, 900, 560, 'G'], [1310, 890, 360, 'M']]) spruceA(x, y, h, c); land('G', '-10,860 200,840 460,860 900,870 1510,840') })
+  r('U', B('-20,940! 200,920 500,936 900,926 1520,920! 1520,1520! -20,1520!'), 5)
+  // the bear stands to the shoulders in the river and watches the salmon that leaps before it
+  const x0 = 965
+  const body = at0 => joinA(LOCKS('0,420! 200,520^ 330,590^ 420,690^ 470,830^ 490,970^ 500,1240!', .16, .04, false), LOCKS('0,420! -200,480^ -330,570^ -420,690^ -470,830^ -490,970^ -500,1240!', .16, .04, false))
+  at('body', x0, 0, 1, 0, () => {
+    const b = body(); bold(() => r('B', b), 5)
+    within(b, () => { rowA('O', '-520,860 -400,920 -290,960 -150,990 -20,1000 120,990 260,960 380,920 520,860', 130, 0, 300); rowA('B', '-460,740 -340,820 -220,870 -80,900 60,900 200,870 330,820 460,740', 130, 0, 300) }); ink(b, 6)
+  })
+  // his right arm is raised over the leaping fish, the paw bent down with spread claws
+  const arm = joinA(LOCKS('740,560! 640,560 560,520^ 470,480^ 372,452! 300,450!', .16, .04, false), LOCKS('740,560! 760,800 690,920! 600,860^ 510,780^ 440,690^ 368,580! 300,540!', .16, .04, false))
+  bold(() => r('B', arm), 5); fur([[470, 560, 150, 1.3], [560, 640, 130, 1.3], [560, 760, 120, 1.3], [430, 540, 160, 1.2]])
+  bold(() => paw(250, 556, 1.2, 'B', 8, true), 5)
+  at('head', x0, 590, 1.5, -5, () => {
+    bold(() => {
+      for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('B', B('108,-150! 112,-212 150,-246 198,-232 218,-182 190,-120!')); r('S', B('136,-150! 140,-192 162,-214 188,-204 196,-172 174,-134!')) })
+      r('O', RUFF('0,-214! 80,-210 146,-172 184,-104! 214,-30^ 226,56^ 212,140^ 168,212^ 100,254! 50,272 0,276!', .18, .05))
+    }, 3.6)
+    // brow, muzzle, closed mouth
+    ink(O('0,-186 6,-150 0,-112'), 5); pairInk(O('34,-182 38,-150 28,-116'), 5); pairInk(O('70,-170 78,-146 72,-122'), 4)
+    r('S', SYM('0,-30! 44,-24 74,18 110,64 122,120 104,176 58,212 0,220')); r('B', SYM('0,-8! 46,-8 70,16 58,52 26,76 0,80!')); pairInk(O('54,24 38,28 30,44'), 5)
+    ink(L('0,80 0,134'), 6); ink(O('-88,146 -56,164 -22,156 0,134 22,156 56,164 88,146'), 7); ink(O('-28,186 0,194 28,186'), 5); for (const [x, y] of [[50, 96], [78, 104], [64, 122]]) { dot(x, y, 4); dot(-x, y, 4) }
+    // the eyes look down at the fish
+    for (const s of [1, -1]) { r('S', E(s * 100, -52, 31, 26, s * 10)); gaze(s * 100 - 13, -44, 18); at('lid', 0, 0, [s, 1], 0, () => { ink(O('62,-46 78,-78 104,-84 132,-62'), 8); ink(O('52,-96 86,-120 126,-104'), 6); ink(O('78,-20 102,-18 122,-28'), 4) }) }
+    fur([[-168, 30, 100, 1], [172, 40, 80, 1], [-140, 130, 95, 1], [146, 140, 85, 1], [-110, 220, 95, .9], [112, 222, 85, .9]])
+  })
+  // the river runs round him
+  r('U', B('-20,1110! 90,1090 200,1116 330,1092 460,1120 600,1094 740,1124 880,1096 1010,1124 1140,1098 1280,1124 1400,1094 1520,1110! 1520,1520! -20,1520!'), 7)
+  for (const [x, y, w] of [[960, 1156, 250], [900, 1196, 170], [1130, 1192, 90], [1380, 1150, 90], [620, 1160, 70]]) ink(O([[x - w, y - 10], [x - w * .5, y + 8], [x + w * .3, y + 9], [x + w, y - 10]]), 5)
+  // the great salmon in its leap, the water still falling from it
+  const leap = draw => at('leap', 232, 930, [-.8, .8], -22, draw)
+  leap(() => salmonA(0, 0, 1.42, 38, 330, 'R', 'O', 3.6))
+  leap(() => at('scales', 0, 0, 1.42, 38, () => { for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) ink(bendA(O(`${-40 + i * 26},${-34 + j * 26 + (i % 2) * 6} ${-28 + i * 26},${-22 + j * 26 + (i % 2) * 6} ${-40 + i * 26},${-10 + j * 26 + (i % 2) * 6}`), 330), 0) }))
+  // where it broke the surface: rings, foam, tongues of water that curl over, drops
+  r('K', E(196, 1196, 236, 44), 5); 
+  bold(() => {
+    for (const [c, x, k, h, t] of [['M', 210, 1, 1, 0], ['M', 186, -.9, 1.12, 0], ['S', 222, .7, .74, 12], ['S', 178, -.8, .62, 14]]) at('tongue', x, 1200 + t, [k, h], 0, () => { r(c, B('-34,0! -14,-70 30,-128 96,-160 156,-142 178,-84! 140,-108 104,-98 80,-60 64,0! 14,14'), 6); ink(O('10,-20 34,-76 76,-116'), 4) })
+  }, 2)
+  ink(O('-10,1226 90,1262 210,1270 340,1256 450,1216'), 5)
+  for (const [x, y, a, k] of [[40, 960, -20, 1], [410, 1000, 24, 1], [70, 860, -8, .8]]) r('K', PET(x, y, a - 90, -10, 56 * k, 40 * k, .3), 5)
+  // stones in front with the current parting on them; the back of another salmon
+  bold(() => { r('O', B('560,1330! 640,1262 760,1250 850,1290 890,1340! 720,1356')); r('R', B('700,1254! 716,1200 780,1186! 776,1220 806,1262!')); r('O', B('1000,1350! 1010,1300 980,1262 926,1236! 990,1226 1040,1268! 1070,1220 1130,1200! 1108,1250 1080,1300 1086,1350!')) }, 3)
+  for (const [x, y] of [[640, 1300], [690, 1290], [740, 1300], [790, 1296], [830, 1316]]) dot(x, y, 5, 4)
+  r('U', B('-20,1340! 160,1310 360,1350 560,1322 760,1352 960,1326 1160,1352 1360,1316 1520,1340! 1520,1520! -20,1520!'), 7)
+  const rock = (top, face, lines) => { r('L', B(face)); r('S', B(top)); for (const l of lines) ink(O(l), 5) }
+  bold(() => {
+    rock('-20,1330! 60,1290 160,1300! 220,1330 250,1370! 170,1396 90,1384! 40,1404 -20,1398!', '-20,1330! 60,1290 160,1300! 220,1330 250,1370! 290,1440 300,1540! -20,1540!', ['170,1396 190,1440 180,1490', '90,1384 80,1430 96,1480'])
+    rock('1190,1350! 1260,1280 1370,1250! 1450,1262 1520,1290! 1520,1360! 1430,1376 1330,1350! 1260,1376!', '1190,1350! 1260,1280 1370,1250! 1450,1262 1520,1290! 1520,1540! 1160,1540! 1170,1420', ['1260,1376 1250,1430 1266,1480', '1330,1350 1350,1410 1340,1470', '1430,1376 1440,1430 1430,1480'])
+  }, 3)
+  pen(6, () => { r('M', PUFF('220,1560 260,1480 370,1450 480,1480 540,1560', 80)); r('M', PUFF('980,1560 1010,1490 1110,1464 1200,1484 1250,1560', 76)) })
+  ink(O('600,1410 700,1424 800,1410'), 5); ink(O('820,1456 900,1466 960,1456'), 5); ink(O('580,1470 660,1480 740,1470'), 5)
 }),
 scene('polarbears', 'Northern Lights Bears', () => {
-  bg('U'); each(4, i => r(['G', 'M', 'L', 'P'][i], B(`-20,${180 + i * 130}! 300,${60 + i * 130} 700,${260 + i * 120} 1100,${100 + i * 120} 1520,${230 + i * 110}! 1520,${330 + i * 110}! 1100,${220 + i * 120} 700,${370 + i * 120} 300,${180 + i * 130} -20,${280 + i * 130}!`)))
-  each(5, i => star([120, 480, 860, 1240, 1420][i], [90, 60, 110, 60, 130][i], 42)); land('K', '-10,860 200,740! 330,830 560,700! 800,850 1040,760! 1230,850 1400,730! 1510,820'); land('M', '-10,930 600,900 1510,950')
-  const bear = (x, y, k) => at('bear', x, y, k, 0, () => { r('S', B('-250,-40 -140,-160 80,-180 230,-120 290,20 280,300! 170,300! 160,150! -90,160! -100,300! -210,300! -220,140 -270,60')); r('S', B('-230,-60 -250,-190 -340,-240 -440,-190 -520,-150 -530,-100 -440,-80 -340,-10 -240,20')); r('S', E(-310, -240, 34)); dot(-522, -134, 18, 14); eye(-410, -170, 11); ink(O('-500,-94 -450,-104 -420,-120'), 6); ink(O('60,-60 40,40 90,130'), 6) })
-  bear(870, 900, 1.25); bear(480, 1130, .62); land('M', '-10,1270 300,1300 900,1250 1510,1290'); land('K', '-10,1390 400,1360 900,1410 1510,1370'); each(4, i => r('M', P(`${100 + i * 380},1470 ${180 + i * 380},1425 ${320 + i * 380},1435 ${370 + i * 380},1480 ${200 + i * 380},1500`)))
+  bg('U')
+  // two curtains of light, each with folds
+  const veil = (cs, top, dy, cut) => { const p = nums(top), f = u => along(p, u).p; cut.slice(1).forEach((b, i) => { const a = cut[i], q = Array.from({ length: 5 }, (_, k) => a + (b - a) * k / 4), h = u => dy * (1 + .22 * Math.sin(u * 19)); const lo = q.map(u => { const [x, y] = f(u); return [x + 46, y + h(u)] }).reverse(), hi = q.map(f), side = (m, n, s) => ['C', m[0] - 26 * s, m[1] + (n[1] - m[1]) * .35, n[0] + 26 * s, n[1] - (n[1] - m[1]) * .35, ...n]
+    r(cs[i % cs.length], [...curve(hi), side(hi[4], lo[0], 1), ...curve(lo).slice(1), side(lo[4], hi[0], -1), ['Z']]) }) }
+  pen(5, () => { veil(['L', 'P'], '-120,530 60,430 260,470 460,560 700,500 900,370 1160,330 1360,420 1560,400', 260, [0, .16, .3, .44, .53, .66, .9, 1]); veil(['M', 'G'], '-120,170 80,70 330,90 560,230 800,210 1020,90 1260,50 1560,130', 180, [0, .15, .28, .4, .54, .66, .8, 1]) })
+  pen(4, () => { for (const [x, y, q] of [[700, 90, 44], [1450, 290, 40], [64, 372, 42], [860, 60, 30]]) star(x, y, q, 'Y') })
+  pen(4, () => { const m = B('-20,860! 100,720 200,640 300,730 420,800 700,860 1040,740 1240,560 1340,640 1430,580 1520,700! 1520,1060! -20,1060!'); r('K', m); within(m, () => { r('S', B('40,560! 360,560! 340,760! 270,730 220,780 160,740 80,790!')); r('S', B('1100,500! 1520,500! 1520,700! 1440,690 1390,730 1320,690 1250,740 1160,710!')) }) })
+  land('M', '-10,1010 300,970 800,1010 1200,960 1510,1000')
+  at('bears', 0, -84, 1, 0, () => {
+  // the cub stands behind her and leans over her back: its rump shows beyond her, both arms hang down her side
+  const cubby = smB('1000,700! 1100,590 1210,560 1310,600^34 1390,690^34 1440,800^34 1462,920 1440,1040! 1000,1040!')
+  const mother = smB('420,700! 560,600 760,690 940,800 1100,850 1240,872 1350,930^40 1420,1040^40 1452,1170^24 1450,1300! 1100,1320 500,1320 260,1310! 200,1220 200,1080 240,940! 320,820!')
+  bold(() => r('S', cubby), 5); fur([[1330, 730, 40, 1.2], [1390, 850, 70, 1.2]])
+  bold(() => r('S', mother), 5)
+  pen(6, () => r('M', B('-20,1330! 100,1290 240,1290 420,1282 560,1290 760,1286 960,1292 1100,1300 1300,1300 1430,1310 1520,1300! 1520,1500! -20,1500!')))
+  // haunch, and the long hind foot lying forward from it
+  bold(() => {
+    r('S', smB('1040,1300! 1030,1190 1080,1080 1190,1030 1310,1050 1400,1130 1440,1230 1430,1320! 1200,1340'))
+    r('S', smB('1424,1226! 1468,1270 1464,1330 1410,1356! 1200,1360 1030,1360! 976,1354 956,1312 976,1272 1020,1254! 1110,1246 1210,1264 1320,1256'))
+  }, 4)
+  for (const [x, y] of [[996, 1356], [1040, 1358], [1086, 1358]]) ink(soB(`${x},${y} ${x - 8},${y - 26} ${x + 2},${y - 48}`), 5)
+  // the arms of the cub, from under its chin over her back
+  at('arms', 18, -4, 1, 0, () => bold(() => {
+    r('S', smB('1040,740! 986,800 958,870 946,950 948,1020! 1046,1030! 1060,960 1086,890 1120,830!'))
+    r('S', smB('1150,800! 1150,880 1150,960 1146,1030! 1246,1032! 1262,950 1270,860 1250,760!'))
+    paw(996, 1074, .62, 'S', 4); paw(1196, 1076, .62, 'S', -3)
+  }, 4))
+  fur([[1020, 900, 100, 1], [1206, 920, 90, 1]])
+  const small = syB('0,-160 78,-150 138,-104 168,-30 170,50 144,118 90,162 0,178')
+  bold(() => at('cub', 1100, 640, 1, 7, () => {
+    for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('S', smB('74,-118! 84,-176 124,-198 164,-174 170,-124 142,-80!')); r('P', smB('96,-124! 104,-160 128,-174 150,-154 148,-120 132,-96!')) })
+    r('S', small)
+  }), 5)
+  at('cub', 1100, 640, 1, 7, () => {
+    r('S', syB('0,-4 44,4 82,38 86,86 54,128 0,138')); r('E', syB('0,6 34,8 46,28 24,50 0,56')); ink(L('0,56 0,84'), 6); ink(soB('-46,90 -24,104 0,84 24,104 46,90'), 6)
+    gaze(74, -36, 19); gaze(-74, -36, 19); pairInk(soB('48,-70 72,-84 98,-70'), 5); ink(O('0,-132 4,-110 0,-92'), 4)
+    fur([[-116, 60, 110, .8], [120, 60, 70, .8]])
+  })
+  // her fore legs: from the shoulders beside the chin down to both paws, the chest between them
+  bold(() => {
+    for (const s of [1, -1]) at('leg', 540, 0, [s, 1], 0, () => r('S', smB('96,1330! 104,1230 90,1130 70,1040! 250,880! 350,960 392,1080 374,1190 352,1260 356,1330!')))
+    paw(772, 1330, 1.36, 'S', -3); paw(308, 1330, 1.36, 'S', 3)
+  }, 5)
+  fur([[820, 1060, 80, 1.3], [250, 1060, 100, 1.3], [520, 1130, 90, 1.3], [570, 1210, 88, 1.2]])
+  bold(() => at('head', 540, 720, 1.42, -3, () => {
+    for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('S', smB('112,-150! 120,-212 160,-238 202,-218 212,-168 184,-120!')); r('P', smB('138,-154! 146,-192 168,-206 188,-188 186,-156 168,-130!')) })
+    r('S', TWIN(soB('0,-206! 30,-206 90,-196 150,-162 186,-100 206,-10 208,70^26 188,150^26 140,212^26 84,250 30,262 0,263')))
+  }), 5)
+  at('head', 540, 720, 1.42, -3, () => {
+    r('S', syB('0,-22 46,-14 72,28 98,72 108,124 90,176 50,208 0,216')); r('E', syB('0,-4 44,0 64,22 50,56 24,76 0,82')); pairInk(soB('50,28 36,32 28,48'), 5)
+    ink(L('0,82 0,124'), 6); ink(soB('-78,130 -46,156 0,124 46,156 78,130'), 7); ink(soB('-26,182 0,190 26,182'), 5); for (const [x, y] of [[48, 92], [72, 100], [60, 116]]) { dot(x, y, 4); dot(-x, y, 4) }
+    gaze(84, -58, 17); gaze(-84, -58, 17); pairInk(soB('54,-46 66,-78 92,-86 116,-66'), 8); pairInk(soB('50,-96 80,-112 112,-100'), 5); ink(O('0,-172 5,-146 0,-120'), 4); pairInk(O('28,-166 30,-142 24,-122'), 4)
+    fur([[-60, -140, 100, .7], [62, -140, 80, .7], [-156, 40, 105, .8], [156, 40, 75, .8]])
+  })
+  fur([[984, 1190, 88, 1.2], [1130, 1190, 85, 1.2], [1310, 1160, 80, 1.1], [1350, 1000, 60, 1.1]])
+  })
+  // the edge of the ice: a thick broken shelf over the dark water, floes adrift
+  r('U', Q(-10, 1370, 1520, 150))
+  bold(() => {
+    const p = nums('-20,1322 110,1310 170,1342 350,1336 440,1304 660,1314 730,1348 860,1340 950,1308 1190,1316 1260,1346 1390,1334 1520,1300'), h = [70, 54, 80, 58, 72, 50, 78, 60, 52, 76, 58, 74, 60]
+    each(p.length - 1, i => { const [x, y] = p[i], [u, v] = p[i + 1]; r(i % 2 ? 'M' : 'K', P([[x, y], [u, v], [u, v + h[i + 1]], [(x + u) / 2 + 12, (y + v) / 2 + 62 + (i % 3) * 16], [x, y + h[i]]])) })
+  }, 3)
+  bold(() => { for (const [x, y, k] of [[470, 1440, 1], [1040, 1442, [-1.3, .9]]]) at('floe', x, y, k, 0, () => { r('K', P('-120,0 -120,30 -60,44 30,40 110,30 124,-2')); r('M', P('-120,0 -86,-20 -10,-26 80,-20 124,-2 40,12 -50,14')) }) }, 2)
+  for (const [x, y, w] of [[760, 1460, 70], [260, 1470, 70], [1370, 1456, 70], [90, 1440, 60], [860, 1484, 50], [640, 1486, 50]]) ink(O([[x - w, y], [x - w * .4, y + 10], [x + w * .3, y + 8], [x + w, y - 4]]), 4)
 }),
 scene('wolf', 'Song of the Wolf', () => {
-  bg('U'); r('S', E(870, 520, 400)); r('Y', E(870, 520, 330)); for (const [x, y, q] of [[760, 380, 56], [980, 620, 76], [1010, 330, 40]]) r('S', E(x, y, q)); each(6, i => star([90, 260, 130, 380, 1370, 1420][i], [130, 260, 480, 90, 150, 420][i], 38))
-  land('L', '-10,900 200,760 420,860 700,700 1000,880 1260,740 1510,870'); each(6, i => fir([60, 200, 1130, 1260, 1390, 1490][i], 1130, [560, 420, 420, 560, 460, 600][i], 'G', 'M', 4)); r('E', B('-20,1510! -20,1180! 240,1120 520,1010 900,1000! 1040,1080 1090,1230 1240,1330 1320,1510!')); r('S', B('300,1510! 420,1300 700,1240 900,1300 960,1510!'))
-  at('wolf', 640, 760, 1.15, 0, () => { r('E', B('-160,290! -190,120 -90,-40 20,-170 30,-260! 120,-330! 330,-520! 350,-470! 260,-380 240,-290 190,-200 170,-60 160,120 170,290! 90,290! 70,130 20,140 10,290!')); r('E', B('-160,280! -300,250 -370,130 -330,60! -290,150 -200,190')); r('S', B('190,-200! 170,-60 150,100! 100,40 90,-90 130,-180')); r('L', B('40,-250! -50,-300! 10,-330 110,-330!')); r('S', B('240,-290! 300,-350 350,-470! 290,-460 200,-370')); eye(190, -376, 9); dot(338, -500, 15); ink(O('-80,280 -90,180 -20,110'), 6) })
+  bg('U'); pen(5, () => { r('S', E(850, 480, 600)); r('Y', E(850, 480, 510)); for (const [x, y, q] of [[690, 200, 56], [1130, 760, 70], [1290, 590, 40], [850, 90, 32]]) r('S', E(x, y, q, q * .92)) })
+  pen(4, () => { for (const [x, y, q] of [[110, 130, 46], [1410, 110, 40], [110, 640, 38], [1440, 860, 34]]) star(x, y, q); land('M', '-10,1080 150,960 300,1050 470,930 900,1080 1080,1000 1200,930 1360,1050 1510,950') })
+  pen(5, () => { spruceA(1420, 1540, 640, 'G') })
+  // the neck rises from the shoulders to the lifted head: back on the left, throat and chest on the right
+  const coat = joinA(LOCKS('900,740^ 985,850^ 1050,980^ 1100,1120^ 1130,1270^ 1136,1420^ 1120,1560!', .2, .06, false), LOCKS('400,560! 252,640^ 205,770^ 165,905^ 125,1050^ 75,1200^ 30,1360^ -20,1560!', .2, .06, false))
+  bold(() => r('E', coat), 5)
+  within(coat, () => {
+    r('S', Q(-60, 400, 1300, 1240))
+    ruffA('L', '-110,1260 60,1330 130,1356 300,1410 390,1424 480,1434 660,1436 740,1430 910,1400 1000,1372 1180,1310', 200, 560)
+    ruffA('E', '-80,1070 40,1140 210,1200 290,1222 470,1254 560,1262 740,1254 820,1240 990,1194 1190,1110', 210, 560, 1)
+    ruffA('S', '-20,890 160,1000 240,1030 400,1072 490,1086 660,1094 750,1084 910,1046 1130,950', 210, 560, 2)
+    ruffA('L', '80,710 200,820 370,890 450,910 600,930 690,926 830,890 1080,770', 200, 560, 3)
+  })
+  ink(coat, 6)
+  at('head', 700, 580, 1.62, -34, () => {
+    // eye at 0,0, looking to the right; the head is thrown back as a whole
+    const upper = joinA(O('-110,-128! -40,-130 20,-108 70,-78 130,-62 200,-54 282,-46! 310,-26 314,6 296,34! 250,44 180,52 110,68 60,84! 72,112 86,136 106,154'), LOCKS('-110,-128^ -190,-84^ -232,-10^ -240,70^ -206,146^ -140,200^ -60,218^ 30,204^ 106,154!', .28, .08, false))
+    bold(() => {
+      r('L', B('-30,-110! -30,-200 -70,-270 -130,-320! -150,-240 -140,-170 -110,-110!'))
+      r('S', B('40,80! 110,100 190,94 256,70! 274,70 288,82 288,102 272,118 240,128 200,136 150,148 100,168 40,200!'))
+      r('B', B('60,80! 120,60 200,40 286,30! 282,54 262,72! 190,96 110,102!'))
+    }, 4)
+    r('R', B('104,99! 124,74 176,62 214,62 232,82! 190,95 150,101!')); ink(O('124,92 160,82 204,76'), 4); ink(O('216,122 240,114 264,102'), 4); for (const [x, y] of [[190, 116], [170, 124]]) dot(x, y, 4)
+    bold(() => r('E', upper), 4)
+    within(upper, () => {
+      r('S', [...O('330,20! 268,0 200,2 130,24 70,44 10,52 -40,50').concat(LOCKS('-40,50^ -60,110^ -110,140^ -120,190^ -150,260!', .3, .1, false).slice(1)), ['L', 330, 260], ['Z']])
+      r('L', LOCKS('300,-90! 230,-34 150,-34 80,-46 34,-52 10,-72! -20,-86 -60,-84^ -110,-60^ -170,-60^ -240,-60! -240,-180 300,-180!', .3, .08))
+      r('B', B('268,-60! 270,-34 280,-10 304,12! 340,10 340,-60!'))
+    })
+    ink(upper, 6); ink(O('292,-24 304,-18 300,-4'), 5)
+    ink(P('262,42 288,34 280,64'), 5)
+    // the closed eye, slanting to the nose
+    ink(O('-34,2 -8,14 18,12 42,-6'), 10); ink(L('-34,2 -50,-6'), 6); ink(L('-16,13 -26,26'), 5); ink(L('4,15 0,30'), 5); ink(O('-30,-22 0,-34 34,-26'), 5); ink(O('48,8 62,20 66,34'), 4)
+    for (const [x, y] of [[196, 26], [226, 20], [214, 34], [180, 38]]) dot(x, y, 4)
+    fur([[-110, 20, 165, .9], [-150, 90, 150, .9], [-90, -30, 175, .8], [20, 110, 160, .9], [-30, 160, 145, .9]])
+    // the near ear, its foot under the fur of the crown
+    const ear = joinA(O('-72,-96! -92,-186 -150,-262 -240,-300! -262,-220 -250,-130 -206,-30'), LOCKS('-72,-96^ -112,-74^ -150,-60! -206,-30!', .34, 0, false))
+    bold(() => r('E', ear), 4); r('S', B('-104,-112! -122,-176 -164,-226 -220,-262! -232,-200 -220,-130 -196,-80! -180,-120 -166,-140! -156,-110 -148,-92! -138,-120 -126,-134!'))
+  })
+  bold(() => { grass(1400, 1512, 220, 5, 'M', 'G') }, 2)
 }),
 scene('stag', 'Forest Stag', () => {
-  bg('M'); each(7, i => r(i % 2 ? 'S' : 'Y', Q(i * 225 - 40, -10, 90 + i % 3 * 20, 1140))); land('G', '-10,1060 400,1010 1000,1070 1510,1010')
-  at('stag', 750, 900, 1.1, 0, () => { for (const f of [1, -1]) { r('S', F(T('40,-420 150,-560 190,-740', [26, 22, 12]), f < 0 ? 0 : 1e-9)); }
-    pair('S', T('-40,-400 -170,-500 -250,-640 -240,-790', [28, 25, 21, 11])); pair('S', T('-170,-500 -290,-520 -360,-610', [20, 17, 9])); pair('S', T('-245,-640 -330,-680 -360,-770', [18, 15, 9]))
-    r('B', B('-170,640! -230,200 -170,-60 -90,-180! 90,-180! 170,-60 230,200 170,640!')); r('S', B('-90,-150! -110,60 -50,170 0,300! 50,170 110,60 90,-150!')); pair('O', PET(-90, -330, 200, 0, 190, 90)); pair('P', PET(-104, -334, 200, 0, 120, 46)); r('B', B('-110,-370 0,-430 110,-370 100,-250 60,-110 0,-80 -60,-110 -100,-250')); r('O', B('0,-420! 40,-340 30,-220 0,-180 -30,-220 -40,-340')); r('S', B('-52,-150 0,-170 52,-150 40,-94 0,-80 -40,-94')); dot(0, -142, 28, 20); eye(-66, -290, 14); eye(66, -290, 14)
-    each(6, i => r('Y', E([-150, 150, -170, 170, -120, 120][i], [60, 60, 190, 190, 330, 330][i], 21))) })
-  each(4, i => mush([140, 270, 1230, 1370][i], [1290, 1370, 1360, 1280][i], [230, 160, 170, 240][i], 'R', 'S', 'Y')); each(8, i => blades(i * 210 + 10, 1515, 220, 5, i % 2 ? 'G' : 'M', 'G'))
+  bg('K'); r('Y', E(750, 430, 470)); pen(4, () => { land('M', '-10,1010 300,960 700,1000 1100,950 1510,1000') })
+  // bark: one line on the far trunks, long cracks on the middle ones, plates on the near
+  const trunk = (x, w, c, kind, y) => at('trunk', x, 0, 1, 0, () => { const t = B(`${-w * .5},-30! ${-w * .44},400 ${-w * .54},800 ${-w * .7},${y - 60} ${-w * 1.05},${y}! ${-w * .3},${y + 16} ${w * .3},${y + 16} ${w * 1.1},${y}! ${w * .72},${y - 70} ${w * .56},800 ${w * .42},400 ${w * .52},-30!`); r(c, t)
+    within(t, () => {
+      if (kind === 0) ink(O(`${w * .12},60 ${w * .2},300 ${w * .08},560`), 4)
+      if (kind === 1) for (const [u, v, l] of [[-.2, -20, 330], [.16, 90, 380], [-.22, 420, 260], [.02, 560, 330], [.24, 620, 260], [-.26, 800, 300]]) { ink(O([[u * w, v], [u * w + 8, v + l * .4], [u * w - 6, v + l]]), 4); ink(O([[u * w + 7, v + l * .45], [u * w + 22, v + l * .6], [u * w + 20, v + l * .76]]), 4) }
+      if (kind === 2) for (let j = 0; j < 9; j++) for (const u of [-.32, .02, .36]) { const x0 = (u + (j % 2 ? .16 : 0)) * w, y0 = -60 + j * 146 + rnd(-24, 24), h = rnd(90, 128), q = w * .07; ink(B(`${x0},${y0}! ${x0 + q},${y0 + h * .4} ${x0 + 4},${y0 + h}! ${x0 - q},${y0 + h * .55}`), 4) }
+    }) })
+  pen(4, () => { trunk(420, 74, 'S', 0, 1080); trunk(1110, 70, 'S', 0, 1070) }); pen(5, () => { trunk(245, 120, 'B', 1, 1170); trunk(1290, 130, 'B', 1, 1180) }); land('G', '-10,1190 300,1140 700,1160 1200,1140 1510,1180')
+  trunk(50, 190, 'E', 2, 1290); trunk(1470, 180, 'E', 2, 1300)
+  bold(() => {
+    r('O', B('560,860! 470,980 430,1120 440,1280 500,1380 560,1530! 940,1530! 1000,1380 1060,1280 1070,1120 1030,980 940,860!'))
+    r('B', HAIR('600,700! 560,800 520,900 540,1010 600,1110 660,1210 750,1300! 840,1210 900,1110 960,1010 980,900 940,800 900,700!_', 92, 34, .5))
+  }, 5)
+  ink(O('480,1120 520,1190 540,1290'), 5); ink(O('1020,1120 980,1190 960,1290'), 5); ink(L('750,1310 750,1530'), 5); fur([[620, 850, 100, 1.4], [880, 850, 80, 1.4], [660, 960, 95, 1.4], [840, 960, 85, 1.4], [750, 1010, 90, 1.4], [700, 1090, 92, 1.3], [800, 1090, 88, 1.3], [600, 990, 100, 1.2], [900, 990, 80, 1.2], [470, 1080, 100, 1.2], [1030, 1080, 80, 1.2]])
+  at('head', 750, 640, 1.06, 0, () => {
+    bold(() => {
+      for (const s of [1, -1]) at('antler', 0, -10, [s, .93], 0, () => { r('S', B('76,-116! 110,-180 180,-210 270,-226 360,-280 424,-370 446,-470 414,-580! 398,-490 372,-410 330,-356! 342,-440 324,-530 276,-606! 276,-520 280,-420 254,-320! 232,-400 204,-480 148,-548! 164,-450 180,-370 170,-276! 136,-262 112,-250 98,-240! 102,-300 86,-370 44,-420! 52,-340 44,-260 26,-190 22,-116!')); ink(O('62,-150 90,-206 170,-242 260,-268 330,-312'), 4); ink(O('372,-340 404,-420 412,-490'), 4) })
+      for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('O', B('104,-70! 170,-140 270,-160 356,-130! 320,-60 240,-10 130,0!')); r('P', B('150,-58! 200,-104 260,-122 316,-116! 280,-72 220,-40 160,-30!')) })
+      r('O', SYM('0,-140! 66,-148 122,-116 146,-54 142,10 116,84 96,150 98,216 72,276 0,298'))
+    }, 5)
+    r('B', SYM('0,-140! 60,-138 100,-108 104,-80! 56,-50 40,20 28,90 0,120!')); ink(O('0,-116 4,-76 0,-36'), 4); pairInk(O('28,-116 32,-84 24,-54'), 4)
+    pair('S', B('50,-4! 62,-46 96,-60 126,-36! 130,0 108,32 72,30')); gaze(90, -10, 25); gaze(-90, -10, 25); pairInk(O('52,-2 66,-42 96,-54 126,-32'), 9); pairInk(O('58,-70 92,-86 124,-70'), 6); pairInk(O('52,8 48,26 54,44'), 5)
+    r('S', SYM('0,140! 50,146 88,176 98,216 72,274 0,296')); r('E', SYM('0,158! 50,152 84,172 78,204 40,226 0,232!')); pairInk(B('34,186! 54,172 70,186 60,204! 56,190 46,186!'), 2, true); ink(O('0,172 0,190 0,210'), 4); ink(L('0,232 0,254'), 6); pairInk(O('0,254 34,268 64,250'), 6); pairInk(O('72,72 70,104 60,130'), 4)
+    pairInk(O('112,60 104,96 92,124'), 4)
+  })
+  bold(() => {
+    const fern = (x, y, a, l, n, b, c, c2) => at('fern', x, y, 1, a, () => { const t = [[0, 0], [l * .35, b * .1], [l * .7, b * .45], [l, b]]; ink(O(t), 8); each(n, i => { const u = .1 + .8 * i / n, { p, t: v } = along(t, u), q = Math.atan2(v[1], v[0]) * 180 / Math.PI, k = l * .42 * (1 - u * .62); for (const s of [-1, 1]) r((i + (s > 0)) % 2 ? c : c2, PET(p[0], p[1], q + s * 58, 0, k, Math.max(44, k * .4), .45)) }); const { t: v } = along(t, 1); r(c, PET(...t[3], Math.atan2(v[1], v[0]) * 180 / Math.PI, -20, l * .16, 44, .4)) })
+    fern(330, 1530, -128, 420, 5, 70, 'G', 'M'); fern(300, 1540, -62, 400, 5, 60, 'M', 'G'); fern(1190, 1540, -120, 400, 5, -60, 'M', 'G'); fern(1190, 1530, -50, 420, 5, -70, 'G', 'M')
+  }, 2)
+  const cap = (x, y, k, a = 0) => at('mush', x, y, k, a, () => { r('S', B('-30,0! -22,-60 -26,-110! 26,-110! 22,-60 36,0! 0,10')); r('S', B('-86,-96! 0,-124 86,-96! 0,-76')); r('R', B('-104,-92! -92,-160 -40,-206 30,-208 88,-164 104,-92! 60,-108 0,-114 -60,-108')); r('Y', E(-42, -146, 19, 17)); r('Y', E(12, -172, 20, 17)); r('Y', E(54, -134, 17, 15)) })
+  bold(() => { cap(660, 1496, 1.15, -6); cap(812, 1510, .85, 8) }, 3)
 }),
 scene('moose', 'Moose in the Shallows', () => {
-  bg('O'); r('Y', E(420, 430, 150)); each(3, i => glint('P', [900, 250, 1240][i], [200, 640, 380][i], 230, 30)); land('L', '-10,760 300,640 600,740 900,600 1200,720 1510,640'); land('G', '-10,830 750,800 1510,840'); each(6, i => fir([60, 170, 290, 1220, 1340, 1460][i], 850, [330, 250, 210, 260, 360, 300][i], 'G')); land('U', '-10,880 1510,870')
-  at('moose', 830, 830, 1.2, 0, () => { for (const x of [-170, 200]) r('O', B(`${x},100! ${x + 90},100! ${x + 74},360! ${x + 6},360!`)); r('B', B('-260,-30 -170,-190 0,-230 180,-150 310,-90 350,60 320,360! 230,360! 220,170! -110,180! -130,360! -220,360! -220,120 -270,60')); r('B', B('-150,-180! -260,-290 -340,-300 -390,-200 -450,-90 -430,-30 -370,-20 -300,-90 -220,-60 -180,20!')); r('S', B('-450,-90! -400,-100 -360,-26! -400,-14 -440,-34')); r('O', B('-270,-60! -240,10 -250,90! -220,20 -200,-40!'))
-    r('S', B('-300,-290! -260,-370 -180,-400 -130,-520! -100,-430 -50,-530! -20,-430 50,-510! 50,-400 120,-430! 80,-320 -60,-280 -230,-270!')); r('S', B('-330,-290! -420,-330 -470,-430 -560,-470! -500,-370 -600,-360! -500,-300 -560,-260! -430,-240 -340,-260!')); r('O', PET(-260, -270, -10, 0, 110, 52)); eye(-334, -220, 11); dot(-424, -66, 9, 13) })
-  waves('K', 1180, 16, 120); waves('U', 1330, 18, 150); each(3, i => { r('G', SEC(180 + i * 540, 1400 - i % 2 * 110, 0, 110, 210, 520)); daisy(230 + i * 540, 1370 - i % 2 * 110, 60, 6, 'P', 'Y') }); each(5, i => blades(60 + i * 40, 1510, 420, 2, 'G', 'G', 20))
+  bg('Y'); r('O', E(1216, 300, 216))
+  pen(4, () => { land('L', '-10,800 120,680 230,740 380,640 520,740 1000,740 1130,630 1260,740 1390,660 1510,780'); land('M', '-10,900 300,860 1200,870 1510,840') })
+  pen(5, () => { for (const [x, h, c] of [[60, 460, 'M'], [190, 320, 'G'], [1330, 330, 'G'], [1450, 480, 'M']]) { const w = h * .3, y = 1030; r(c, B(`${x},${y - h}! ${x + w * .3},${y - h * .72} ${x + w * .5},${y - h * .64}! ${x + w * .3},${y - h * .6}! ${x + w * .55},${y - h * .42} ${x + w * .8},${y - h * .34}! ${x + w * .5},${y - h * .3}! ${x + w * .8},${y - h * .1} ${x + w},${y}! ${x - w},${y}! ${x - w * .8},${y - h * .1} ${x - w * .5},${y - h * .3}! ${x - w * .8},${y - h * .34}! ${x - w * .55},${y - h * .42} ${x - w * .3},${y - h * .6}! ${x - w * .5},${y - h * .64}! ${x - w * .3},${y - h * .72}!`)) } })
+  r('K', Q(-10, 1020, 1520, 500)); 
+  // he stands knee-deep in the water, turned a little to the right: one line from the hump behind the head over the back to the rump
+  const body = joinA(LOCKS('560,470! 700,380^ 830,330^ 960,350^ 1070,420^ 1170,490! 1290,530 1390,610 1440,730 1440,880! 1300,980 1180,986! 1090,1010^ 990,1040^ 880,1060^ 770,1100^ 640,1110!', .14, .04, false), LOCKS('560,470! 430,600^ 350,730^ 310,870^ 310,990^ 390,1076^ 500,1110^ 640,1110!', .16, .05, false))
+  // each leg stands in its own rings on the water
+  const ring = (x, y, w) => { r('S', E(x, y, w, w * .2), 5) }, legs = (c, x, y, w, left, right) => { ring(x, y, w * 1.05); bold(() => r(c, [...O(left), ['C', x - w * .3, y + w * .13, x + w * .3, y + w * .13, ...nums(right)[0]], ...O(right).slice(1), ['Z']]), 5) }
+  legs('O', 432, 1150, 120, '360,960 376,1060 372,1150', '492,1150 496,1060 520,960'); legs('O', 1140, 1140, 110, '1070,900 1074,1000 1096,1070 1086,1140', '1194,1140 1190,1070 1230,980 1240,900')
+  ring(850, 1196, 150); ring(1316, 1184, 136)
+  bold(() => r('B', body), 5)
+  within(body, () => {
+    // the mane of throat and chest in rows, the shaggy crest of the hump
+    rowA('O', '200,960 330,1000 450,1030 590,1040 710,1020 820,980', 120, 540, 300); rowA('B', '210,840 320,886 450,920 580,930 700,910 830,860', 130, 540, 300); rowA('O', '230,720 350,780 460,810 590,820 700,800 830,750', 126, 540, 300)
+  })
+  ink(body, 6)
+  // the near hind leg from the hip over thigh and hock, the near foreleg from the shoulder blade over the elbow
+  const hind = [...O('1176,500 1150,620 1112,740 1100,870 1140,970 1216,1030 1254,1100 1262,1184'), ['C', 1290, 1204, 1350, 1204, 1370, 1184], ...O('1370,1184 1376,1110 1404,1040 1410,980 1440,880 1441,730 1391,612 1292,532 1176,500').slice(1), ['Z']]
+  const fore = [...O('880,470 790,560 740,700 740,850 772,980 786,1090 784,1196'), ['C', 820, 1216, 890, 1216, 916, 1196], ...O('916,1196 916,1100 940,1010 1010,920 1044,820 1030,680 980,540 880,470').slice(1), ['Z']]
+  ink(O('1180,1004 1216,1030 1254,1100 1262,1184'), 16); ink([['M', 1262, 1184], ['C', 1290, 1204, 1350, 1204, 1370, 1184], ...O('1370,1184 1376,1110 1404,1040 1410,980 1440,880 1441,730').slice(1)], 16); r('O', hind)
+  ink(O('780,1040 786,1090 784,1196'), 16); ink([['M', 784, 1196], ['C', 820, 1216, 890, 1216, 916, 1196], ...O('916,1196 916,1100 934,1024').slice(1)], 16); r('O', fore)
+  within(body, () => r('S', LOCKS('1300,530! 1220,600^ 1130,600^ 1040,570^ 940,560^ 850,530^ 760,500! 640,340 1000,280 1320,420!', .34, .1)))
+  // the shoulder blade, the elbow, the hollow before the hock; hair along both
+  ink(O('960,640 980,740 950,850 890,930'), 5); ink(O('800,1010 846,1024 900,1010'), 5); ink(O('1380,760 1392,850 1350,940 1290,990'), 5); ink(O('1280,1090 1320,1104 1364,1090'), 5)
+  fur([[850, 660, 95, 1.4], [820, 760, 92, 1.4], [900, 760, 85, 1.3], [840, 880, 90, 1.3], [1270, 720, 100, 1.4], [1190, 800, 95, 1.4], [1300, 830, 95, 1.3], [1220, 920, 80, 1.2], [1080, 690, 60, 1.2], [1330, 1040, 95, 1]])
+  for (const [x, y, w] of [[850, 1196, 190], [1316, 1184, 160], [432, 1150, 160], [1140, 1140, 0]]) if (w) ink(O([[x - w, y + 14], [x - w * .6, y + w * .2 + 6], [x, y + w * .26 + 8], [x + w * .6, y + w * .2 + 6], [x + w, y + 14]]), 5)
+  // 0,0 lies between the eyes
+  at('head', 560, 500, .97, 0, () => {
+    bold(() => { for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('O', B('96,-60! 160,-104 240,-110 320,-70! 290,-10 220,20 130,14!')); r('P', B('140,-44! 190,-76 240,-80 284,-62! 250,-24 200,-8 150,-12!')) }) }, 4)
+    bold(() => {
+      r('B', B('-70,400! 70,400! 80,480 66,540 42,590! 34,576 20,606 0,630! -10,590 -22,576 -42,596! -64,540 -80,480'))
+      r('O', SYM('0,-196! 64,-196 112,-160 134,-90 130,-10 116,80 112,170 134,250 160,320 164,390 136,444 74,468 0,472'))
+    }, 5)
+    // the long upper lip hangs over the lower one
+    r('S', SYM('0,190! 54,196 96,226 126,290 146,350 140,404 108,428 50,416 0,404'))
+    pairInk(B('48,270! 74,248 104,262 108,294 86,308! 82,280 64,278!'), 4, true); ink(O('0,262 0,320 0,372'), 5); pairInk(O('30,372 50,384 74,382'), 4); ink(O('-76,446 0,456 76,446'), 4); for (const [u, v] of [[50, 330], [84, 340], [66, 358]]) { dot(u, v, 5); dot(-u, v, 5) }
+    // the antlers sit on thick burrs on the brow; the head is turned a little, so the left palm lies open to us and the right one is seen more from the edge
+    const vein = (...t) => { for (const q of t) ink(O(q), 4) }
+    bold(() => {
+      at('antler', 0, 0, [-.93, .9], 0, () => { r('S', B('44,-150! 56,-196 84,-226! 150,-240 214,-262 256,-306! 234,-376 222,-446 250,-478! 292,-444 318,-364! 322,-444 346,-508 384,-506! 408,-446 400,-356! 432,-424 472,-464 506,-442! 512,-384 474,-316! 522,-344 562,-342 566,-306! 542,-254 494,-226! 534,-214 558,-190 540,-162! 480,-140 400,-138 300,-150 200,-150 110,-118!')); vein('220,-212 300,-228 360,-240 440,-236', '300,-230 296,-330 270,-420', '360,-244 372,-350 368,-450', '410,-256 450,-340 480,-400', '440,-236 490,-270 536,-300') })
+      at('antler', 0, 0, [.93, .9], 0, () => { r('S', B('44,-150! 52,-200 80,-232! 150,-250 214,-282 248,-324! 216,-376 204,-440 228,-468! 272,-442 302,-372! 294,-446 310,-520 346,-528! 380,-480 380,-384! 420,-440 458,-474 484,-452! 484,-396 444,-330! 488,-352 526,-344 524,-308! 490,-262 436,-236! 474,-226 494,-200 474,-174! 410,-148 320,-140 220,-142 110,-112!')); vein('210,-218 270,-240 320,-252 390,-246', '270,-244 270,-340 244,-420', '330,-256 344,-360 340,-460', '370,-262 414,-350 450,-420', '390,-246 440,-284 494,-316') })
+    }, 5)
+    bold(() => { for (const s of [1, -1]) at('burr', s * 58, -166, [s, 1], 14, () => r('B', B('-22,-46! -4,-58 14,-50! 30,-36 24,-20! 36,-4 26,12! 34,28 20,42! 6,58 -14,48! -26,20 -28,-16'))) }, 2)
+    for (const s of [1, -1]) at('groove', s * 58, -166, [s, 1], 14, () => { ink(O('44,-26 80,-34 110,-34'), 4); ink(O('48,2 90,-8 126,-10'), 4); ink(O('44,28 76,22 104,18'), 4) })
+    gaze(88, -40, 24); gaze(-88, -40, 24); pairInk(O('48,-32 64,-72 96,-80 124,-52'), 9);  pairInk(O('60,-6 88,0 112,-10'), 4)
+    pairInk(O('30,-60 40,0 34,70'), 4); pairInk(O('96,30 86,76 88,130'), 4); pairInk(O('44,100 38,140 46,176'), 4); ink(O('0,-160 5,-130 0,-100'), 4); pairInk(O('24,-140 28,-116 22,-92'), 4)
+  })
+  for (const [x, y, w] of [[640, 1210, 60], [620, 1290, 110], [1090, 1270, 100], [170, 1130, 80], [250, 1230, 60]]) ink(O([[x - w, y - 6], [x - w * .5, y + 8], [x + w * .3, y + 8], [x + w, y - 6]]), 5)
+  const pad = (x, y, w, h, a) => { r('G', [['M', ...pol(0, 0, 1, a)]].concat(ARC(0, 0, 1, a, a + 325).slice(1)).map(([o, ...v]) => [o, ...v.map((q, i) => i % 2 ? y + q * h : x + q * w)]).concat([['L', x, y], ['Z']])); each(5, i => { const p = pol(0, 0, .8, a + 50 + i * 56), q = pol(0, 0, .25, a + 50 + i * 56); ink(L([[x + q[0] * w, y + q[1] * h], [x + p[0] * w, y + p[1] * h]]), 4) }) }
+  bold(() => { pad(500, 1390, 170, 50, -40); pad(1010, 1370, 160, 44, 190); pad(770, 1456, 190, 50, -70) }, 3)
+  bold(() => at('lily', 760, 1440, 1, 0, () => { r('O', B('-60,-10! -120,-50 -140,-110! -80,-90 -30,-40!')); r('O', B('60,-10! 120,-50 140,-110! 80,-90 30,-40!')); r('P', B('-20,0! -90,-50 -80,-150! -30,-110 0,-50!')); r('P', B('20,0! 90,-50 80,-150! 30,-110 0,-50!')); r('Y', B('0,6! -50,-40 -46,-110 0,-164! 46,-110 50,-40')) }), 3)
+  bold(() => at('bud', 1040, 1362, .95, 8, () => { r('P', B('0,10! -46,-20 -40,-80 0,-124! 40,-80 46,-20')); r('G', B('0,12! -50,-10 -56,-60! -20,-40 0,-10!')); r('G', B('0,12! 50,-10 56,-60! 20,-40 0,-10!')) }), 3)
+  // arrowhead at the water's edge
+  const arrow = (x, y, lean, k, c) => { ink(O([[x, 1520], [x + lean * .4, (1520 + y) / 2], [x + lean, y]]), 9); at('arrow', x + lean, y, k, lean * .16, () => { r(c, B('0,-190! 46,-110 66,-30 60,70! 30,30 0,6! -30,30 -60,70! -66,-30 -46,-110')); ink(L('0,0 0,-150'), 4); pairInk(O('4,-14 30,-6 46,26'), 4) }) }
+  bold(() => { arrow(60, 1230, 20, 1.1, 'G'); arrow(190, 1300, 30, .82, 'M'); arrow(290, 1440, 50, .66, 'G'); for (const [x, t, y, h] of [[1380, 1366, 1330, 130], [1450, 1456, 1270, 150]]) { ink(O([[x, 1520], [(x + t) / 2 + 6, (1520 + y) / 2], [t, y]]), 9); r('O', RR(t - 25, y - h, 50, h, 23)); ink(L([[t, y - h], [t + 3, y - h - 40]]), 7) } for (const [x, h, l, w, c] of [[1410, 210, -30, 58, 'M'], [1492, 330, 14, 62, 'G'], [1330, 180, -40, 56, 'G']]) r(c, BLADE(x, 1520, h, l, w)); arrow(1270, 1440, -30, .74, 'M') }, 2)
 }),
 scene('hares', 'Boxing Hares', () => {
-  bg('Y'); land('M', '-10,820 400,770 900,830 1510,780'); r('P', E(750, 480, 230)); cloud(260, 300, .8, 'S'); cloud(1260, 260, .8, 'S')
-  const hare = (n, f, c, c2) => at(n, 750 + f * 270, 860, [f * 1.15, 1.15], 0, () => { r(c, B('40,300! -30,260 -50,60 -60,-70 0,-160 80,-160 150,-40 190,120 170,300!')); r(c2, B('-30,240! -40,60 -40,-50! 10,20 20,160')); r('S', E(188, 210, 46)); r(c, B('60,300! 30,200 90,120 170,150 180,300!')); r(c, B('-20,330! -10,290 120,280 180,330!')); r(c, T('0,-60 -110,-120 -170,-200', [40, 32, 26])); r(c, T('10,0 -90,-20 -150,-90', [36, 30, 24]))
-    r(c, PET(50, -260, -70, 0, 270, 80)); r('P', PET(56, -276, -70, 20, 210, 38)); r(c, PET(20, -270, -102, 0, 270, 80)); r('P', PET(18, -280, -102, 20, 210, 38)); r(c, B('-90,-190 -70,-260 10,-290 80,-250 80,-170 20,-120 -50,-130')); r(c2, B('-88,-190! -40,-180 -30,-130! -60,-136')); eye(-14, -224, 13); dot(-88, -196, 10); })
-  hare('left', -1, 'B', 'O'); hare('right', 1, 'O', 'S'); land('G', '-10,1190 500,1150 1000,1200 1510,1160'); each(9, i => { const x = 60 + i * 175, y = 1290 + (i % 3) * 60; ink(L([[x, y], [x, 1500]]), 7); if (i % 2) poppy(x, y, 80, 'R', 'P'); else daisy(x, y, 84, 9, 'S', 'Y') }); each(8, i => blades(130 + i * 180, 1515, 120, 3))
+  bg('K'); r('Y', E(750, 470, 400))
+  pen(4, () => { land('M', '-10,900 220,830 520,900 800,850 1120,810 1510,880'); land('L', '-10,1020 380,960 860,1010 1200,950 1510,990') })
+  pen(4, () => { for (const [x, y, w, h, c] of [[140, 880, 150, 190, 'G'], [1380, 850, 190, 210, 'M']]) { r('B', smB(`${x - 24},${y}! ${x - 16},${y - 90}! ${x + 16},${y - 90}! ${x + 24},${y}!`)); r(c, PUFF(`${x},${y - h - 60} ${x + w / 2},${y - h + 10} ${x + w * .44},${y - 90} ${x},${y - 66} ${x - w * .44},${y - 90} ${x - w / 2},${y - h + 10}`, 80)) } })
+  land('G', '-10,1210 400,1170 900,1190 1510,1160')
+  for (const [x, y, w] of [[700, 1130, 60], [800, 1240, 70], [80, 1180, 46], [1430, 1130, 40], [760, 1010, 40]]) ink(O(`${x - w},${y + 4} ${x},${y - 5} ${x + w},${y + 3}`), 4)
+  // one hare on its hind legs, looking to the right; its feet at y = 0. The forelegs are drawn apart, so that they can cross
+  const ear = (c, tip, rot, k, inside) => at('ear', -46, -84, [k * .84, k], rot, () => {
+    const f = smB('-44,20! -74,-80 -80,-190 -54,-290 -4,-370! 44,-290 62,-190 56,-80 40,20!')
+    bold(() => r(c, f), 4); if (inside) r('P', smB('-22,6! -42,-80 -44,-180 -28,-216 -2,-250! 22,-216 32,-160 28,-80 16,6!'))
+    within(f, () => r(tip, smB('-100,-226! -40,-262 0,-272 40,-262 100,-226! 100,-400! -100,-400!'))); ink(f, 6)
+  })
+  const hare = (c, c2, x, y, lean, tilt, ears) => at('hare', x, y, lean, 0, () => {
+    bold(() => {
+      r('S', smB('-210,-206! -262,-200^38 -308,-150^38 -308,-96^38 -262,-60^34 -190,-80!'))
+      r(c2, smB('60,-150 150,-120 170,-70 250,-52 296,-34 306,-10 286,4! 100,4! 40,-20'))
+      r(c, smB('20,-800! -80,-730^36 -160,-590^36 -204,-440^36 -220,-280 -200,-170 -150,-90 -60,-50! 40,-150 120,-250 184,-350 212,-470^32 208,-640^32 150,-780!'))
+    }, 5)
+    const body = smB('20,-800! -80,-730^36 -160,-590^36 -204,-440^36 -220,-280 -200,-170 -150,-90 -60,-50! 40,-150 120,-250 184,-350 212,-470^32 208,-640^32 150,-780!')
+    within(body, () => r('S', smB('90,-800! 84,-660^40 92,-530^40 80,-400^40 70,-280! 100,-100 260,-100! 300,-800!'))); ink(body, 6)
+    fur([[-90, -600, 105, 1.3], [-130, -470, 100, 1.3], [-10, -520, 95, 1.2]])
+    // the haunch, folded: knee in front, hock behind, the long foot flat on the ground
+    bold(() => r(c, smB('-236,-230! -200,-340 -70,-400 50,-370 130,-290 140,-200 90,-130 30,-90! 40,-64 110,-62 190,-52 232,-34 242,-10 222,8! -60,8! -120,2 -140,-30 -128,-66! -196,-120 -230,-180')), 5)
+    ink(O('178,6 172,-12 180,-28'), 5); ink(O('210,6 204,-8 210,-22'), 5); fur([[-70, -300, 100, 1.3], [20, -250, 90, 1.3], [-100, -190, 75, 1.3], [10, -170, 70, 1.2]])
+    at('head', 70, -880, 1.16, tilt, () => {
+      ear(c2, 'B', ears[0], .8); ear(c, 'B', ears[1], .86, true)
+      const skull = smB('-116,-34! -80,-88 -10,-112 60,-96 122,-54 172,-20 190,10 180,42 158,62! 150,84 118,102 70,112 10,138^32 -76,126^32 -122,56 -128,10')
+      bold(() => r(c, skull), 4)
+      within(skull, () => { r('S', smB('200,58! 150,56 96,50 60,66^26 20,104^26 0,160! 200,180!')); r('P', smB('164,-60! 158,-16 168,6 200,16! 230,-50!')) }); ink(skull, 6)
+      r('S', smB('-14,-8! 0,-46 38,-62 74,-46 92,-12! 72,8 38,16 8,10')); gaze(40, -22, 25, .3); ink(soB('-14,-8 0,-46 38,-62 74,-46 92,-12'), 9); ink(soB('0,-84 36,-92 70,-80'), 5)
+      ink(soB('160,62 124,64 100,52'), 6); ink(soB('150,2 162,-8 172,4'), 6); ink(soB('184,30 172,40 170,56'), 4); for (const [u, v] of [[110, 34], [124, 24], [128, 42]]) dot(u, v, 3.4)
+      ink(soB('96,40 50,56 14,88'), 3); ink(soB('98,48 62,76 40,112'), 3); fur([[-70, 20, 160, .8], [-50, 74, 150, .8], [-60, -40, 175, .7]])
+    })
+  })
+  // the forelegs: shoulder, elbow, slim wrist and paw, with two toes cut in
+  const left = 380, right = 1130
+  const near = '392,880 408,824 456,798 508,820 550,872 584,904! 618,840 648,760 672,690 690,650 718,630 744,644 750,684 736,736 716,790 698,860 672,940 630,1000^32 556,1008 470,976 412,930', far = '470,860 480,734! 610,736 656,680 670,636 676,600 696,576 724,586 732,626 716,680 700,740 690,820 650,900 580,940'
+  at('two', 1500, 0, [-1, 1], 0, () => {
+    at('far', -2, 64, 1, 0, () => { bold(() => r('O', smB(far)), 5); for (const t of ['690,592 686,610 678,622', '716,592 710,612 702,626']) ink(soB(t), 5) })
+    hare('S', 'O', 1500 - right, 1320, [.98, .93], -10, [-34, -66])
+  })
+  at('far', 0, -10, 1, 0, () => { bold(() => r('B', smB(far)), 5); for (const t of ['690,592 686,610 678,622', '716,592 710,612 702,626']) ink(soB(t), 5) })
+  hare('O', 'B', left, 1320, [.95, .99], -4, [-20, -48])
+  const front = c => { bold(() => r(c, smB(near)), 5); for (const t of ['708,648 702,668 694,682', '734,656 726,676 718,690']) ink(soB(t), 5); fur([[460, 870, 70, 1.3], [500, 960, 20, 1.3], [640, 900, 110, 1.1]]) }
+  at('two', 1500, 0, [-1, 1], 0, () => at('near', -14, 86, 1, 0, () => front('S')))
+  at('near', 20, 14, 1, 0, () => front('O'))
+  // the meadow in front of them: open flowers, one from the side, a bud
+  const PETALlifeB = a => move(smB('16,0! 40,-27 78,-34 100,0 78,34 40,27'), { rot: a })
+  const flower = (x, y, h, lean, q, c, c2, look = 1) => at('flower', x, y, 1, lean, () => { ink(soB(`0,0 8,${-h * .5} 0,${-h}`), 9); leafy('G', 4, -h * .2, -34, 110, 50, 10); leafy('M', 4, -h * .26, -148, 104, 48, -10)
+    at('face', 0, -h, [1, look], 0, () => { each(8, i => r(i % 2 ? c : c2, PETALlifeB(i * 45 + q))); r('Y', E(0, 0, 32)) }) })
+  const side = (x, y, h, lean, c, c2) => at('side', x, y, 1, lean, () => { ink(soB(`0,0 -8,${-h * .5} 0,${-h}`), 9); leafy('M', -4, -h * .3, -140, 100, 46, 8); at('cup', 0, -h, 1, 0, () => { r(c2, smB('-24,-6! -74,-40 -66,-92! -30,-70 0,-10!')); r(c2, smB('24,-6! 74,-40 66,-92! 30,-70 0,-10!')); r(c, smB('0,0! -40,-50 0,-108! 40,-50')); r('G', smB('-34,-22! 0,-12 34,-22! 24,12 0,20 -24,12')) }) })
+  bold(() => {
+    grass(70, 1516, 250, 5, 'G', 'M'); grass(1440, 1516, 270, 5, 'M', 'G'); grass(560, 1520, 130, 4, 'M', 'G'); grass(960, 1520, 140, 4, 'G', 'M')
+    flower(232, 1540, 150, -6, 8, 'P', 'S'); side(400, 1530, 90, 8, 'P', 'R'); side(752, 1545, 120, 4, 'R', 'P'); flower(1300, 1540, 180, 7, 14, 'S', 'P'); flower(1110, 1550, 110, -5, 30, 'P', 'S', .8)
+  }, 2)
 }),
 scene('hedgehog', 'Hedgehog in Leaves', () => {
-  bg('S'); each(5, i => r(['O', 'Y', 'O', 'Y', 'O'][i], E(150 + i * 300, 260, 170 + i % 2 * 40))); land('B', '-10,1010 750,970 1510,1020')
-  at('hog', 800, 880, 1.25, 0, () => { r('B', E(60, 90, 190, 180)); each(3, j => each(11 - j, i => { const a = -186 + (i + .5 * (j % 2)) * (190 / (10 - j)); r(['B', 'E', 'B'][j], PET(60, 60, a, [150, 110, 60][j], [400, 310, 220][j], [96, 90, 80][j], .5)) })); r('S', B('-60,180 -120,60 -210,40 -330,120 -420,150 -410,200 -300,250 -100,270 120,270 200,220 60,200')); r('S', E(-140, 30, 42)); r('P', E(-140, 30, 20)); dot(-418, 160, 24, 20); eye(-270, 130, 14); ink(O('-370,206 -320,210 -290,190'), 6); r('O', RR(-160, 250, 100, 44, 20)); r('O', RR(80, 250, 100, 44, 20)) })
-  each(14, i => { const x = 60 + i * 112, y = 1300 + (i * 67 % 170), a = i * 77; leaf(x, y, a, 210, 110, 'ROYBG'[i % 5], true) }); each(3, i => mush([130, 260, 1400][i], [1200, 1240, 1180][i], [260, 180, 240][i], 'R', 'Y', 'S'))
+  bg('Y')
+  // an autumn wood: two near trunks, far ones, a low sun
+  r('S', E(560, 420, 250)); pen(4, () => { land('M', '-10,800 300,740 700,790 1100,730 1510,790'); for (const [x, w] of [[330, 60], [760, 70], [980, 56]]) r('S', B(`${x - w / 2},-20! ${x - w * .4},300 ${x - w * .52},760 ${x - w * .9},1000! ${x + w * .9},1000! ${x + w * .52},760 ${x + w * .4},300 ${x + w / 2},-20!`)) })
+  for (const [x, w] of [[330, 60], [760, 70], [980, 56]]) for (const [u, v, l] of [[-.18, 40, 170], [.2, 150, 190], [-.1, 330, 160], [.22, 470, 150], [-.2, 590, 150], [.12, 740, 120]]) ink(O([[x + u * w, v], [x + u * w + 7, v + l * .5], [x + u * w - 4, v + l]]), 4)
+  pen(5, () => { r('B', B('-20,-20! 130,-20! 120,300 136,600 166,820 240,1000! -20,1000!')); r('B', B('1230,-20! 1250,200 1240,460 1220,700 1140,1000! 1520,1000! 1520,-20!')); for (const t of ['40,20 60,160 40,300', '90,240 100,400 84,560', '30,420 44,600 30,780', '110,640 130,760 160,830', '1300,40 1320,200 1300,380', '1390,100 1376,300 1400,480', '1290,480 1300,640 1260,800', '1460,40 1450,260 1470,440', '1380,560 1400,700 1370,840', '1460,560 1480,700 1470,820']) ink(O(t), 4); r('E', E(1370, 520, 40, 56)); r('B', E(1370, 524, 18, 30)) })
+  land('G', '-10,960 300,900 700,930 1100,890 1510,930')
+  // maple, oak and beech leaves
+  const maple = (x, y, k, a, c) => at('maple', x, y, k, a, () => { r(c, B('0,100! -6,64! -60,84 -96,66! -84,44! -140,20 -158,-14! -120,-16! -128,-70 -110,-90! -84,-60! -60,-60! -54,-130 0,-176! 54,-130 60,-60! 84,-60! 110,-90! 128,-70 120,-16! 158,-14! 140,20 84,44! 96,66! 60,84 6,64!')); ink(L('0,128 0,-120'), 5); pairInk(L('0,40 90,-46'), 4); pairInk(L('0,50 100,4'), 4) })
+  const oak = (x, y, k, a, c) => at('oak', x, y, k, a, () => { r(c, SYM('0,-170! 40,-164 50,-124 30,-104! 76,-110 92,-66 48,-40! 100,-40 108,14 52,30! 84,40 80,84 34,88! 14,110 0,120!')); ink(O('0,146 4,60 0,-120'), 5); pairInk(L('0,-20 56,-66'), 4); pairInk(L('0,50 60,10'), 4) })
+  maple(54, 1150, .8, -20, 'R'); oak(1340, 1080, 1.15, 40, 'O'); leafy('Y', 1130, 990, -30, 240, 110, 10, 3)
+  // the soft body on short legs; the spines lie over its back and flank, tips to the tail, those near the head in front
+  bold(() => {
+    // the far legs, smaller and higher, half a step behind the near ones
+    r('B', B('670,1100! 690,1160 726,1206 768,1236! 748,1252 762,1272 800,1274! 838,1268 838,1240 822,1222! 800,1180 812,1100!')); toes(768, 1272, 2, 26, 22)
+    r('B', B('900,1100! 910,1160 946,1204 984,1230! 960,1248 974,1268 1012,1270! 1050,1264 1050,1236 1034,1216! 1014,1180 1030,1100!')); toes(980, 1268, 2, 26, 22)
+    r('B', B('470,1080! 480,900 600,720 800,640 1000,720 1120,880 1170,1080! 1100,1160 800,1180 560,1160'))
+    r('S', HAIR('480,1010! 640,1060 800,1070 940,1070 1060,1066 1150,1050!_ 1160,1100 1100,1130 1010,1176 840,1192 680,1180 540,1140', 74, 20, .7))
+    // the near ones in stride: the fore leg reaching out, the hind leg pushing off from a round thigh
+    r('S', B('640,1110 690,1130 700,1180 664,1220 620,1250 590,1270! 592,1292 570,1304 530,1304! 480,1304 470,1280 500,1262! 520,1230 540,1180 570,1126')); toes(500, 1302, 3, 28, 24)
+    r('S', B('1040,1086 1110,1110 1130,1170 1110,1216 1130,1250 1160,1268! 1172,1290 1150,1304 1110,1304! 1050,1302 1036,1284 1050,1262! 1030,1240 960,1220 940,1160 976,1100')); toes(1070, 1302, 3, 28, 24)
+  }, 5)
+  // the quills lie in overlapping rows from the brow over the back to the rump and down the side, all swept to the tail; the front ones cover the roots of those behind
+  bold(() => {
+    each(6, j => { const v = j / 5.2, n = [21, 19, 17, 15, 12, 10][j]; for (let i = n - 1; i >= 0; i--) { const u = (i + (j % 2 ? .75 : .25)) / n, t = (-176 + 172 * u) * Math.PI / 180, x0 = 806 + Math.cos(t) * 300, y0 = 1050 + Math.sin(t) * 380, x1 = 600 + 480 * u, y1 = 1100 - 24 * Math.sin(u * Math.PI)
+      const x = x0 + (x1 - x0) * v, y = y0 + (y1 - y0) * v, way = -80 + 160 * u, h = (50 - v * 4) * (.62 + .38 * Math.min(1, u * 1.7))
+      r(['B', 'S', 'O'][(i + j) % 3], move([['M', 0, 0], ['C', 10, -h * .9, 70, -h * .86, 186 - v * 34, 0], ['C', 70, h * .86, 10, h * .9, 0, 0], ['Z']], { x, y, rot: way * (1 - v * .45) - 44 + v * 22 + (j > 4 ? 4 : 0) })) } })
+  }, 5)
+  bold(() => {
+    // the face: fur that sweeps back from the nose over the first spines
+    r('S', HAIR('262,1036!_ 330,990 390,900 450,820! 520,790 570,850 600,930 640,1000 660,1080 630,1150 560,1190!_ 440,1190 320,1160 262,1112!_ 236,1080 240,1052', 60, 30, .7))
+  }, 5)
+  // a simple round ear, its foot buried in the fur of the cheek
+  bold(() => r('O', E(556, 900, 64, 66, 14)), 3); r('P', E(556, 896, 36, 40, 14)); ink(move(O('-44,-2 -30,-20 -24,-40! -16,-22 -6,-14 0,-6! 2,-26 6,-36 14,-52! 18,-30 24,-18 30,-8! 38,-20 46,-30 52,-44'), { x: 552, y: 990 }), 5); fur([[610, 1010, 20, 1], [580, 1090, 30, 1.1], [510, 1040, 30, 1], [500, 1130, 20, 1], [800, 1160, 10, 1.1], [1046, 1180, -10, 1], [410, 1140, 20, .9]])
+  bold(() => r('E', E(246, 1072, 34, 30)), 3); ink(B('228,1062! 236,1050 250,1052! 240,1064!'), 1, true); gaze(414, 992, 26); ink(O('378,986 396,956 428,952 452,974'), 7); ink(O('390,932 416,920 440,926'), 5); ink(O('270,1118 330,1130 380,1108 398,1082'), 7); ink(O('388,1068 404,1080 416,1074'), 5); ink(O('300,1060 330,1056'), 3); ink(O('306,1084 336,1086'), 3)
+  // he carries a leaf home
+  at('ride', 930, 690, .8, 24, () => bold(() => maple(0, 0, 1, 0, 'R'), 3))
+  // the ground before him
+  const nut = (x, y, k, a) => at('acorn', x, y, k, a, () => { r('S', SYM('0,-20! 60,-20 62,40 30,90 0,112!')); r('B', SYM('0,-74! 50,-70 82,-34 76,-6! 40,8 0,10')); ink(L('0,-74 8,-104'), 9); pairInk(O('14,-56 40,-40 52,-14'), 4); ink(O('0,-60 0,-30 0,0'), 4) })
+  const cap = (x, y, k, a) => at('mush', x, y, k, a, () => { r('S', B('-34,0! -24,-70 -28,-120! 28,-120! 26,-66 40,0! 0,12')); r('P', B('-92,-112! 0,-140 92,-112! 0,-88')); r('R', B('-112,-108! -100,-176 -44,-224 36,-224 96,-178 112,-108! 60,-126 0,-132 -60,-126')); r('Y', E(-44, -160, 21, 18)); r('Y', E(18, -190, 22, 18)); r('Y', E(62, -148, 19, 17)) })
+  bold(() => { cap(1330, 1440, 1.25, 6); cap(1226, 1484, .72, -8); oak(130, 1370, 1.2, -60, 'O'); maple(370, 1440, .98, 24, 'R'); oak(990, 1430, .92, 110, 'Y'); leafy('O', 534, 1506, -20, 204, 104, 14, 3); nut(740, 1392, .95, -28); leafy('R', 1120, 1540, -150, 260, 110, -14, 3) }, 3)
 }),
 scene('squirrel', 'Squirrel Pantry', () => {
-  bg('K'); r('B', B('1040,1510! 1080,900 1050,-10! 1510,-10! 1510,1510!')); r('O', E(1280, 560, 160, 200)); r('E', E(1280, 570, 120, 158)); each(4, i => ink(O(`${1120 + i * 90},${850 + i * 50} ${1130 + i * 90},1100 ${1110 + i * 90},${1330 - i * 40}`), 8)); each(5, i => { r('S', B(`${1200 + (i % 3) * 78 - (i > 2 ? -40 : 0)},${690 - (i > 2 ? 62 : 0)} ${1240 + (i % 3) * 78 + (i > 2 ? 40 : 0)},${650 - (i > 2 ? 62 : 0)} ${1272 + (i % 3) * 78 + (i > 2 ? 40 : 0)},${690 - (i > 2 ? 62 : 0)} ${1236 + (i % 3) * 78 + (i > 2 ? 40 : 0)},${730 - (i > 2 ? 62 : 0)}`)) })
-  r('B', T('1100,1240 700,1250 300,1200 -20,1240', [70, 58, 44, 30], 0, 1, false)); at('squirrel', 620, 900, 1.2, 0, () => { r('O', B('60,250! 190,200 200,40 110,-60 130,-250 270,-360 420,-300 430,-150 340,-90 370,40 330,200 200,270!')); r('Y', B('170,200! 270,100 250,-40 220,-130 290,-210 350,-180 300,-100 320,50 260,180')); r('O', B('-120,260! -130,80 -70,-60 40,-80 120,20 150,150 110,260!')); r('S', B('-116,230! -120,90 -70,0 -30,40 -40,200!')); r('O', PET(20, -230, -70, 0, 120, 60)); r('O', PET(-30, -240, -105, 0, 120, 60)); r('O', B('-160,-120 -110,-220 -20,-260 60,-210 60,-110 -20,-60 -110,-70')); r('S', B('-158,-120! -100,-120 -70,-76! -110,-70')); eye(-70, -170, 14); dot(-158, -128, 13); r('O', B('0,260! -10,150 60,90 130,130 150,260!')) })
-  at('acorn', 440, 890, 1, 12, () => { r('Y', B('-54,-10! -50,60 0,110! 50,60 54,-10!')); r('B', B('-70,0! -60,-50 0,-70 60,-50 70,0! 0,14')); ink(L('0,-70 10,-100'), 9) }); r('O', T('560,860 500,880 470,920', [30, 26, 22]))
-  each(7, i => leaf([90, 260, 80, 330, 180, 850, 760][i], [200, 330, 520, 120, 700, 180, 320][i], i * 50 + 20, 200, 100, 'ROYGROY'[i], true)); each(4, i => leaf(120 + i * 230, 1290 + (i % 2) * 90, 40 + i * 50, 170, 86, 'YROG'[i], true))
+  bg('K'); r('Y', E(620, 470, 400)); pen(4, () => { land('M', '-10,1290 260,1240 600,1300 900,1260 1510,1290') })
+  // the scales of the cup: two regular rows of scallops that follow its round
+  const curveOf = (j, y) => Array.from({ length: 5 }, (_, i) => { const u = -135 + (i + j / 2) * 54, v = u + 54, f = x => y + 26 * (1 - (x / 110) ** 2); return [['M', u, f(u) - 6], ['C', u + 6, f(u) + 26, v - 6, f(v) + 26, v, f(v) - 6]] }).flat()
+  const nut = (x, y, k, a) => at('acorn', x, y, k, a, () => {
+    r('S', B('-88,0! -90,60 -62,120 -20,150 0,180! 20,150 62,120 90,60 88,0!')); const cap = B('-108,14! -112,-30 -70,-78 0,-90 70,-78 112,-30 108,14! 60,32 0,38 -60,32'); r('B', cap); ink(O('0,-90 4,-116 18,-134'), 10)
+    within(cap, () => { for (const [j, y] of [[0, -46], [1, -12]]) ink(curveOf(j, y), 5) }); ink(O('-52,60 -46,96 -28,122'), 4)
+  })
+  // the old tree on the left with the store in it, and its bough
+  const trunk = B('-30,-30! 270,-30! 280,200 262,480 270,800 300,1010 400,1140! 640,1180 1000,1170 1300,1140 1530,1090! 1530,1330! 1300,1370 1000,1400 700,1410 480,1420! 400,1450 370,1540! -30,1540!')
+  bold(() => r('B', trunk), 4)
+  for (const t of ['40,20 60,150 44,290', '130,40 120,160 136,280', '210,30 222,180 206,320', '40,900 60,1060 36,1220 50,1400', '130,880 150,1040 130,1220 146,1400', '220,900 236,1040 240,1180 220,1360', '330,1180 480,1230 640,1240', '360,1320 520,1340 660,1336', '1040,1330 1180,1320 1320,1300', '1180,1200 1300,1190 1450,1160', '1380,1290 1450,1276 1520,1260', '300,1250 310,1330 290,1420']) ink(O(t), 4)
+  bold(() => r('O', B('128,380 200,408 236,500 238,640 206,764 134,816 54,772 22,650 24,510 60,408')), 3)
+  const hole = B('130,430 182,456 204,530 206,640 180,726 132,764 82,730 56,640 56,530 78,456'); r('E', hole)
+  within(hole, () => { nut(150, 560, .84, 12); nut(112, 700, .96, -10) }); ink(hole, 6)
+  // the tail rises from behind the rump, sweeps up beside him and rolls into one curl; the fur lies towards its tip
+  const edge = (t, side) => [['M', ...nums(t)[0]], ...tufts(walk(t, 84, .2, false, side), 30, .8)]
+  const plume = joinA(edge('790,1130 800,1000 800,840 800,680 820,520 880,390 984,274 1120,226 1250,256 1336,350 1350,480 1290,590 1190,634', 1), edge('800,1164 960,1156 1090,1100 1166,990 1184,860 1176,760', -1))
+  bold(() => r('O', plume), 5)
+  ink(O('1190,634 1126,604 1072,530 1076,436 1136,376 1216,386 1258,446 1244,500 1204,522 1166,504'), 9)
+  ink(O('900,1120 1000,1020 1022,880 996,720 966,580 976,440 1040,340 1130,306 1210,316'), 5)
+  fur([[1096, 960, -80, 1.3], [1104, 800, -100, 1.3], [940, 820, -90, 1.3], [1010, 1080, -50, 1.2], [910, 620, -90, 1.2], [1000, 320, -40, 1.2], [1290, 400, 80, 1.2], [1040, 640, -100, 1.2], [1250, 556, 140, 1.1], [1130, 440, -40, 1]])
+  // he sits facing us: haunches at both sides, pale belly, both paws on the acorn
+  at('body', 650, 0, 1, 0, () => {
+    bold(() => { r('O', SYM('0,640! 110,650 180,710 220,800 240,920 256,1060 240,1170! 0,1180!')) }, 5)
+    r('S', SYM('0,700! 120,720 190,800 196,920 160,1060 100,1160! 0,1172!'))
+    bold(() => { for (const s of [1, -1]) at('leg', 0, 0, [s, 1], 0, () => { r('O', B('130,1180! 80,1110 90,1010 160,950 240,970 290,1050 290,1130 250,1190!')); r('O', B('60,1200! 40,1170 60,1140 110,1132 190,1140 250,1160 262,1190 240,1206!')); ink(O('70,1200 72,1184 82,1174'), 5); ink(O('104,1204 104,1186 114,1174'), 5); ink(O('170,1010 200,1000 236,1020'), 4) }) }, 4)
+    fur([[240, 1090, 85, 1.2], [-240, 1090, 95, 1.2]])
+    bold(() => nut(0, 872, 1.14, 0), 4)
+    bold(() => { for (const s of [1, -1]) at('arm', 42 * s, 44, [s, 1], 0, () => { r('O', B('40,610! 170,664 236,740 250,820 244,900 200,960 140,984 104,984! 84,996 62,982 68,962! 44,962 36,942 50,928! 36,914 44,896 66,898! 60,878 78,866 96,880! 130,884 158,858 156,810 124,750 70,700 20,670!')); ink(O('68,962 84,952 100,952'), 5); ink(O('50,928 72,924 90,926'), 5); ink(O('66,898 82,900 94,906'), 5) }) }, 4)
+    fur([[216, 830, 80, 1], [-216, 830, 100, 1]])
+  })
+  at('head', 650, 500, 1.24, 0, () => {
+    bold(() => {
+      for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('O', B('54,-130! 60,-196 82,-240! 92,-256 100,-290! 112,-262 116,-250! 130,-266 144,-278! 140,-246 138,-232! 160,-190 160,-130 148,-90!')); r('P', B('86,-136! 88,-184 106,-216! 130,-184 134,-136 126,-104!')) })
+      r('O', SYM('0,-190 66,-180 124,-138 156,-66 168,0 180,60 168,118 124,160 60,180 0,184'))
+    }, 4)
+    // white cheeks and muzzle, small nose, two front teeth
+    r('S', SYM('0,20! 40,24 74,56 118,62 146,92 126,126 66,146 0,150')); pairInk(O('72,60 66,90 40,112 0,102'), 5)
+    r('E', SYM('0,34! 26,34 34,50 18,70 0,76!')); ink(L('0,76 0,102'), 5); ink(P('-15,106 15,106 13,132 -13,132'), 4); ink(L('0,107 0,132'), 4)
+    gaze(86, -20, 30); gaze(-86, -20, 30); pairInk(O('48,-14 62,-56 94,-64 126,-34'), 8); pairInk(O('56,-86 86,-100 116,-84'), 5); pairInk(O('60,20 88,24 112,12'), 4); ink(O('0,-128 5,-104 0,-80'), 4); pairInk(O('26,-122 30,-102 26,-84'), 4)
+    pairInk(O('84,92 140,86 210,96'), 3); pairInk(O('84,106 140,110 204,126'), 3)
+  })
+  bold(() => { nut(1318, 1090, .62, 80); nut(1176, 1040, .8, -12) }, 3)
+  // oak twigs above and below
+  ink(O('1520,60 1400,90 1300,70'), 9); for (const [x, y, a, l, c] of [[1420, 86, 96, 190, 'O'], [1300, 70, 150, 200, 'G'], [1310, 70, 100, 150, 'R']]) leafy(c, x, y, a, l, 96, 12, 3)
+  // a young shoot rises from the bough
+  ink(O('1456,1120 1440,1000 1410,880 1430,760'), 10); bold(() => { for (const [x, y, a, l, c, b] of [[1444, 1030, -40, 150, 'G', 10], [1424, 940, -150, 170, 'O', -12], [1406, 880, -40, 160, 'R', 12], [1424, 790, -140, 160, 'G', -12], [1430, 764, -74, 180, 'O', 10]]) leafy(c, x, y, a, l, 88, b, 3) }, 2)
 }),
 scene('panda', 'Panda Lunch', () => {
-  bg('M'); r('Y', E(750, 640, 560)); each(5, i => { const x = [60, 210, 1190, 1320, 1440][i]; each(6, j => r((i + j) % 2 ? 'G' : 'M', RR(x - 36, j * 268 - 90 - i * 41, 72, 262, 14))) })
-  at('panda', 740, 880, 1.15, 0, () => { pair('E', E(-250, -430, 100)); pair('E', B('-160,520! -330,500 -360,380 -240,330 -120,420')); r('S', B('-240,480 -300,200 -220,0 220,0 300,200 240,480 0,530')); pair('E', B('-230,10! -120,40 -150,160 -90,230 -130,290 -260,240 -330,120')); r('S', B('-310,-160 -270,-360 0,-460 270,-360 310,-160 200,20 0,60 -200,20')); pair('E', B('-170,-250 -90,-240 -70,-160 -130,-90 -200,-130')); pair('S', E(-124, -170, 26)); pairInk(E(-122, -168, 13), 3, true); r('E', B('-46,-90! 0,-106 46,-90! 0,-44')); ink(O('0,-46 0,-20 -40,0'), 7); ink(O('0,-20 40,0'), 7); pair('P', E(-210, -50, 34)); pair('S', E(-250, 430, 54, 62)); })
-  each(3, i => r(i % 2 ? 'Y' : 'G', T('470,1290 700,1140 1010,960', [30, 30, 26], i / 3, (i + 1) / 3, false))); each(4, i => leaf(1000 - i * 40, 960 + i * 30, -70 + i * 38, 190, 60, i % 2 ? 'M' : 'G')); each(5, i => blades(150 + i * 310, 1515, 170, 4, 'G', 'Y'))
+  bg('K'); r('Y', E(740, 520, 560)); 
+  const cane = (x, w, lean, ys, c, c2) => at('cane', x, 0, 1, 0, () => { for (let i = 0; i + 1 < ys.length; i++) { const a = ys[i], b = ys[i + 1], f = y => lean * (1500 - y) / 1500; r(i % 2 ? c2 : c, B(`${f(a) - w * .56},${a}! ${f(a) - w * .44},${a + 30} ${f(b) - w * .44},${b - 30} ${f(b) - w * .58},${b}! ${f(b) + w * .58},${b}! ${f(b) + w * .44},${b - 30} ${f(a) + w * .44},${a + 30} ${f(a) + w * .56},${a}!`)) } })
+  pen(4, () => { cane(335, 46, 30, [-20, 250, 560, 900, 1300], 'M', 'M'); cane(1190, 50, -50, [-20, 330, 700, 1100, 1300], 'M', 'M'); land('M', '-10,1130 300,1080 760,1110 1200,1070 1510,1120') })
+  cane(120, 92, 40, [-20, 190, 520, 870, 1240, 1540], 'G', 'M'); cane(1390, 100, -30, [-20, 330, 640, 1010, 1400, 1540], 'G', 'M')
+  for (const [x, y, a, l, c] of [[170, 200, 18, 210, 'M'], [160, 196, 64, 190, 'G'], [1360, 336, 160, 220, 'M'], [1370, 340, 112, 210, 'G'], [150, 880, 40, 190, 'M'], [110, 876, 104, 180, 'G'], [1360, 1014, 200, 150, 'G']]) leafy(c, x, y, a, l, 76, 16)
+  land('G', '-10,1330 260,1280 760,1300 1240,1280 1510,1330')
+  bold(() => {
+    r('S', B('470,760! 380,900 350,1080 390,1250 520,1340 750,1360 980,1340 1110,1250 1150,1080 1120,900 1030,760!'))
+    r('E', B('420,1130 300,1180 240,1280 270,1390 380,1420 500,1390 560,1300 520,1180')); r('E', B('1080,1130 1200,1180 1260,1280 1230,1390 1120,1420 1000,1390 940,1300 980,1180'))
+  }, 5)
+  fur([[610, 1190, 95, 1.4], [650, 1280, 92, 1.3], [920, 1270, 86, 1.3], [450, 1010, 100, 1.2], [1060, 1130, 80, 1.2]])
+  for (const s of [-1, 1]) at('foot', 750, 1290, [s, 1], 0, () => { r('S', E(368, 28, 60, 52)); for (const [x, y] of [[296, -36], [340, -62], [392, -62], [438, -36]]) r('P', E(x, y, 21)) })
+  // arms: shoulders under the chin, elbows out
+  bold(() => { r('E', B('500,760! 390,830 326,960 350,1080 440,1130 560,1110! 640,1070 720,1010 740,960! 680,880 620,850 560,830!')); r('E', B('1000,760! 1110,830 1176,960 1160,1090 1080,1170 970,1190! 900,1180 850,1130 850,1080! 900,1010 940,960 950,880!')) }, 4)
+  fur([[440, 900, 110, 1.3], [430, 1020, 60, 1.3], [1080, 900, 75, 1.3], [1090, 1050, 110, 1.3]])
+  at('head', 750, 520, 1, 0, () => {
+    bold(() => { pair('E', HAIR('200,-180! 200,-280 270,-330 350,-300 372,-220 320,-130!', 90, 14, .5)); r('S', HAIR('0,-290! 140,-280 260,-210 330,-90 350,40! 356,120 300,220 190,290 0,310! -190,290 -300,220 -356,120 -350,40! -330,-90 -260,-210 -140,-280', 120, 20, .5)) }, 5)
+    pairInk(O('244,-214 262,-262 300,-276'), 4)
+    pair('E', B('62,-34 92,-80 146,-78 196,-16 232,70 222,126 168,130 108,82 68,24')); 
+    pair('S', E(132, 2, 37, 40)); gaze(130, 4, 26); gaze(-130, 4, 26); 
+    r('S', SYM('0,60! 70,64 130,110 128,180 74,222 0,226')); r('P', SYM('0,86! 40,84 58,104 34,134 0,146!')); ink(L('0,146 0,176'), 7); pairInk(O('0,176 26,196 62,186'), 7)
+    pairInk(O('230,150 262,156 290,150'), 4); pairInk(O('226,178 256,190 284,188'), 4); pairInk(O('24,-240 30,-214 24,-190'), 4); ink(O('0,-256 4,-222 0,-196'), 4)
+  })
+  // the shoot he eats, its leaves at his mouth, and the paws that hold it
+  at('meal', 772, 1010, 1, -92, () => { bold(() => { const x = [-310, -186, -30, 120, 270]; each(4, i => r(i % 2 ? 'M' : 'G', B(`${x[i]},-46! ${x[i] + 20},-36 ${x[i + 1] - 20},-36 ${x[i + 1]},-44! ${x[i + 1]},44! ${x[i + 1] - 20},36 ${x[i] + 20},36 ${x[i]},46!`))) }, 4) })
+  bold(() => { leafy('G', 752, 762, 172, 210, 84, 16, 2); leafy('M', 756, 770, 128, 190, 82, -10, 2); leafy('M', 756, 756, -8, 220, 84, -14, 2); leafy('G', 752, 764, -112, 86, 50, 0) }, 3)
+  const mitt = (x, y, a, s) => at('mitt', x, y, [s, 1], a, () => { for (const [u, v] of [[80, -70], [98, -30], [98, 14], [82, 58]]) ink(B(`${u - 4},${v - 10}! ${u + 24},${v - 9} ${u + 46},${v + 6}! ${u + 16},${v + 8} ${u - 6},${v + 10}!`), 5); bold(() => r('E', B('-96,0 -84,-60 -30,-88! 30,-92 74,-80 84,-52! 100,-46 102,-20 88,-8! 102,4 100,30 84,38! 88,62 60,82 10,86! -50,86 -88,56')), 3); for (const [u, v] of [[84, -52], [88, -8], [84, 38]]) ink(O(`${u},${v} ${u - 30},${v + 2} ${u - 52},${v - 2}`), 5); })
+  mitt(716, 912, -6, .96); mitt(836, 1130, 6, -.96)
+  bold(() => { grass(80, 1512, 200, 5, 'G', 'M'); grass(750, 1524, 110, 4, 'G', 'M'); grass(1420, 1512, 210, 5, 'M', 'G') }, 2)
 }),
 scene('koala', 'Koala Nap', () => {
-  bg('P'); r('Y', E(380, 330, 170)); r('B', T('980,-30 900,400 960,900 880,1530', [84, 92, 100, 120], 0, 1, false)); r('B', T('930,980 600,1060 250,990 -30,1040', [62, 50, 40, 30])); r('B', T('950,420 1180,300 1530,330', [50, 40, 26]))
-  each(4, i => ink(O(`${890 + i * 24},${120 + i * 330} ${910 + i * 24},${220 + i * 330} ${890 + i * 24},${310 + i * 330}`), 7))
-  at('koala', 660, 760, 1.15, 0, () => { r('E', B('-190,240 -230,60 -120,-100 100,-90 210,40 200,230 60,320 -100,310')); r('S', B('-130,200 -150,60 -70,-20 20,40 30,190 -40,270')); pair('E', B('-160,-240 -220,-370 -340,-370 -380,-250 -320,-140 -200,-130')); pair('S', B('-200,-240 -240,-320 -320,-310 -330,-230 -280,-180')); r('E', B('-210,-190 -170,-330 0,-380 170,-330 210,-190 130,-60 0,-20 -130,-60')); r('L', B('-46,-230 0,-250 46,-230 50,-130 0,-90 -50,-130')); ink(O('-150,-200 -112,-180 -74,-200'), 8); ink(O('74,-200 112,-180 150,-200'), 8); ink(O('-40,-60 0,-76 40,-60'), 7); r('E', T('120,20 210,-30 290,-40', [48, 42, 34])); r('E', T('90,220 200,230 270,170', [58, 50, 36])) })
-  each(12, i => { const [x, y, a] = [[1180, 310, 100], [1290, 320, 60], [1400, 330, 110], [1470, 340, 60], [1240, 300, -60], [1390, 310, -80], [180, 1010, 90], [300, 1020, 60], [80, 1030, 110], [420, 1050, 80], [120, 1010, -100], [270, 990, -70]][i]; leaf(x, y, a, 250, 74, i % 2 ? 'M' : 'G', true) }); each(4, i => r('R', E(1220 + i * 80, 450 + i % 2 * 40, 26)))
+  // short strong claws, hooked down into the bark
+  const CLAWS = list => { for (const [x, y, a] of list) at('claw', x, y, 1, a, () => ink(smB('-16,-20! 14,-22 40,-8 54,22! 30,16 6,18 -14,20!'), 5)) }
+  bg('K'); r('Y', E(560, 640, 560))
+  pen(4, () => { land('L', '-10,1180 200,1120 420,1160 700,1230 1000,1200 1240,1130 1510,1170'); land('Y', '-10,1330 300,1290 620,1360 1000,1320 1510,1300') })
+  // the fork of an old gum tree: the trunk on the right, a bough rising to the left
+  const wood = B('930,-30! 1230,-30! 1226,300 1212,600 1220,900 1216,1200 1270,1540! 880,1540! 910,1450 880,1380 800,1340 660,1300 420,1210 190,1100 -30,970! -30,760! 170,890 400,1000 640,1080 830,1090! 930,1000 942,600 926,300')
+  bold(() => r('B', wood), 5)
+  within(wood, () => {
+    r('S', B('1150,-40! 1130,60 1140,180 1170,260 1240,300! 1330,300! 1330,-40!')); r('S', B('930,60! 1000,90 1030,200 1000,330 960,360 900,350!')); r('S', B('-40,960! 100,1010 260,1090 380,1160 330,1190! 160,1130 -40,1040!'))
+    for (const t of ['1040,20 1056,120 1040,240', '1080,250 1090,330 1076,420', '1010,400 1022,460 1010,540', '990,1260 1004,1350 990,1450', '1070,1200 1084,1320 1074,1440', '930,1400 930,1460 910,1520', '20,840 110,900 200,946', '60,930 150,980 230,1020', '700,1250 780,1276 850,1290', '1186,120 1180,230 1190,320', '1196,1000 1190,1080 1200,1160', '1160,1280 1170,1360 1164,1440']) ink(O(t), 4)
+  })
+  ink(wood, 6)
+  bold(() => {
+    r('E', LOCKS('520,600! 400,690^ 308,810^ 262,950^ 262,1090^ 320,1210^ 430,1290! 520,1310 660,1310 800,1260! 940,1170 992,1020 970,870 900,750 780,660!', .1, .04))
+    // the haunch in the fork; the broad foot clamps the trunk, its thumb toe set apart and up, the others bent over with their claws
+    CLAWS([[1136, 1166, 18], [1148, 1222, 26], [1130, 1284, 40]])
+r('E', smB('420,1110 470,1010 580,960 700,980 800,1046 870,1092 912,1100! 908,1070 926,1050 956,1050 976,1072 980,1100! 1050,1096 1100,1108 1134,1138 1132,1170 1104,1184! 1142,1188 1154,1218 1140,1242 1108,1246! 1136,1258 1138,1288 1112,1310 1070,1314 980,1308 900,1296 780,1316 640,1334 500,1302 430,1220'))
+  }, 6)
+  for (const t of ['1104,1184 1070,1182 1040,1172', '1108,1246 1070,1244 1038,1236', '980,1100 964,1116 958,1136']) ink(soB(t), 5)
+  fur([[330, 930, 105, 1.5], [310, 1080, 90, 1.5], [420, 800, 115, 1.4], [390, 1000, 100, 1.3], [390, 1180, 70, 1.3], [560, 1060, 80, 1.4], [680, 1090, 60, 1.4], [600, 1200, 60, 1.4], [760, 1180, 30, 1.4], [500, 1190, 80, 1.2]])
+  // the far paw comes round the other edge of the trunk
+  at('far', 0, -52, 1, 0, () => {
+    bold(() => {
+      for (const [x, y, a] of [[1156, 706, 8], [1140, 768, 0], [1158, 830, -8]]) at('claw', x, y, [-1, 1], a, () => ink(smB('-16,-20! 14,-22 40,-8 54,22! 30,16 6,18 -14,20!'), 5))
+      r('E', smB('1246,676 1200,664 1160,676 1150,706 1172,734! 1138,740 1130,772 1144,796 1168,798! 1146,812 1148,842 1176,862 1224,856 1254,820 1262,740'))
+    }, 5)
+    ink(soB('1172,734 1200,730 1222,734'), 5); ink(soB('1168,798 1196,794 1218,798'), 5)
+  })
+  // her arm reaches round the trunk: the wrist is bent, the back of the hand arched, the fingers hook down into the bark
+  bold(() => {
+    CLAWS([[1004, 1012, 70], [1056, 1004, 66], [1112, 966, 50]])
+    r('E', smB('470,800 520,740 610,740 710,796 820,838 910,842 960,820 1010,806 1070,816 1118,850 1140,900 1136,950 1110,972 1084,960! 1088,990 1066,1010 1038,1006 1028,980! 1026,1010 1000,1022 974,1008 966,976 966,940! 900,976 800,990 660,966 540,920 480,870'))
+  }, 6)
+  for (const t of ['1084,960 1076,926 1058,900', '1028,980 1022,946 1006,920', '966,940 964,916 976,896']) ink(soB(t), 5)
+  fur([[600, 860, 40, 1.4], [740, 910, 25, 1.4], [860, 900, 5, 1.4]])
+  at('head', 600, 540, 1.2, 9, () => {
+    bold(() => {
+      for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('E', HAIR('140,-140! 180,-230 250,-268 330,-236 372,-150 352,-50 290,16 200,20!', 56, 28, .4)); r('S', HAIR('196,-110! 220,-176 270,-200 312,-150 304,-80 260,-34 206,-40!', 50, 20, .4)) })
+      r('E', B('0,-200 90,-196 170,-150 214,-70 236,20 226,110 160,180 80,206 0,212 -80,206 -160,180 -226,110 -236,20 -214,-70 -170,-150 -90,-196'))
+    }, 6)
+    r('L', SYM('0,-70! 40,-66 64,-20 66,44 46,92 0,104')); ink(O('-28,-38 -36,0 -30,34'), 4); pairInk(O('16,76 26,86 38,76'), 6); ink(L('0,104 0,126'), 6); ink(O('-54,120 -28,146 0,126 28,146 54,120'), 8)
+    const skull = B('0,-200 90,-196 170,-150 214,-70 236,20 226,110 160,180 80,206 0,212 -80,206 -160,180 -226,110 -236,20 -214,-70 -170,-150 -90,-196'); within(skull, () => r('S', TWIN(O('0,166! 40,158 74,130 108,104 156,104! 220,120 300,200 200,300 0,300')), 5)); ink(skull, 6)
+    ink(L('0,104 0,126'), 6); ink(O('-54,120 -28,146 0,126 28,146 54,120'), 8)
+    pairInk(O('88,6 112,36 150,40 184,14'), 10); pairInk(L('180,18 202,30'), 6); pairInk(L('156,40 170,58'), 6); pairInk(O('92,-44 128,-58 166,-46'), 5)
+    fur([[0, -140, 90, 1.3], [-70, -124, 100, 1.2], [70, -124, 80, 1.2]]); 
+  })
+  // twigs of gum leaves, nuts and blossom
+  const twig = (t, list) => { ink(O(t), 9); for (const [u, a, l, w, b, c] of list) { const { p } = along(t, u); leafy(c, p[0], p[1], a, l, w, b, l > 230 ? 3 : 0) } }
+  const puff = (x, y, a, k) => at('blossom', x, y, k, a, () => { each(9, i => { const q = pol(0, 0, 100, 10 + i * 20); ink(L([[0, 0], q]), 4) }); r('R', PUFF('-104,20! -100,60 -50,100 0,110 50,100 100,60 104,20! 50,50 0,58 -50,50', 40)); r('G', B('-44,-30! -20,-40 20,-40 44,-30! 52,20 0,44 -52,20')); ink(O('0,-40 -4,-70'), 8) })
+  bold(() => {
+    twig('1530,150 1440,190 1370,160 1300,200', [[.1, 110, 260, 84, 24, 'G'], [.45, 80, 300, 84, -26, 'M'], [.96, 104, 270, 84, 26, 'G'], [.7, -80, 150, 66, 16, 'M']])
+    twig('1530,900 1450,900 1390,950 1330,1040', [[.2, 96, 290, 86, 26, 'M'], [.5, -110, 220, 76, -22, 'G'], [.6, 66, 260, 84, -26, 'G'], [.98, 98, 270, 84, 24, 'M']])
+    twig('-30,1330 80,1300 180,1330 270,1400', [[.2, -58, 190, 72, 20, 'M'], [.35, 76, 200, 80, -20, 'G'], [.7, -46, 200, 76, 20, 'G'], [.98, 30, 230, 80, 20, 'M'], [.8, 104, 160, 72, 14, 'M']])
+  }, 3)
 }),
 scene('kangaroo', 'Outback Hop', () => {
-  bg('O'); r('R', B('200,760! 330,560 700,520 1130,540 1290,760!')); r('Y', E(1280, 250, 130)); land('S', '-10,760 750,740 1510,770'); land('O', '-10,990 500,940 1510,1000'); bush(170, 830, 220, 'G', 2); bush(1370, 860, 260, 'G', 1)
-  at('roo', 700, 850, 1.15, 0, () => { r('B', B('110,200! 280,260 420,230 580,310! 420,330 220,350 60,290')); r('B', B('-90,-60 -40,-190 40,-220 90,-120 170,30 190,200 80,300 -60,250 -130,90')); r('S', B('-100,60 -60,-90 0,-60 10,90 -30,200 -90,170')); r('O', B('-110,80! -30,60 40,90! 20,180 -40,220 -100,180')); r('B', B('60,300! 40,180 120,90 210,170 160,300! 170,390 -30,420! -60,390 60,360')); r('B', T('-60,-70 -140,0 -150,80', [30, 24, 18])); r('B', PET(20, -370, -60, 0, 160, 56)); r('B', PET(-10, -380, -100, 0, 160, 56)); r('B', B('30,-180! 50,-280 40,-370 -30,-400 -100,-360 -180,-310 -170,-270 -90,-260 -50,-180!')); eye(-60, -330, 11); dot(-176, -298, 13) })
-  at('joey', 640, 890, .52, 0, () => { r('S', PET(20, -100, -60, 0, 130, 50)); r('S', PET(-20, -110, -100, 0, 130, 50)); r('S', B('60,60! 60,-60 0,-120 -90,-80 -140,-20 -90,20 -40,60!')); eye(-50, -56, 16); dot(-134, -20, 14) }); r('O', B('580,940! 680,920 760,950! 740,1050 670,1100 600,1060'))
-  each(6, i => { r('Y', STAR(120 + i * 260, 1330 + (i % 2) * 70, 66, 7, .5)); tuft(230 + i * 250, 1290 - (i % 2) * 120, 1.3) }); each(4, i => stone(80 + i * 420, 1480, 200, 90, i % 2 ? 'R' : 'S'))
+  bg('K'); r('Y', E(1190, 330, 240))
+  pen(4, () => {
+    const rock = B('-20,760! 0,640 70,560 200,540 330,556 480,540 640,560 760,640 820,770!')
+    r('R', rock); within(rock, () => { r('O', B('-40,680! 160,660 420,680 700,660 900,690! 900,800! -40,800!')); for (const t of ['80,560 94,610 76,670', '200,545 212,600 196,656', '40,690 52,730 40,770', '150,680 158,720 144,764']) ink(O(t), 4) })
+    r('L', B('900,780! 1040,730 1200,700 1340,726 1530,690! 1530,800! 900,800!')); land('S', '-10,770 300,756 700,772 1100,754 1510,766')
+    land('Y', '-10,930 400,900 900,930 1510,890')
+    // one of the mob hops by, far off
+    at('hop', 1246, 760, .7, -8, () => { bold(() => {
+      r('B', B('-66,-96! -70,-150 -44,-184! -28,-150 -34,-100!')); r('B', B('-160,-70! -120,-98 -84,-112 -46,-98 -10,-64 50,-46 100,-6 140,34 200,44 270,24 330,-14! 318,36 250,84 170,100 100,104! 50,110 0,80 -36,24 -56,-36 -90,-50 -146,-46!'))
+      r('B', B('10,40 60,16 110,34 120,80 96,116! 70,150 24,180 -40,204! -62,196 -30,164 20,128! 0,100')); r('B', B('-46,-14! -66,16 -104,34! -108,50 -84,54! -50,46 -14,14!')) }, 2.5); dot(-104, -80, 6) })
+  })
+  land('O', '-10,1150 400,1120 900,1150 1510,1090')
+  bold(() => { grass(1450, 1290, 200, 5, 'M', 'G', 1.2); grass(60, 1330, 260, 5, 'G', 'M', 1.2) }, 3)
+  land('R', '-10,1340 300,1310 700,1330 1100,1300 1510,1280')
+  // a kangaroo's face from the front: long and wedge-shaped, a deep square muzzle with a broad bare nose, the ears tall and turning
+  const face = (c, ears, big = true) => {
+    bold(() => {
+      for (const [sd, rot, wide] of ears) at('ear', sd * 84, -140, [sd * wide, 1], sd * rot, () => { r(c, B('-50,20! -74,-70 -62,-176 -4,-262! 56,-190 74,-80 50,20!')); r('S', B('-24,-4! -42,-76 -32,-160 -2,-214! 34,-160 42,-80 22,-4!')); ink(O('0,-30 6,-90 0,-150'), 4) })
+      r(c, SYM('0,-196! 66,-190 120,-150 144,-86 142,-16 122,50 108,112 110,176 100,236 62,274 0,284'))
+    }, 5)
+    // pale cheek and jaw, the dark stripe from the eye to the nose, nose, mouth, chin
+    if (big) for (const s of [1, -1]) at('cheek', 0, 0, [s, 1], 0, () => r('S', B('138,8! 104,44 74,92 56,140 0,176! 0,284! 62,274 100,236 110,176 108,112 122,50!')))
+    r('E', SYM('0,124! 40,124 66,146 58,184 28,206 0,212!')); pairInk(O('48,160 34,166 28,182'), 5); ink(L('0,212 0,234'), 5); ink(O('-66,226 -34,244 0,234 34,244 66,226'), 6); if (big) for (const [x, y] of [[82, 190], [74, 212], [92, 214]]) { dot(x, y, 4); dot(-x, y, 4) }
+    gaze(92, -34, 25); gaze(-92, -34, 25); pairInk(O('52,-24 64,-66 96,-78 128,-50'), 8); pairInk(O('62,0 90,8 116,-4'), 4); pairInk(O('46,20 40,60 46,96'), 4); ink(O('0,-150 5,-124 0,-98'), 4); pairInk(O('26,-140 30,-116 24,-92'), 4)
+  }
+  at('mum', 660, 12, .975, 0, () => {
+    // the heavy tail props her up behind
+    bold(() => r('B', T('300,1290 460,1376 600,1384 700,1310 760,1190', [84, 70, 58, 44, 22])), 5); for (const t of ['452,1330 440,1376 446,1424', '566,1350 562,1384 572,1426', '660,1310 676,1342 700,1360']) ink(O(t), 4)
+    const body = SYM('0,600! 90,620 104,684 158,770 222,870 262,980 290,1110 300,1260 270,1390 0,1420!')
+    bold(() => r('B', body), 5)
+    within(body, () => r('S', SYM('0,640! 56,690 76,780 116,900 158,1020 190,1140 204,1300 170,1440 0,1440!'))); ink(body, 6)
+    fur([[0, 760, 90, 1.2], [-54, 1000, 95, 1.1]])
+    // the pouch: a dark opening behind the joey, its rim and bag in front of him
+    r('E', B('-196,1210! -150,1150 0,1120 150,1150 196,1210! 150,1290 0,1310 -150,1290'))
+    // thighs
+    bold(() => { for (const s of [1, -1]) at('leg', 0, 0, [s, 1], 0, () => {
+      r('B', B('290,1020 360,1030 420,1090 448,1200 430,1320 370,1400 280,1420 214,1390 196,1290 202,1170 232,1070'))
+    }) }, 5)
+    fur([[340, 1120, 80, 1.3], [390, 1220, 95, 1.2], [310, 1250, 90, 1.2], [-340, 1120, 100, 1.3], [-390, 1220, 85, 1.2], [-310, 1250, 90, 1.2]])
+    at('kid', 0, 1112, .68, -3, () => face('O', [[1, 76, 1.05], [-1, 66, 1.05]], false))
+    bold(() => r('S', B('-212,1206! -150,1262 -70,1288 0,1292 70,1288 150,1262 212,1206! 222,1300 196,1390 110,1440 0,1452 -110,1440 -196,1390 -222,1300')), 3)
+    ink(O('-214,1242 -150,1296 -70,1322 0,1326 70,1322 150,1296 214,1242'), 5); ink(O('-120,1340 -110,1376 -84,1400'), 4); ink(O('120,1340 110,1376 84,1400'), 4)
+    bold(() => { for (const s of [1, -1]) at('mitt', s * 112, 1276, [s, 1], 0, () => { r('O', B('-34,-24! -30,-46 0,-54 32,-44 36,-20 34,22! 22,34 12,22! 0,38 -12,22! -24,34 -34,20!')) }) }, 2.5)
+    // the long feet point at us
+    bold(() => { for (const s of [1, -1]) at('foot', 0, 0, [s, 1], 0, () => {
+      r('O', B('170,1450! 160,1390 190,1336 250,1316 310,1336 342,1390 334,1450! 316,1480 290,1466! 270,1492 236,1492 214,1466! 190,1480 170,1450!')); ink(O('290,1466 288,1440 280,1420'), 5); ink(O('214,1466 214,1440 222,1420'), 5)
+    }) }, 5)
+    // the short arms, held before the chest, the hands hanging
+    bold(() => { for (const s of [1, -1]) at('arm', 0, 48, [s, .92], 0, () => {
+      r('B', B('84,660! 176,730 246,820 276,900 262,956 206,962 150,926 122,902! 124,940 108,984! 92,972! 80,990! 64,972! 50,980! 42,930 50,880 82,840 120,832! 160,844 184,860! 172,810 120,770!')); ink(O('92,972 94,948 90,930'), 4); ink(O('64,972 68,946 68,930'), 4); ink(O('122,902 118,880 124,862'), 5)
+    }) }, 4)
+    fur([[216, 880, 70, 1], [-216, 880, 110, 1]])
+    at('head', 0, 424, .98, 0, () => face('B', [[1, 20, 1], [-1, 20, 1]]))
+  })
+  // spinifex, and gum leaves from above
+  bold(() => { grass(1400, 1524, 200, 5, 'M', 'G', 1.2); grass(100, 1524, 230, 5, 'M', 'G', 1.2) }, 3)
+  const twig = '-60,130 30,110 130,136 230,106 316,120'; ink(O(twig), 10)
+  bold(() => { for (const [u, a, l, b, c] of [[.24, 96, 230, 20, 'G'], [.5, 84, 250, 24, 'M'], [.76, 72, 220, 22, 'G'], [.98, 46, 180, 18, 'M'], [.62, -60, 130, 14, 'G'], [.32, -70, 120, 14, 'M']]) { const { p } = along(twig, u); leafy(c, p[0], p[1], a, l, 78, b) } }, 2)
 }),
 scene('sloth', 'Slow Afternoon', () => {
-  bg('Y'); each(6, i => leaf([-40, 1540, -40, 1540, 300, 1200][i], [500, 420, 1100, 1050, 1560, 1560][i], [-20, 200, 10, 170, -70, -110][i], 620, 260, i % 2 ? 'G' : 'M', true)); r('B', T('-30,330 400,280 900,330 1530,250', [52, 60, 56, 44], 0, 1, false))
-  at('sloth', 760, 760, 1.1, 0, () => { r('B', T('-250,170 -300,-130 -230,-400', [80, 66, 52])); r('B', T('250,170 310,-130 230,-420', [80, 66, 52])); r('B', B('-280,100 -220,-90 0,-130 220,-90 280,100 220,290 0,350 -220,290')); r('S', B('-170,130 -130,-20 0,-50 130,-20 170,130 120,250 0,290 -120,250')); each(3, i => { r('S', PET(-262 + i * 34, -400, -84, -20, 96, 32)); r('S', PET(196 + i * 34, -420, -96, -20, 96, 32)) }); r('B', B('-210,-230 -160,-370 0,-410 160,-370 210,-230 130,-90 0,-60 -130,-90')); r('S', B('-160,-230 -120,-320 0,-340 120,-320 160,-230 90,-130 0,-110 -90,-130')); pair('O', B('-150,-250! -90,-280 -30,-230 -70,-200')); ink(O('-104,-244 -80,-232 -56,-244'), 7); ink(O('56,-244 80,-232 104,-244'), 7); r('B', E(0, -190, 32, 22)); ink(O('-60,-150 0,-126 60,-150'), 7); r('B', T('-150,270 -240,170 -200,20', [62, 54, 44])); r('B', T('150,270 240,170 200,20', [62, 54, 44])) })
-  each(5, i => daisy([180, 1330, 420, 1120, 1420][i], [250, 210, 230, 240, 330][i], 96, 5, 'P', 'R', 'P'))
+  bg('Y'); r('S', E(1180, 640, 330))
+  // the forest behind
+  pen(5, () => {
+    for (const [x, y, a, l, w, b, c] of [[-20, 1180, -40, 560, 220, 40, 'M'], [1530, 1130, -146, 560, 230, -40, 'M'], [-20, 560, 14, 330, 150, 30, 'G'], [1520, 520, 160, 300, 150, -30, 'G']]) leafy(c, x, y, a, l, w, b, 4)
+  })
+  // three long claws over the branch, then the furry paw they grow from, at (x, y)
+  const hook = (x, y, c, s = 1) => at('hook', x, y, [s, 1], 0, () => { for (const u of [-38, 0, 38]) r('S', B(`${u - 15},20! ${u - 20},-60 ${u - 8},-124 ${u + 32},-150! ${u + 24},-100 ${u + 17},-40 ${u + 15},20!`)); bold(() => r(c, HAIR('-60,70! -66,20 -58,-14 -40,-26!_ -20,-34 -18,-24!_ 0,-36 20,-24!_ 40,-34 56,-14!_ 66,20 60,70! 0,84', 40, 14, .4)), 3) })
+  bold(() => { r('E', LOCKS('590,340! 610,460 640,600 640,780! 800,780! 780,660^ 740,540^ 706,430^ 690,340!', .12, .03)); r('E', LOCKS('860,340! 856,450^ 850,560^ 850,680^ 850,780! 1010,780! 980,600 966,460 966,340!', .12, .03)) }, 4)
+  const branch = B('-30,170! 200,210 500,240 800,230 1100,200 1530,130! 1530,250! 1300,290 1000,320 700,336 400,330 150,310 -30,290!')
+  bold(() => { r('B', branch); r('B', B('1210,196! 1300,110 1360,-30! 1450,-30! 1420,80 1370,168!')) }, 4); ink(O('60,226 200,250 330,262'), 4); ink(O('680,300 800,296 900,286'), 4); ink(O('1150,240 1290,226 1420,206'), 4); ink(O('470,290 540,298 600,298'), 4)
+  hook(640, 326, 'E'); hook(912, 320, 'E')
+  bold(() => {
+    r('B', HAIR('1130,640! 1230,720 1250,860 1170,1000 1010,1090 830,1120 640,1090 480,1010 400,880! 420,700_ 560,620 760,700 960,690', 92, 40, .5))
+    r('S', B('600,690! 700,720 860,740 1010,700! 1010,800 900,880 760,880 640,820!'))
+    r('B', LOCKS('1130,300! 1240,300! 1270,430^ 1290,560^ 1290,690^ 1250,830! 1190,880 1110,850 1066,760 1080,600 1120,450!', .12, .03))
+    r('B', LOCKS('450,320! 340,320! 322,440^ 326,570^ 350,700^ 440,880! 530,890 610,820 590,700 510,570 460,450!', .12, .03))
+  }, 5)
+  hook(396, 352, 'B'); hook(1186, 340, 'B')
+  fur([[620, 960, 40, 1.4], [760, 1000, 20, 1.4], [900, 990, 0, 1.4], [1030, 930, -20, 1.4], [1120, 800, 110, 1.4], [1190, 700, 100, 1.4], [1150, 560, 95, 1.4], [1190, 450, 92, 1.3], [400, 480, 95, 1.3], [680, 560, 75, 1.2], [910, 540, 92, 1.2]])
+  at('head', 440, 900, 1.12, -10, () => {
+    bold(() => r('B', HAIR('0,-216! 100,-220 190,-160 226,-50 216,60 160,160 70,214 0,224! -70,214 -160,160 -216,60 -226,-50 -190,-160 -100,-220', 76, 30, .5)), 5)
+    r('S', SYM('0,-120! 60,-150 130,-126 172,-50 168,40 120,120 60,160 0,168'))
+    pair('E', B('34,-34! 70,-66 110,-56 150,-14 176,46! 130,52 84,40 44,14')); pairInk(O('62,-14 84,8 112,8 130,-6'), 9)
+    r('S', SYM('0,-6! 44,8 70,50 60,92 0,104')); r('E', SYM('0,14! 34,12 46,32 26,56 0,62!')); ink(O('-96,84 -60,116 0,126 60,116 96,84'), 8); pairInk(O('84,78 98,82 104,94'), 6); 
+    ink(O('0,-196 6,-170 0,-146'), 5); pairInk(O('30,-196 40,-172 34,-152'), 5); pairInk(O('-190,-60 -176,-20 -182,20'), 4); pairInk(O('-170,90 -140,130 -100,170'), 4)
+  })
+  // flowers and leaves of the branch
+  const bloom = (x, y, q, a, n = 5) => at('bloom', x, y, q / 100, a, () => { each(n, i => at('petal', 0, 0, 1, i * 360 / n, () => { r(i % 2 ? 'R' : 'P', B('0,0! 34,-46 100,-54 124,-14! 128,14! 104,48 40,40')); ink(O('34,0 60,-4 90,2'), 5) })); r('Y', E(0, 0, 24)) })
+  leafy('G', 180, 250, 60, 240, 116, 20, 3); leafy('M', 160, 230, 128, 230, 110, -16, 3); leafy('G', 760, 300, 70, 190, 92, 16, 2); leafy('G', 1350, 180, 40, 230, 116, 20, 3); leafy('M', 1330, 210, 92, 260, 116, -20, 3)
+  bold(() => { bloom(170, 200, 118, 10); bloom(1330, 190, 124, 40); bloom(794, 262, 92, -14) }, 3)
+  bold(() => { leafy('M', -20, 1420, -24, 330, 150, 30, 4); leafy('G', -10, 1540, -18, 430, 170, -30, 4); leafy('M', 640, 1560, -140, 260, 130, -20, 4); leafy('G', 720, 1560, -84, 230, 120, 16, 3); bloom(560, 1450, 96, 24); leafy('G', 1520, 1300, -160, 300, 140, 26, 4); leafy('M', 1530, 1420, 176, 420, 170, 34, 4); leafy('G', 1400, 1560, -158, 420, 160, -30, 4); bloom(1290, 1420, 136, -10); bloom(1090, 1500, 84, 30) }, 3)
 }),
 scene('monkeys', 'Monkeys on the Vine', () => {
-  bg('M'); r('Y', E(1200, 260, 150)); each(5, i => leaf(-20 + i * 60, -20, 20 + i * 14, 640 - i * 60, 170, i % 2 ? 'G' : 'Y', true)); r('G', T('250,-20 500,330 900,400 1300,200 1530,240', [26, 28, 28, 28, 26], 0, 1, false)); r('G', T('930,390 960,800 880,1200', [20, 20, 18]))
-  const monkey = (x, y, k, f) => at('monkey', x, y, [k * f, k], 0, () => { ink(O('120,190 260,240 300,120 220,80 200,150'), 18); r('B', T('-60,-10 -170,-140 -120,-330', [38, 32, 28])); r('B', T('70,-10 190,60 170,200', [38, 32, 28])); r('B', B('-110,110 -80,-60 80,-60 110,110 70,250 -70,250')); r('S', B('-66,110 -46,-10 46,-10 66,110 40,200 -40,200')); r('B', T('-60,210 -130,310 -40,400', [44, 36, 28])); r('B', T('60,210 140,300 80,420', [44, 36, 28])); pair('B', E(-150, -160, 52)); pair('S', E(-150, -160, 28)); r('B', E(0, -170, 140, 128)); r('S', B('0,-240 -80,-260 -110,-180 -70,-90 0,-70 70,-90 110,-180 80,-260')); eye(-42, -186, 14); eye(42, -186, 14); dot(-12, -136, 6); dot(12, -136, 6); ink(O('-46,-112 0,-92 46,-112'), 7) })
-  monkey(560, 700, 1.05, 1); monkey(1050, 1060, .85, -1); at('banana', 330, 1010, 1, 0, () => { each(4, i => r('Y', B(`0,-70! ${-90 + i * 50},10 ${-70 + i * 50},130 ${-20 + i * 46},170! ${-20 + i * 48},80 ${20 + i * 14},0`))); r('B', Q(-16, -110, 44, 48)) }); each(6, i => leaf(i * 300 + 20, 1530, -110 + (i % 3) * 22, 330, 130, i % 2 ? 'G' : 'Y', true))
+  bg('Y'); r('O', E(700, 560, 560))
+  // the forest behind
+  pen(5, () => { for (const [x, y, a, l, w, b, c] of [[1540, 700, -160, 420, 190, 40, 'M'], [1540, 420, 170, 360, 160, -30, 'G'], [-30, 760, -30, 380, 170, 30, 'M'], [1540, 1240, -150, 420, 200, -40, 'G']]) leafy(c, x, y, a, l, w, b, 4) })
+  const face = (x, y, k, a, fur, up) => at('head', x, y, k, a, () => {
+    bold(() => {
+      for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('S', B('150,-60! 200,-100 256,-70 262,0 226,60 160,56!')); ink(O('176,-30 210,-56 232,-24 216,18 186,26'), 5) })
+      r(fur, HAIR('0,-190! 90,-186 160,-130 186,-40 180,50 140,130! 80,180_ 0,196 -80,180 -140,130! -180,50 -186,-40 -160,-130 -90,-186', 58, 18, .6))
+    }, 5)
+    r('S', SYM('0,-70! 40,-116 100,-116 140,-60 134,10 124,60 128,110 80,166 0,180')); 
+    for (const s of [1, -1]) gaze(62 * s, -34, 25, up[0], up[1]); pairInk(O('28,-26 42,-62 74,-68 98,-40'), 8); pairInk(O('34,-92 66,-104 98,-90'), 5)
+    r('P', SYM('0,16! 60,20 104,60 96,116 50,146 0,150')); pairInk(B('8,36! 26,34 30,46! 14,50!'), 2, true); ink(O('-66,84 -34,108 0,114 34,108 66,84'), 8); pairInk(O('60,74 72,82 74,94'), 5); ink(O('0,-10 -10,8 0,18'), 4)
+  })
+  // two vines: one across the top, one that hangs down where he holds on
+  bold(() => r('G', T('-40,130 200,90 500,120 800,80 1100,130 1540,90', [30, 34, 30, 34, 32], 0, 1, false)), 4); for (const t of ['260,94 400,110 500,116', '700,86 820,82 920,96', '1180,130 1300,120 1400,104']) ink(O(t), 4)
+  const rope = '190,-40 150,220 170,500 130,800 120,1100 60,1540'; bold(() => r('G', T(rope, [34, 38, 34, 38, 36], 0, 1, false)), 4)
+  for (const t of ['156,150 146,240 156,330', '166,420 172,520 160,600', '140,720 128,800 132,860', '104,1190 90,1290 76,1380']) ink(O(t), 4)
+  // the baby hangs on behind, looking over the shoulder of the big one
+  bold(() => r('O', smB('1290,900! 1380,990^28 1440,1110^28 1460,1240^28 1440,1370 1300,1420 1160,1200 1140,1000')), 5)
+  const back = smB('640,820! 840,900^30 1010,980 1150,1090^30 1240,1230 1290,1380^30 1310,1560! 400,1560! 400,1400 400,1240 410,1080 450,950 540,850')
+  bold(() => r('B', back), 6)
+  bold(() => r('S', smB('680,980! 810,1054 910,1160^34 996,1290^34 1016,1440^34 1000,1560! 400,1560! 420,1440 440,1300 480,1160 560,1050')), 3)
+  fur([[700, 1200, 95, 1.5], [800, 1290, 85, 1.5], [680, 1380, 95, 1.5], [830, 1440, 85, 1.4], [1110, 1200, 65, 1.5], [1090, 1340, 80, 1.5], [1200, 1420, 80, 1.5]])
+  // its two arms come over the shoulder, the hands flat on the fur
+  for (const [x, y, a, k] of [[1052, 1096, 30, 1.05], [1262, 1156, -4, 1.05]]) at('hug', x, y, k, a, () => {
+    bold(() => { r('O', smB('-46,-190! -52,-110 -44,-30 -38,10! 38,10! 46,-40 50,-110 44,-190!')); r('S', smB('-40,4! -56,30 -52,84 -36,102 -20,88! -16,116 6,118 12,92! 22,110 44,100 42,72! 62,72 68,46 40,4!')) }, 4)
+    ink(soB('-20,88 -20,64 -16,48'), 5); ink(soB('12,92 12,66 10,50'), 5); ink(soB('42,72 36,54 30,42'), 5)
+  })
+  face(1210, 840, 1.0, 10, 'O', [-.4, -.3])
+  // his arm: from the shoulder down to the bent elbow, and the forearm up again to the hand on the vine
+  bold(() => r('B', smB('470,820! 640,860! 634,980 606,1110 576,1230^32 520,1350^32 440,1450 350,1476 270,1430 210,1330 176,1230 150,1140! 262,1096! 300,1170 352,1240! 340,1150 336,1050 366,940')), 6)
+  fur([[450, 1100, 95, 1.5], [440, 1240, 100, 1.5], [290, 1360, 230, 1.4], [400, 1390, 180, 1.3]])
+  at('mitt', 178, 1050, [-1.36, 1.36], 14, () => { bold(() => r('S', smB('-96,30 -100,-36 -70,-84 -10,-98 42,-98 80,-84 82,-56! 106,-50 110,-20 90,-8! 110,2 108,32 86,40! 92,68 64,88 16,88 -20,104 -70,96')), 4); for (const t of ['82,-56 44,-56 12,-60', '90,-8 48,-10 14,-14', '86,40 48,38 18,34']) ink(soB(t), 5) })
+  face(640, 590, 1.72, -3, 'B', [.3, -.3])
+  at('brow', 640, 590, 1.72, -3, () => { ink(O('0,-166 5,-146 0,-122'), 4); pairInk(O('28,-162 34,-142 28,-120'), 4); pairInk(O('150,-20 158,10 150,40'), 3.5) })
+  // leaves and blossoms in front
+  const bloom = (x, y, q, a, n = 5) => at('bloom', x, y, q / 100, a, () => { each(n, i => at('petal', 0, 0, 1, i * 360 / n, () => { r(i % 2 ? 'R' : 'P', B('0,0! 24,-40 70,-60 116,-34! 124,0! 116,34 70,60 24,40!')); ink(O('38,0 64,-4 92,0'), 5) })); r('Y', E(0, 0, 26)) })
+  bold(() => {
+    leafy('M', 330, 100, 100, 210, 110, 18, 3); leafy('G', 250, 96, 60, 220, 120, -20, 3); leafy('M', 1010, 110, 62, 240, 120, 20, 3); leafy('G', 1130, 126, 100, 240, 124, -22, 3); leafy('M', 1330, 110, 74, 270, 130, 24, 3)
+    leafy('G', 1540, 1500, -140, 330, 150, 26, 4); leafy('M', 1400, 1560, -100, 270, 130, -20, 3); leafy('M', 1540, 1330, -170, 250, 120, 18, 3)
+    leafy('M', 20, 60, 70, 220, 110, 16, 3); bloom(1200, 110, 84, 12); bloom(120, 110, 78, 40)
+  }, 3)
 }),
 scene('bison', 'Prairie Bison', () => {
-  bg('K'); cloud(300, 240, 1.1, 'S', 1); cloud(1150, 180, .9, 'S'); land('L', '-10,720 300,640 700,700 1100,630 1510,710'); land('G', '-10,830 700,790 1510,840'); land('Y', '-10,1110 600,1080 1510,1120')
-  at('bison', 790, 790, 1.35, 0, () => { for (const x of [-120, 230]) r('B', B(`${x},150! ${x + 80},150! ${x + 64},340! ${x + 6},340!`)); r('O', B('40,-240! 220,-140 340,-80 370,60 330,200 330,350! 260,350! 240,200 60,210')); r('B', B('-280,60 -260,-140 -120,-290 60,-270 150,-130 140,60 80,210 60,350! -20,350! -40,220 -200,210')); each(6, i => r(i % 2 ? 'O' : 'B', PET(-180 + i * 48, 120 + i % 2 * 20, 100 - i * 4, 0, 130, 64, .4))); r('B', B('-330,-60 -270,-160 -170,-150 -130,-40 -170,90 -250,180 -330,130 -370,30')); r('S', B('-160,-140! -90,-160 -90,-240! -50,-160 -90,-100 -150,-90!')); r('S', B('-300,-140! -370,-150 -390,-230! -420,-140 -370,-90 -320,-90!')); r('O', B('-310,-130 -230,-180 -160,-120 -180,-60 -240,-40 -300,-60')); eye(-320, -20, 11); eye(-200, -14, 11); r('E', B('-340,60 -280,40 -240,70 -260,120 -320,120')); r('B', T('365,-20 420,60 400,150', [14, 12, 16])) })
-  each(12, i => blades(60 + i * 128, 1515, 200 + i % 3 * 50, 3, i % 2 ? 'G' : 'O', 'Y', 36)); each(4, i => daisy(200 + i * 360, 1300 + i % 2 * 50, 66, 8, 'P', 'Y'))
+  bg('K'); pen(4, () => { r('Y', E(1260, 270, 140)); r('M', PUFF('60,240 80,170 200,130 330,170 380,230 220,262', 96)); r('M', PUFF('1010,120 1050,76 1140,70 1190,110 1110,140', 66)); land('G', '-10,700 160,600 300,660 480,560 700,640 1000,600 1230,520 1400,610 1510,560'); land('M', '-10,780 400,730 900,780 1510,700') })
+  land('G', '-10,1060 500,1020 1000,1050 1510,1000'); land('Y', '-10,1190 400,1150 900,1190 1510,1140')
+  // a cloven hoof in two halves, its top at y
+  const hoof = (x, y, k = 1) => at('hoof', x, y, k, 0, () => { r('E', B('-54,-4! -66,36 -72,66! -4,66! 2,30 0,2!')); r('E', B('4,2! 6,30 0,66! 68,66! 62,34 52,-4!')); })
+  at('beast', 0, -86, 1, 0, () => {
+  bold(() => {
+    r('O', B('1310,650! 1380,700 1390,810 1364,910! 1334,906! 1346,810 1336,740 1290,720!')); r('B', HAIR('1364,890! 1396,960 1378,1030 1346,1080! 1316,1010 1314,950 1326,890!_', 50, 18, .5))
+    r('B', B('1000,880! 1030,980 1036,1060 1050,1120 1048,1180 1040,1258! 1126,1258! 1126,1190 1136,1130 1164,1080 1160,1020 1200,940!')); hoof(1083, 1258, .84)
+    // the far foreleg: a woolly trouser to the knee, then the thin shank
+    r('B', B('570,1030! 566,1090 578,1130 582,1190 572,1230 570,1262! 658,1262! 654,1230 646,1190 652,1130 664,1090 660,1030!')); hoof(614, 1262, .82)
+rowA('O', '504,976 566,1010 632,1016 690,1000', 96, 614, 850)
+  }, 5)
+  // hump, back, rump and the near hind leg in one line
+  const beast = HAIR('430,640! 440,520 500,400 600,310 720,285 840,345 930,430 1000,486!_ 1100,512 1220,540 1310,620 1350,740 1340,870 1316,960 1312,1040 1326,1090!_ 1296,1140 1284,1200 1290,1290!_ 1190,1290!_ 1192,1210 1186,1140 1190,1090 1150,1020 1090,950!_ 960,990 860,1000 700,1000 480,960!_', 74, 24, .5)
+  bold(() => { r('O', beast); hoof(1240, 1290, .96) }, 5)
+  ink(O('1100,960 1070,880 1080,800 1130,730'), 6); ink(O('1210,1100 1240,1120 1280,1110'), 5)
+  // the near foreleg: knee, shank, fetlock below the woolly trouser
+  bold(() => {
+    r('B', B('716,1060! 712,1110 726,1150 732,1210 720,1250 716,1290! 818,1290! 814,1250 802,1210 808,1150 824,1110 820,1060!')); hoof(767, 1290, .94)
+rowA('O', '640,1000 700,1040 768,1050 826,1036 868,1006', 100, 740, 860)
+  }, 5)
+  ink(O('742,1196 768,1206 792,1196'), 4); ink(O('590,1176 614,1184 638,1176'), 4)
+  // the woolly cape: broad overlapping clumps in rows that follow the shoulder down to the forelegs, shorter towards the flank
+  const cape = [...beast.slice(0, beast.findIndex(q => Math.abs(q.at(-2) - 1220) < 1 && Math.abs(q.at(-1) - 540) < 1) + 1), ['L', 1230, 1400], ['L', 430, 1400], ['Z']]
+  within(cape, () => {
+    bold(() => ruffA('O', '430,840 540,880 660,900 780,890 890,850 980,780 1056,690 1110,590 1150,480', 170, 0, 0), 2)
+    ruffA('B', '430,700 530,730 650,746 770,730 870,686 950,616 1020,530 1060,440', 170, 0, 2)
+    ruffA('O', '430,570 520,596 630,606 740,590 840,548 920,486 990,400', 160, 0, 1)
+    ruffA('S', '430,440 510,466 610,476 710,464 800,430 880,350', 140, 0, 3)
+  })
+  ink(beast.slice(0, beast.findIndex(q => Math.abs(q.at(-2) - 1000) < 1 && Math.abs(q.at(-1) - 486) < 1) + 1), 14)
+  fur([[1206, 620, 140, 1.2], [1250, 690, 120, 1.3], [1200, 800, 110, 1.3], [1280, 830, 105, 1.2], [1190, 910, 100, 1.2], [1250, 1010, 98, 1.1], [1020, 910, 100, 1.1]])
+  for (const t of ['640,320 624,370 634,420', '716,310 710,360 722,410', '790,336 794,376 784,410']) ink(O(t), 4)
+  at('head', 430, 760, 1.04, 4, () => {
+    bold(() => {
+      r('B', B('120,40! 250,20 330,60 330,150! 270,230 180,250 120,200!'))
+      each(5, i => lock(['B', 'O', 'B', 'O', 'B'][i], [-92, 92, -50, 50, 0][i], [180, 180, 210, 210, 224][i], [96, 84, 94, 86, 90][i], [150, 140, 176, 160, 186][i], 124, [30, -34, 24, -26, 20][i]))
+      for (const s of [1, -1]) at('side', 0, 0, [s, 1], 0, () => { r('S', B('130,-150! 210,-150 262,-200 262,-300! 320,-230 320,-130 250,-70 150,-60!')); ink(O('240,-90 276,-130 290,-190'), 4); r('O', HAIR('150,-20! 230,-26 300,16 320,60! 250,84 190,70 150,50!', 50, 16, .4)); each(3, i => lock(i % 2 ? 'O' : 'B', 150, [120, 50, -30][i], [74, 62, 50][i], [200, 190, 160][i], 112, 40)) })
+      r('O', SYM('0,-190! 110,-180 180,-120 190,-20 160,80 124,160 126,220 90,270 0,284'))
+    }, 5)
+    r('E', SYM('0,130! 70,126 124,160 126,220 90,270 0,284')); pairInk(O('34,172 60,150 92,168 84,196'), 7); ink(L('0,196 0,226'), 6); ink(O('-60,234 0,226 60,234'), 7)
+    gaze(122, -8, 20); gaze(-122, -8, 20); pairInk(O('88,4 102,-34 142,-38 160,-8'), 9); pairInk(O('94,28 122,34 150,22'), 4); pairInk(O('40,20 56,70 48,110'), 4)
+    r('B', HAIR('0,-250! 100,-236 170,-170 180,-96 156,-66! 100,-62 44,-40 0,6! -44,-40 -100,-62 -156,-66! -180,-96 -170,-170 -100,-236', 52, 30, .5)); fur([[-90, -150, 100, 1.2], [0, -180, 90, 1.2], [90, -150, 80, 1.2], [-40, -90, 95, 1.2], [50, -90, 85, 1.2]])
+  })
+  })
+  // tufts stand between the hooves, the ground closes over their roots
+  bold(() => { grass(1450, 1330, 220, 4, 'G', 'M', 1); grass(330, 1330, 210, 4, 'M', 'G', 1.4) }, 2)
+  land('S', '-10,1310 200,1284 420,1296 640,1286 860,1300 1080,1288 1300,1300 1510,1276'); ink(O('460,1370 560,1380 650,1368'), 4); ink(O('980,1350 1080,1362 1180,1348'), 4)
+  // three plants of the prairie: a black-eyed Susan, a coneflower from the side, a spike of lupine
+  bold(() => {
+    grass(60, 1512, 230, 4, 'G', 'M'); grass(640, 1516, 200, 5, 'M', 'G'); grass(1130, 1516, 170, 3, 'G', 'M'); grass(1420, 1514, 250, 5, 'M', 'G')
+    at('susan', 250, 1540, 1, -4, () => { ink(O('0,0 10,-110 0,-210'), 9); leafy('G', 6, -50, -30, 140, 66, 12); leafy('G', 6, -30, -150, 130, 66, -12); at('face', 0, -200, [1, .84], 0, () => { each(8, i => r(i % 2 ? 'R' : 'S', PET(0, 0, i * 45 + 10, 22, 104, 58, .64))); r('B', E(0, 0, 34)) }) })
+    at('cone', 920, 1540, 1, 4, () => { ink(O('0,0 8,-110 0,-210'), 9); leafy('G', 4, -60, -36, 130, 60, 10); for (const [a, l] of [[158, 110], [22, 110], [126, 116], [54, 116], [90, 100]]) r('R', PET(0, -206, a, 10, l, 60, .6)); r('B', B('-54,-196! -50,-250 0,-280 50,-250 54,-196! 0,-176')); for (const [u, v] of [[-26, -214], [0, -202], [26, -214], [-14, -242], [16, -242]]) dot(u, v, 4) })
+  }, 2)
 }),
 scene('otters', 'Otters Afloat', () => {
-  bg('K'); each(5, i => r(i % 2 ? 'K' : 'U', B(`-20,${i * 300}! 380,${60 + i * 300} 750,${i * 300 - 40} 1120,${60 + i * 300} 1520,${i * 300}! 1520,${i * 300 + 160}! 1120,${220 + i * 300} 750,${120 + i * 300} 380,${220 + i * 300} -20,${i * 300 + 160}!`)))
-  const otter = (x, y, rot, c, f) => at('otter', x, y, [1.2 * f, 1.2], rot, () => { r(c, B('60,420! -20,520 40,640! 130,560 150,430')); r(c, B('-170,0 -100,-90 100,-90 170,0 180,260 120,430 -80,430 -180,260')); r('S', B('-90,40 0,0 90,40 100,240 60,360 -60,360 -100,240')); pair(c, B('-110,410! -170,480 -150,560 -70,520 -40,430!')); pair(c, E(-150, -230, 34)); r(c, B('-160,-170 -110,-270 0,-300 110,-270 160,-170 120,-60 0,-30 -120,-60')); r('S', B('0,-160 -80,-170 -110,-110 -60,-50 0,-40 60,-50 110,-110 80,-170')); r('B', E(0, -150, 30, 21)); ink(O('-84,-196 -60,-182 -36,-196'), 7); ink(O('36,-196 60,-182 84,-196'), 7); ink(O('0,-130 0,-104 -34,-84'), 6); ink(O('0,-104 34,-84'), 6); r(c, T('-150,70 -100,150 -10,130', [42, 36, 30])); r(c, T('150,70 100,150 10,170', [42, 36, 30])) })
-  otter(450, 620, -8, 'O', 1); otter(1010, 700, 10, 'E', 1);
-  each(6, i => r('G', T([[120, 1520, 0], [220, 1530, 1], [1330, 1530, 0], [1440, 1530, 1], [700, 1540, 0], [820, 1540, 1]][i].slice(0, 2).join() + ` ${[60, 300, 1270, 1500, 640, 880][i]},1300 ${[140, 220, 1360, 1420, 720, 810][i]},${[1080, 1180, 1100, 980, 1270, 1250][i]}`, [34, 32, 14]))); each(5, i => star([140, 1380, 90, 1420, 750][i], [330, 250, 900, 620, 180][i], 60, i % 2 ? 'R' : 'P'))
+  bg('K'); r('Y', E(420, 250, 150))
+  pen(4, () => { r('M', PUFF('50,120 90,70 170,60 230,100 190,140 100,150', 66)); r('M', PUFF('900,110 940,60 1040,36 1140,66 1190,116 1040,140', 84)); land('M', '560,240 700,150 820,120 960,170 1080,240', 330); land('L', '-10,250 140,200 320,240 520,180 700,230 900,190 1120,240 1300,180 1510,230') })
+  const swell = (c, y, a, q, w) => land(c, Array.from({ length: 15 }, (_, i) => [-30 + i * 112, y + (i % 2 ? -a : a) * (1 + .4 * Math.sin(i * 2.3 + q))]), 1510, w)
+  pen(5, () => { swell('U', 330, 5, 0); swell('K', 440, 8, 1) })
+  // the face, looking at us
+  const face = (c, c2, nap) => {
+    bold(() => {
+      for (const s of [1, -1]) at('ear', nap ? -36 * s : 0, nap ? 20 : 0, [s * (nap ? 1.25 : 1), nap ? 1.25 : 1], 0, () => { r(c, smB('150,-124! 184,-158 226,-146 238,-100 218,-58 186,-40!')); ink(soB('188,-116 210,-104 206,-74'), 5) })
+      r(c2, syB('0,-188 100,-174 176,-114 208,-20 200,70 150,150 70,192 0,202'))
+    }, 5)
+    r('S', syB('0,20 50,2 110,16 142,66 124,122 66,150 0,142!')); r('E', syB('0,-46 40,-42 60,-18 42,16 14,36 0,42'))
+    ink(soB('-24,-26 -4,-34 18,-28'), 4); ink(L('0,42 0,78'), 7); pairInk(soB('0,78 20,106 56,104 80,72'), 8)
+    if (nap) pairInk(soB('74,-44 98,-20 130,-22 154,-50'), 9); else { gaze(106, -44, 26, -.3, -.36); gaze(-106, -44, 26, -.3, -.36); pairInk(soB('66,-46 82,-78 116,-88 150,-62'), 7) }
+    for (const [u, v] of [[80, 46], [108, 58], [98, 86]]) { dot(u, v, 5); dot(-u, v, 5) }
+    pairInk(soB('128,54 190,40 256,44'), 4); pairInk(soB('130,80 192,82 252,104'), 4); ink(O('0,-160 4,-142 0,-124'), 4); pairInk(O('30,-156 36,-140 30,-124'), 4)
+  }
+  // an otter on its back, seen from the side, head to the left: y = 0 is the water, belly up, both hind feet and the tail out at the end
+  const otter = (x, y, k, c, c2, nap, s) => at('otter', x, y, [k * s, k], 0, () => {
+    const foot = (u, v, a) => at('foot', u, v, 1, a, () => { r(c, smB('-40,60! -44,-10 -70,-90 -82,-150 -62,-176 -36,-168! -26,-196 0,-204 20,-184! 36,-198 60,-190 64,-164! 84,-164 94,-140 80,-100 50,-20 44,60!')); for (const t of ['-36,-166 -30,-130 -20,-96', '20,-182 14,-140 8,-100', '64,-162 50,-126 36,-94']) ink(soB(t), 5) })
+    bold(() => {
+      r(c, smB('870,20! 960,-34 1060,-66 1130,-104 1180,-148 1214,-142 1220,-104 1184,-30 1110,50 1000,120!'))
+      foot(900, -60, 22); foot(800, -70, -2)
+      r(c, smB('60,-160! 180,-200 330,-216 500,-214 660,-196 800,-140 900,-50 940,40! 900,160 60,160!'))
+    }, 6)
+    const trunk = smB('60,-160! 180,-200 330,-216 500,-214 660,-196 800,-140 900,-50 940,40! 900,160 60,160!')
+    within(trunk, () => r(c2, smB('60,-260! 60,-130 200,-84 400,-76 600,-84 740,-116 860,-190! 860,-300!'))); ink(trunk, 6)
+    fur(nap ? [[520, -40, 5, 1.2]] : [[480, -30, 5, 1.2], [520, -130, 0, 1.1]])
+    // kelp lies across the belly, so that he does not drift away
+    const lie = u => along('60,-160 180,-200 330,-216 500,-214 660,-196 800,-140 900,-50 940,40', Array.from({ length: 200 }, (_, i) => i / 199).find(q => along('60,-160 180,-200 330,-216 500,-214 660,-196 800,-140 900,-50 940,40', q).p[0] >= u)).p[1]
+    for (const [i, u, d] of [[1, 742, 96], [0, 630, 104]]) {
+      const a = u - 38, b = u + 38, f = smB(`${a},${lie(a) - 4}! ${u},${lie(u) - 14} ${b},${lie(b) - 4}! ${b + d * .24 + 12},-124 ${b + d * .42 - 4},-70 ${b + d * .7 + 8},-10 ${b + d},50 ${b + d * 1.2},120! ${a + d * 1.2},120! ${a + d},56 ${a + d * .7 + 6},-4 ${a + d * .42 - 12},-64 ${a + d * .2 + 2},-126`)
+      bold(() => r(i ? 'M' : 'G', f), 3); ink(soB(`${u + d * .12},${lie(u) + 26} ${u + d * .4},-80 ${u + d * .72},-14 ${u + d * .94},30`), 4)
+    }
+    if (nap) {
+      // paws folded on the chest
+      bold(() => { r(c, smB('330,-190! 350,-250 400,-272 440,-250 446,-206 420,-170!')); r(c, smB('130,-100 170,-140 230,-120 290,-110 330,-180 370,-236 420,-238 440,-200 420,-150 380,-80 320,-10 220,10 140,-30')) }, 5)
+      for (const t of ['396,-232 384,-210 374,-196', '426,-226 412,-202 402,-188']) ink(soB(t), 5)
+    } else {
+      // the far paw holds the shell from behind, the near one from the front
+      bold(() => {
+        at('shell', 408, -196, 1, 8, () => { const f = smB('-34,6! -96,-60 -124,-134! -116,-176 -82,-180! -70,-214 -32,-212! 0,-240 32,-212! 70,-214 82,-180! 116,-176 124,-134! 96,-60 34,6!'); r('P', f); within(f, () => { r('O', smB('-34,20! -60,-100 -82,-180! -50,-230 -32,-212! -24,-100 -8,20!')); r('O', smB('34,20! 60,-100 82,-180! 50,-230 32,-212! 24,-100 8,20!')) }); ink(f, 6) })
+        r(c, smB('584,-203! 600,-260 586,-318 544,-346 500,-330 492,-296 516,-272 528,-240 520,-211!'))
+        r(c, smB('130,-90 170,-150 240,-130 284,-130 300,-190 330,-250 376,-262 400,-230 396,-180 380,-110 340,-20 260,24 160,0'))
+      }, 5)
+      for (const t of ['502,-318 522,-312 536,-300', '526,-342 542,-328 552,-314']) ink(soB(t), 5)
+      for (const t of ['350,-252 344,-226 340,-210', '378,-248 368,-222 362,-206']) ink(soB(t), 5)
+      fur([[210, -80, 20, 1.2], [320, -70, 120, 1.1]])
+    }
+    at('head', 40, -190, 1, nap ? -4 : -10, () => face(c, c2, nap))
+  })
+  // the water closes over him: a band across the bay with a pale lip where it meets the fur
+  const lap = (c, x, y, k, s, a, q) => {
+    swell(c, y, a, q, 6)
+    at('lap', x, y, [k * s, k], 0, () => {
+      r('M', smB('-190,18! -120,-10 0,8 130,-8 280,10 440,-6 600,10 760,-8 900,8 1010,-10 1090,14! 980,52 800,40 620,62 430,44 240,60 60,42 -90,52'), 6)
+      for (const t of ['-130,86 0,96 130,84', '330,100 480,112 640,96', '800,88 930,94 1040,78']) ink(soB(t), 5)
+    })
+  }
+  otter(1130, 560, .64, 'O', 'S', true, -1); lap('U', 1130, 560, .64, -1, 6, 3)
+  pen(5, () => { swell('K', 716, 8, 6); swell('U', 850, 9, 2) })
+  for (const [x, y, w] of [[90, 480, 60], [1430, 500, 50], [90, 650, 60], [960, 770, 60], [440, 660, 60], [1340, 776, 70], [1430, 930, 40]]) ink(soB(`${x - w},${y + 6} ${x - w * .4},${y - 6} ${x + w * .3},${y + 5} ${x + w},${y - 5}`), 5)
+  otter(300, 1120, .95, 'B', 'S', false, 1); lap('K', 300, 1120, .95, 1, 9, 4)
+  // giant kelp in front: stems, a bladder at the foot of each long blade
+  pen(6, () => { swell('U', 1290, 9, 1); swell('K', 1400, 10, 5) })
+  const blade = (c, x, y, a, l, w, b) => at('blade', x, y, 1, a, () => {
+const f = smB(`26,0! ${l * .2},${-w * .5 + b * .04} ${l * .42},${-w * .42 + b * .18} ${l * .66},${-w * .5 + b * .44} ${l * .86},${-w * .24 + b * .74} ${l},${b}! ${l * .84},${w * .3 + b * .7} ${l * .62},${w * .4 + b * .38} ${l * .4},${w * .52 + b * .16} ${l * .18},${w * .36 + b * .03}`)
+    r(c, f); ink(soB(`60,0 ${l * .45},${b * .24} ${l * .84},${b * .8}`), 4); r('Y', E(20, 0, 30, 21))
+  })
+  const kelp = (t, list) => { ink(soB(t), 11); for (const [u, a, l, b, c, w = 72] of list) { const { p } = along(t, u); blade(c, p[0], p[1], a, l, w, b) } }
+  bold(() => {
+    kelp('-30,1370 160,1420 380,1440 600,1430 800,1446', [[.06, -46, 290, 50, 'M'], [.2, 40, 240, -40, 'G'], [.3, -30, 300, -50, 'G'], [.5, 30, 240, 30, 'M'], [.55, -28, 290, 50, 'M'], [.98, -14, 270, -44, 'G'], [.42, 60, 200, 24, 'M'], [.72, -40, 250, 40, 'M'], [.8, 24, 230, 30, 'G']])
+    kelp('1540,1310 1440,1390 1310,1430 1180,1440', [[.06, -112, 270, -50, 'M'], [.42, -138, 290, 50, 'G'], [.28, 84, 220, 24, 'M'], [.98, 192, 250, -30, 'M'], [.7, 140, 220, 30, 'G']])
+  }, 3)
 }),
 scene('meerkats', 'Meerkat Lookout', () => {
-  bg('S'); sun(1200, 330, 170, 'R', 0); land('O', '-10,780 400,740 900,790 1510,750'); each(3, i => bush([150, 780, 1380][i], 800, 200, 'G', 2)); land('Y', '-10,1130 300,1060 800,1010 1200,1080 1510,1140')
-  const kat = (x, y, k, f, c) => at('kat', x, y, [k * f, k], 0, () => { r('B', T('60,240 170,250 250,200', [20, 16, 10])); r(c, B('-80,260! -110,60 -80,-130 -50,-240! 50,-240! 90,-120 110,80 90,260!')); r('S', B('-50,240! -80,60 -50,-110 0,-160 50,-110 70,60 50,240!')); r(c, T('-80,-90 -90,20 -40,70', [28, 24, 18])); r(c, T('80,-90 96,20 40,80', [28, 24, 18])); pair('B', E(-90, -320, 26)); r(c, B('-96,-310 -60,-390 40,-394 94,-320 80,-240 0,-200 -70,-230')); pair('B', E(-46, -316, 26, 21, 20)); pairInk(E(-46, -316, 9), 2, true); r('S', B('-46,-260 0,-290 46,-260 30,-204 0,-190 -30,-204')); dot(0, -262, 15, 11); r(c, B('-100,270! -90,220 -20,230 -10,270!')); r(c, B('100,270! 90,220 20,230 10,270!')) })
-  kat(300, 1010, .95, 1, 'O'); kat(610, 900, 1.2, 1, 'B'); kat(960, 910, 1.1, -1, 'O'); kat(1240, 1040, .82, -1, 'B')
-  r('B', B('530,1510! 560,1330 700,1270 860,1280 960,1360 990,1510!')); r('E', B('610,1510! 640,1400 750,1360 860,1410 890,1510!')); each(6, i => i !== 2 && i !== 3 && rock(130 + i * 250, 1450, 200, 'O', 'S')); each(6, i => tuft([120, 420, 1080, 1320, 1430, 60][i], [1260, 1300, 1290, 1250, 1330, 1380][i], 1.4))
+  bg('K'); r('Y', E(1120, 330, 250))
+  pen(4, () => {
+    r('M', PUFF('50,150 80,90 170,64 270,90 310,150 180,178', 84)); land('L', '-10,900 200,820 420,860 700,780 1000,850 1300,790 1510,840')
+    acacia(90, 1000, 330, 'M', 'G'); acacia(1420, 1010, 380, 'G', 'M', -1); land('S', '-10,990 400,950 900,990 1510,940')
+  })
+  // the mound they stand on
+  const mound = smB('-30,1250! 120,1196 320,1160 560,1140 800,1136 1060,1146 1260,1176 1420,1216 1530,1250! 1530,1530! -30,1530!')
+  bold(() => r('O', mound), 4)
+  // heads: one in profile, looking to the left, one that looks at us
+  const side = c => {
+    const f = smB('-204,-10 -160,-34 -116,-56 -76,-100 -10,-120 60,-96 96,-30 88,44 40,84 -40,84 -110,72 -172,58 -208,34')
+    bold(() => r(c, f), 4); within(f, () => r('Y', smB('-240,0! -170,-8 -110,22 -50,44 10,44 50,62 100,60! 100,150! -240,150!'))); ink(f, 5)
+    r('B', smB('-120,-12! -98,-56 -50,-74 -4,-54 14,-16! -10,16 -56,26 -96,14')); gaze(-52, -26, 23, -.3, -.36)
+    ink(smB('-222,8 -214,-18 -188,-26 -170,-12 -178,8 -200,20'), 4, true); ink(soB('-200,22 -190,40 -156,46 -118,34'), 6); for (const [u, v] of [[-146, 10], [-126, 20], [-142, 28]]) dot(u, v, 3.5)
+    r('B', smB('36,-26 58,-38 80,-22 84,8 70,32 46,30 36,6')); ink(soB('52,-16 66,-8 66,14'), 5); ink(soB('-30,-96 -4,-100 22,-92'), 4)
+  }
+  const front = c => {
+    const f = syB('0,-134 56,-124 102,-80 116,-20 98,40 68,82 54,122 0,146')
+    bold(() => { pair('B', smB('96,-62! 124,-70 142,-40 136,2 104,18! 100,-20'), 6); r(c, f) }, 4)
+    r('Y', syB('0,14! 34,32 60,70 52,114 0,138')); pair('B', smB('18,-22 32,-62 66,-76 96,-50 90,0 56,26 26,14')); gaze(56, -26, 22, -.3, -.36); gaze(-56, -26, 22, -.3, -.36)
+    ink(syB('0,52 26,50 34,68 18,88 0,92'), 2, true); ink(L('0,90 0,106'), 5); pairInk(soB('0,106 16,118 34,102'), 5.5); for (const [u, v] of [[40, 78], [46, 92]]) { dot(u, v, 3); dot(-u, v, 3) }
+    ink(O('0,-110 3,-92 0,-74'), 4); pairInk(O('20,-106 24,-92 20,-78'), 4)
+  }
+  // the whole animal, upright on its hind feet, its feet at y = 0; `s` is the side the tail lies on
+  const kat = (x, y, k, s, lean, draw, tilt, paws, front2) => at('kat', x, y, k, lean, () => {
+    const b = syB('0,-770 66,-760 112,-716 142,-640 152,-540 158,-430 176,-310 190,-200 176,-100 120,-40 40,-50 0,-84!')
+    bold(() => {
+      at('tail', 0, 0, [s, 1], 0, () => { const t = smB(front2 ? '90,-64! 170,-4 260,22 340,10 392,-10! 410,40 366,84 270,98 160,72 80,20!' : '110,-150! 180,-110 236,-76 290,-86 330,-130 350,-190! 374,-110 350,-30 286,-6 200,-20 110,-60!'); r('S', t); within(t, () => r('B', front2 ? smB('320,-120! 306,20 340,120! 500,120! 500,-120!') : smB('260,-220! 312,-110 400,-60! 420,-220!'))); ink(t, 6) })
+      r('S', b)
+    }, 5)
+    within(b, () => {
+      r('Y', syB('0,-790! 60,-700 74,-560 84,-420 104,-290 104,-170 66,-90 0,-60!'))
+      for (const v of [-372, -306, -240, -174]) pair('B', smB(`220,${v - 34}! 170,${v - 28} 128,${v - 2}! 170,${v + 6} 220,${v}!`), 5)
+    })
+    ink(b, 6)
+    bold(() => { for (const q of [-1, 1]) at('foot', 104 * q, 0, [q, 1], 0, () => { r('S', smB('-62,-6! -66,-44 -40,-84 0,-96 42,-84 70,-46 70,-6! 48,14 26,0! 4,16 -18,2! -40,16 -62,-6!')); ink(soB('26,0 26,-20 20,-36'), 5); ink(soB('-18,2 -20,-18 -16,-36'), 5) }) }, 5)
+    // arms hang from the shoulders, bent at the elbow, the paws on the belly
+    for (const q of [-1, 1]) at('arm', 0, 0, [q, 1], 0, () => {
+      const [dx, dy] = paws[q < 0 ? 0 : 1], P = (u, v) => `${u + dx},${v + dy}`
+      bold(() => r('S', smB(`20,-800! 70,-764 126,-722 166,-640 192,-550 206,-470! 172,-420 ${P(118, -380)} ${P(84, -350)} ${P(56, -336)} ${P(32, -346)} ${P(30, -376)} ${P(50, -402)} ${P(92, -434)} 138,-486! 126,-560 104,-630 78,-690 20,-780!`)), 4)
+      for (const [u, v] of [[34, -352], [48, -340]]) ink(soB(`${P(u, v)} ${P(u + 14, v - 14)} ${P(u + 28, v - 22)}`), 5)
+    })
+    fur([[-30, -560, 95, .9], [26, -470, 88, .9], [-24, -230, 95, .9], [30, -170, 88, .9]])
+    at('head', 0, -850, 1, tilt, draw)
+  })
+  kat(434, 1246, .95, -1, -3, () => at('p', 6, -10, 1, 0, () => side('S')), 8, [[0, 0], [6, 24]])
+  kat(1066, 1246, .95, 1, 3, () => at('p', -6, -10, [-1, 1], 0, () => side('S')), 4, [[10, 30], [0, -8]])
+  kat(750, 1330, 1.2, 1, 0, () => front('S'), 0, [[0, 0], [0, 10]], true)
+  // cracks of the dry ground, stones half sunk in it, grass and desert flowers at its foot
+  for (const t of ['40,1330 120,1346 190,1336', '270,1380 350,1392 440,1380', '1120,1420 1200,1432 1290,1420', '1290,1310 1370,1322 1440,1312', '520,1450 600,1462 690,1452', '180,1264 210,1276 250,1270']) ink(O(t), 4)
+  const flower = (x, y, q, h, lean, c, c2, k = 1) => at('flower', x, y, 1, lean, () => { ink(soB(`0,0 8,${-h * .5} 0,${-h}`), 9); r('G', PET(2, -h * .24, -28, 0, q * 1.3, q * .56, .5)); r('M', PET(2, -h * .12, -152, 0, q * 1.3, q * .56, .5)); at('face', 0, -h, [q / 100, q / 100 * k], 0, () => { each(8, i => r(i % 2 ? c : c2, move(smB('16,0! 40,-27 78,-34 100,0 78,34 40,27'), { rot: i * 45 + 10 }))); r('Y', E(0, 0, 32)) }) })
+  bold(() => {
+    grass(56, 1520, 300, 5, 'G', 'M', 1.4); grass(1452, 1520, 260, 5, 'M', 'G', 1.4); grass(590, 1520, 100, 4, 'M', 'G', 1.4); grass(850, 1524, 90, 3, 'G', 'M', 1.4)
+    flower(236, 1540, 84, 160, -6, 'R', 'P'); flower(410, 1560, 84, 92, 6, 'P', 'R', .85); flower(1346, 1545, 84, 120, 5, 'P', 'R')
+  }, 3)
 }),
 scene('redpanda', 'Red Panda Bough', () => {
-  bg('U'); each(3, i => r(['L', 'P', 'O'][i], E(1100, 420, 360 - i * 95))); r('B', T('-30,1120 400,1080 900,1110 1530,1010', [78, 84, 76, 60], 0, 1, false)); r('B', T('1120,1080 1240,850 1420,760', [44, 34, 22])); each(4, i => ink(O(`${80 + i * 330},${1100 + i % 2 * 30} ${180 + i * 330},${1115 + i % 2 * 30} ${280 + i * 330},${1100 + i % 2 * 30}`), 6))
-  at('panda', 600, 850, 1.15, 0, () => { each(6, i => r(i % 2 ? 'S' : 'O', T('200,130 360,190 420,370 340,520 210,560', [56, 74, 78, 70, 40], i / 6, (i + 1) / 6, i === 5))); r('O', B('-230,180 -200,-20 0,-100 200,-20 260,130 180,220 -120,230')); r('B', B('-240,200 -200,60 -110,70 -90,200 -150,240')); r('B', B('30,220 60,90 160,100 180,210 110,250')); pair('S', B('-150,-250! -250,-330 -230,-190 -170,-140!')); pair('O', B('-150,-260! -210,-300 -200,-210 -160,-180!')); r('O', B('-230,-120 -170,-260 0,-310 170,-260 230,-120 130,20 0,50 -130,20')); pair('S', B('-190,-110! -130,-160 -70,-90 -110,-10 -170,-20')); r('S', B('-60,-60 0,-90 60,-60 50,10 0,36 -50,10')); pair('S', B('-120,-220 -70,-230 -50,-190 -100,-180')); dot(0, -52, 24, 17); eye(-84, -136, 15); eye(84, -136, 15); ink(O('-30,0 0,-10 30,0'), 6) })
-  each(10, i => { const [x, y, a] = [[1420, 760, -60], [1420, 760, 0], [1300, 830, -100], [1240, 860, 160], [60, 1050, -80], [180, 1040, -50], [1050, 1040, -110], [1360, 1090, 60], [1000, 1150, 100], [80, 1180, 80]][i]; leaf(x, y, a, 230, 120, i % 3 ? 'G' : 'M', true) }); each(5, i => star([120, 340, 620, 200, 760][i], [160, 320, 130, 560, 300][i], 44, 'Y'))
-}),
+  bg('K'); r('Y', E(560, 560, 520)); 
+  pen(4, () => { land('L', '-10,1090 200,960 420,1070 640,930 900,1080 1180,950 1510,1060') })
+  const limb = B('1290,1000! 1350,800 1380,560 1420,300 1530,60! 1530,1000!'), bough = B('-30,930! 200,956 450,980 700,966 950,930 1200,900 1530,850! 1530,1090! 1300,1116 1100,1130 900,1156 600,1180 300,1160 -30,1130!')
+  bold(() => { r('B', limb); r('B', bough) }, 4)
+  for (const t of ['1440,420 1430,560 1420,680', '1490,260 1480,420 1484,540', '1400,700 1390,800 1370,870', '1470,640 1464,760 1450,850', '60,1040 200,1060 300,1062', '40,1096 180,1112 300,1114', '1390,940 1450,934 1510,922', '1360,1050 1440,1040 1500,1030', '760,1120 840,1124 900,1116']) ink(O(t), 4)
+  // a bushy tail over the edge, its rings all of a size
+  const way = '1060,800 1200,860 1300,980 1300,1130 1220,1270 1090,1370', tail = PLUMEifeB(way, [60, 90, 104, 106, 98, 40], 70, 26)
+  bold(() => {
+    r('O', tail)
+    r('O', HAIR('600,600! 700,460 860,410 1020,440 1150,550 1220,710 1210,860 1120,980!_ 900,1020 700,1000 600,900!_', 90, 26, .6))
+  }, 5)
+  const across = (u, k) => { const { p, t: v } = along(way, u), l = Math.hypot(...v), t = [v[0] / l, v[1] / l], n = [-t[1], t[0]]; return [-150, -75, 0, 75, 150].map(q => mix(p, t, k * (1 - (q / 140) ** 2) - k * .5, n, q)) }
+  within(tail, () => each(5, i => { const a = .24 + i * .165; r('S', [...curve(across(a, 62)), ['L', ...across(a + .075, 62).at(-1)], ...curve(across(a + .075, 62).reverse()).slice(1), ['Z']]) })); ink(tail, 6)
+  bold(() => r('O', HAIR('600,600! 700,460 860,410 1020,440 1150,550 1220,710 1210,860 1120,980!_ 900,1020 700,1000 600,900!_', 90, 26, .6)), 5)
+  fur([[980, 520, 40, 1.4], [1080, 630, 60, 1.4], [970, 660, 60, 1.4]])
+  bold(() => {
+    // the haunch crouched on the bough with its foot before it, chest fur, forelegs from under the cheeks
+    r('O', LOCKS('850,1030! 806,930 830,810 920,730 1030,716 1130,764 1200,860! 1216,960^ 1170,1050! 1000,1070', .12, .03))
+    r('B', HAIR('400,840!_ 700,840! 700,960 640,1040 560,1090 500,1040 420,960!_', 66, 26, .5))
+    for (const [x, s] of [[330, 1], [770, -1]]) at('arm', x, 0, [s, 1], 0, () => { r('B', HAIR('-50,800! -100,890 -106,980 -74,1080!_ -100,1120 -100,1160 -72,1170!_ -66,1200 -26,1204 -14,1178!_ 0,1204 42,1200 46,1172!_ 72,1172 86,1140 56,1084!_ 96,1000 134,950 190,900 200,800!_', 70, 18, .5)); for (const [u, v] of [[-50, 1200], [16, 1202], [66, 1172]]) ink(B(`${u - 8},${v - 4}! ${u + 10},${v - 4}! ${u + 6},${v + 16} ${u - 4},${v + 28}!`), 2, true); ink(O('-14,1178 -16,1150 -10,1130'), 5); ink(O('46,1172 40,1148 42,1128'), 5); fur([[-30, 960, 95, 1.2], [0, 1050, 92, 1.1], [60, 930, 100, 1.1]]) })
+  }, 5)
+  bold(() => paw(1000, 1132, .98, 'B', -6), 5); fur([[560, 960, 90, 1.3], [560, 1020, 90, 1.1], [1000, 830, 85, 1.3], [1090, 900, 90, 1.3], [960, 940, 95, 1.2]])
+  at('head', 540, 660, 1.08, -4, () => {
+    bold(() => {
+      for (const s of [1, -1]) at('ear', 0, 0, [s, 1], 0, () => { r('S', LOCKS('80,-170! 104,-250 156,-318 224,-358 284,-366 318,-344 334,-290! 334,-220^ 312,-150^ 260,-80!', .22, .05)); r('B', B('176,-180! 184,-244 220,-294 266,-312 292,-280 286,-200 250,-130!')); r('S', LOCKS('110,-150! 140,-210! 178,-256^ 206,-220^ 230,-180^ 246,-130^ 236,-90! 170,-80!', .5, .1)) })
+      r('O', HAIR('0,-232! 110,-230 200,-180 256,-90 280,0_! 330,60! 270,150 170,210 80,236 0,244_! -80,236 -170,210 -270,150 -330,60! -280,0! -256,-90 -200,-180 -110,-230', 84, 22, .6))
+    }, 5)
+    for (const s of [1, -1]) at('side', 0, 0, [s, 1], 0, () => {
+      r('S', B('50,-86! 74,-140 120,-150 160,-116! 140,-90 96,-78')); r('S', B('164,2! 206,-24 262,0 312,62! 270,128 196,176! 212,120 204,64')); r('B', B('96,30! 144,34 176,78 188,132 172,190! 144,208 116,212 116,212! 124,164 114,112 96,74'))
+    })
+    r('S', SYM('0,36! 54,40 96,90 104,156 60,204 0,212')); pairInk(O('62,-18 88,-44 126,-44 152,-14'), 8); gaze(108, -10, 28); gaze(-108, -10, 28)
+    r('E', SYM('0,56! 44,54 58,76 34,106 0,118!')); ink(L('0,118 0,148'), 7); pairInk(O('0,148 26,170 58,158'), 7); pairInk(O('16,-206 22,-170 18,-130'), 4); ink(O('0,-190 2,-150 0,-110'), 4); pairInk(O('230,30 260,48 280,72'), 4); pairInk(O('214,64 240,88 250,112'), 4)
+  })
+  // leaves around
+  for (const [x, y, a, l, c] of [[1376, 600, 206, 210, 'G'], [1420, 330, 168, 220, 'M'], [1426, 310, 216, 200, 'G']]) leafy(c, x, y, a, l, 104, 18, 3)
+  bold(() => { const twig = '-30,1400 160,1370 360,1390 560,1360 760,1390 940,1430'; ink(O(twig), 9); for (const [u, a, l, b, c] of [[.1, -50, 190, 16, 'G'], [.2, 60, 170, -14, 'M'], [.34, -120, 190, 18, 'M'], [.42, 40, 180, -16, 'G'], [.56, -46, 200, 18, 'G'], [.66, 70, 170, -14, 'M'], [.8, -60, 170, 16, 'M'], [.86, 60, 150, -12, 'G'], [.99, 10, 180, 16, 'G']]) { const { p } = along(twig, u); leafy(c, p[0], p[1], a, l, 92, b, 3) } }, 2)
+  ink(O('-20,250 60,220 122,214'), 9); for (const [x, y, a, l, c] of [[20, 234, 76, 200, 'M'], [120, 214, -36, 200, 'G']]) leafy(c, x, y, a, l, 100, 16, 3)
+})
 ]

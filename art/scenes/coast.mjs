@@ -1,81 +1,1036 @@
-import { ARCH, B, E, L, O, P, PET, Q, RR, SEC, STAR, T, at, bg, birdie, birds, blades, boards, bunting, cloud, cup, curtain, daisy, dot, each, fir, fish, glint, ink, land, leaf, pair, pairInk, palm, pane, r, scene, star, steam, stone, sun, tuft, turned, waves } from '../kit.mjs'
-const boat = (x, y, k, c, c2, c3, f = 1) => at('boat', x, y, [k * f, k], 0, () => { ink(L('0,0 0,-330'), 9); r(c2, B('12,-320! 100,-190 150,-50! 12,-50!')); r(c3, B('-12,-280! -70,-160 -120,-50! -12,-50!')); r(c, B('-170,-36! 180,-36! 130,40 90,50! -100,50! -140,30')) })
-const seashell = (x, y, k, a, c, c2) => at('shell', x, y, k, a, () => { each(5, j => r(j % 2 ? c2 : c, SEC(0, 50, 0, 120, -160 + j * 28, -132 + j * 28))); r(c, P('-34,50 34,50 24,84 -24,84')) })
-const parasol = (x, y, k, a, c, c2) => at('parasol', x, y, k, a, () => { r('B', Q(-9, -330, 18, 340)); each(6, i => r(i % 2 ? c2 : c, [['M', 0, -470], ['C', -240 + i * 80, -450, -270 + i * 90, -340, -240 + i * 80, -260], ['L', -160 + i * 80, -260], ['C', -180 + i * 90, -340, -160 + i * 80, -450, 0, -470], ['Z']])) })
+import { ARC, ARCH, B, E, F, L, O, P, PET, Q, RR, SEC, STAR, T, along, at, bg, birds, bold, daisy, dot, each, fir, ink, land, leaf, pen, pol, pot, r, rnd, rock, scene, tree, turned, within } from '../kit.mjs'
+// ---- space: a camera at (ex, ey, ez) that looks into the page (z), turned by yaw and tilted down by pitch, gives the
+// spot on the page of a point [x, y up, z]. Everything built with it stands in one true perspective.
+const sin = d => Math.sin(d * Math.PI / 180), cos = d => Math.cos(d * Math.PI / 180), mix = (a, b, t) => a + (b - a) * t
+const cr = p => Object.assign([...p], { corner: true })
+const cam = (ex, ey, ez, yaw, pitch, f, cx = 750, cy = 750) => ([x, y, z]) => { const a = x - ex, b = y - ey, c = z - ez, u = a * cos(yaw) - c * sin(yaw), w = a * sin(yaw) + c * cos(yaw), q = Math.max(.05, w * cos(pitch) - b * sin(pitch)); return [cx + f * u / q, cy - f * (b * cos(pitch) + w * sin(pitch)) / q] }
+// The space of a thing: at x, y, z, turned by `a` degrees, heeled over and trimmed.
+const put3 = (v, x, y, z, a = 0, heel = 0, trim = 0) => ([p, q, s]) => { const y1 = q * cos(heel) + s * sin(heel), s1 = s * cos(heel) - q * sin(heel), p2 = p * cos(trim) - y1 * sin(trim), y2 = p * sin(trim) + y1 * cos(trim); return v([x + p2 * cos(a) - s1 * sin(a), y + y2, z + p2 * sin(a) + s1 * cos(a)]) }
+// A flat shape on a plane through o with the directions du and dv: windows on a wall, planks on a deck.
+const on = (v, o, du = [1, 0, 0], dv = [0, -1, 0]) => sh => sh.map(([c, ...a]) => { const out = [c]; for (let i = 0; i < a.length; i += 2) out.push(...v([0, 1, 2].map(k => o[k] + du[k] * a[i] + dv[k] * a[i + 1]))); return out })
+const P3 = (v, ...p) => P(p.map(v)), L3 = (v, ...p) => L(p.map(v)), O3 = (v, ...p) => O(p.map(v)), B3 = (v, ...p) => B(p.map(q => q.corner ? cr(v(q)) : v(q)))
+const turnOf = p => p.reduce((a, [x, y], i) => { const [u, w] = p[(i + 1) % p.length]; return a + x * w - u * y }, 0)
+const wrap = p => { const q = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = l => { const o = []; for (const c of l) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (c[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (c[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(c) } return o.slice(0, -1) }; return P([...half(q), ...half(q.reverse())]) }
+const ring3 = (v, x, y, z, q, n = 56) => Array.from({ length: n }, (_, i) => v([x + q * cos(i * 360 / n), y, z + q * sin(i * 360 / n)]))
+// A block: colors of front and back, sides, top; only the faces one sees are drawn.
+const box = (v, cs, x, y, z, w, h, d) => { const [f, s, t] = cs, a = [x, y, z], g = (i, j, k) => v([a[0] + i * w, a[1] + j * h, a[2] + k * d])
+  for (const [c, q] of [[f, [g(0, 1, 0), g(1, 1, 0), g(1, 0, 0), g(0, 0, 0)]], [f, [g(1, 1, 1), g(0, 1, 1), g(0, 0, 1), g(1, 0, 1)]], [s, [g(0, 1, 1), g(0, 1, 0), g(0, 0, 0), g(0, 0, 1)]], [s, [g(1, 1, 0), g(1, 1, 1), g(1, 0, 1), g(1, 0, 0)]], [t, [g(0, 1, 1), g(1, 1, 1), g(1, 1, 0), g(0, 1, 0)]]]) if (c && turnOf(q) > 0) r(c, P(q)) }
+// A boat's hull: u runs from the stern (0) to the bow (1), t from the water or keel (0) to the rail (1), side is 1 or -1.
+const hull = (v, o) => {
+  const h = { L: 4, B: .8, tb: .7, H: .6, up: .4, back: .1, rake: .3, tr: .1, full: 2.2, lift: .25, w: 0, vee: .8, flat: .4, ...o }
+  const S = (u, t, side, inn = 0, over = 0) => {
+    const k = h.lift * Math.max(0, (u - .75) / .25) ** 2, top = h.H + h.up * Math.max(0, (u - .35) / .65) ** 2 + h.back * Math.max(0, (.35 - u) / .35) ** 2, tw = h.w > k ? ((h.w - k) / (top - k)) ** (1 / 1.5) : 0, q = tw + (1 - tw) * t, y = q ** 1.5
+    const b = h.B * (u < .5 ? h.tb + (1 - h.tb) * sin(u * 180) : 1 - ((u - .5) / .5) ** h.full) * mix(sin(q * 90) ** (.7 + h.vee * u ** 3), 1, h.flat * (1 - u * u))
+    return [h.L * (u - .5) + h.rake * y * u ** 6 - h.tr * y * (1 - u) ** 6, k + (top - k) * y + over, side * Math.max(0, b - inn)] }
+  const us = (a, b, n = 11) => Array.from({ length: n }, (_, i) => mix(a, b, i / (n - 1)))
+  const edge = (t, side, a = 0, b = 1, inn = 0, over = 0) => { const l = us(a, b).map(u => v(S(u, t, side, inn, over))); l[0] = cr(l[0]); l[l.length - 1] = cr(l.at(-1)); return l }
+  const back = l => [...l].reverse()
+  const stem = (t0, t1, n = 6) => us(t0, t1, n).map(t => v(S(1, t, 1)))
+  return { S, h, edge, stem,
+    line: (t, side, a, b, inn, over) => O(edge(t, side, a, b, inn, over)),
+    strip: (t0, t1, side, a = 0, b = 1) => B([...edge(t0, side, a, b), ...(b === 1 ? stem(t0, t1).slice(1, -1) : []), ...back(edge(t1, side, a, b)), ...(a === 0 ? us(t1, t0, 5).slice(1, -1).map(t => v(S(0, t, side))) : [])]),
+    floor: (t, inn = 0) => B([...edge(t, -1, 0, 1, inn), ...back(edge(t, 1, 0, 1, inn))]),
+    deck: (inn = 0, over = 0) => B([...edge(1, -1, 0, 1, inn, over), ...back(edge(1, 1, 0, 1, inn, over))]),
+    rail: (side, w, over = 0) => B([...edge(1, side, 0, 1, 0, over), ...back(edge(1, side, 0, 1, w, over))]),
+    transom: (t0 = 0, t1 = 1) => B([cr(v(S(0, t1, -1))), ...us(t1, t0, 6).slice(1, -1).map(t => v(S(0, t, -1))), cr(v(S(0, t0, -1))), cr(v(S(0, t0, 1))), ...us(t0, t1, 6).slice(1, -1).map(t => v(S(0, t, 1))), cr(v(S(0, t1, 1)))]),
+    // a board from side to side at the height t
+    seat: (c, c2, u, w, t, thick = .05, inn = .02) => { const a = S(u, t, -1, inn), b = S(u, t, 1, inn), e = S(u + w, t, 1, inn), f = S(u + w, t, -1, inn), y = a[1]; for (const q of [a, b, e, f]) q[1] = y; r(c2, P3(v, a, b, [b[0], y - thick, b[2]], [a[0], y - thick, a[2]])); r(c, P3(v, a, b, e, f)) } } }
+// ---- lines of nature
+const pp = t => typeof t === 'string' ? t.trim().split(/\s+/).map(q => q.replace('!', '').split(',').map(Number)) : t
+// Round bumps between the points: clouds, foam, bushes.
+const BUMP = (t, k = .45, closed = true) => { const p = pp(t), s = turnOf(p) < 0 ? -1 : 1, out = [['M', ...p[0]]]; for (let i = 0; i < p.length - (closed ? 0 : 1); i++) { const a = p[i], b = p[(i + 1) % p.length], x = b[0] - a[0], y = b[1] - a[1], g = k * 1.33 * s; out.push(['C', a[0] - x * .08 + y * g, a[1] - y * .08 - x * g, b[0] + x * .08 + y * g, b[1] + y * .08 - x * g, ...b]) } if (closed) out.push(['Z']); return out }
+// A cloud with a flat foot: x, y is the middle of the foot, w its width; the list gives how high the bumps stand.
+const puff = (c, x, y, w, hs = [.12, .3, .42, .26, .1], w2) => r(c, [...BUMP([[x - w / 2, y], ...hs.map((h, i) => [x - w / 2 + w * (i + .7) / (hs.length + .4), y - h * w]), [x + w / 2, y]], .42, false), ['C', x + w * .3, y + w * .03, x - w * .3, y + w * .03, x - w / 2, y], ['Z']], w2)
+// Water with peaked crests: crests is a list of [x, height above y]; between them the surface hangs.
+const chop = (c, y, crests, y2 = 1510, sag = 26, w) => { const p = crests.map(([x, h]) => [x, y - h]), out = [['M', ...p[0]]]; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], x = b[0] - a[0]; out.push(['C', a[0] + x * .2, a[1] + sag * 1.2, b[0] - x * .45, Math.max(a[1], b[1]) + sag * 1.5, ...b]) } r(c, [...out, ['L', p.at(-1)[0], y2], ['L', p[0][0], y2], ['Z']], w) }
+const crests = (n, a, shift = 0) => each2(n + 3, i => [-330 + (i + shift) * 1620 / n + rnd(-.2, .2) * 1500 / n, a * rnd(.35, 1)])
+const each2 = (n, f) => Array.from({ length: n }, (_, i) => f(i))
+// A ripple: two short strokes that follow the water.
+const rip = (x, y, w, k = 4) => { ink(O([[x - w, y], [x - w * .45, y - w * .1], [x, y + w * .02], [x + w * .5, y - w * .09], [x + w, y + w * .02]]), k); ink(O([[x - w * .35, y + w * .22], [x + w * .05, y + w * .14], [x + w * .5, y + w * .24]]), k) }
+const rips = (t, w = 60, k = 4) => pp(t).forEach(([x, y, q]) => rip(x, y, q || w, k))
+// A gull on the wing.
+const gull = (x, y, k = 1, rot = 0, c = 'S', c2 = 'E') => at('gull', x, y, k, rot, () => { r(c, B('-10,-6! -60,-70 -130,-84! -210,-40! -140,-46 -80,-10 -20,24!')); r(c2, B('-130,-84! -210,-40! -140,-46 -128,-58!')); r(c, B('16,-8! 50,-78 110,-104! 200,-84! 130,-66 80,-20 30,24!')); r(c2, B('110,-104! 200,-84! 130,-66 112,-78!')); r(c, B('-62,20! -30,-14 20,-16 70,4! 96,-2 120,16! 90,26 50,30 -10,38 -44,34!')); r('O', P('-62,20 -88,34 -46,33')); dot(-34, 12, 5) })
+// A scallop shell: the hinge is at x, y, the fan opens upwards; n ribs.
+const scallop = (x, y, k, rot, c = 'P', c2 = 'S', n = 7, rings = 0) => at('scallop', x, y, k, rot, () => { const e = j => pol(0, 0, 118 + 18 * sin(j * 180 / n), -90 + (j / n - .5) * 134), q = [e(0)], foot = j => [(j / n - .5) * 60, 14 - 10 * sin(j * 180 / n)]; r(c2, B('-34,-26! -66,0 -58,30! 0,38 58,30! 66,0 34,-26!'))
+  each(n, j => { const a = e(j), b = e(j + 1), g = pol(0, 0, 150 + 18 * sin((j + .5) * 180 / n), -90 + ((j + .5) / n - .5) * 134), u = foot(j), w = foot(j + 1); r(j % 2 ? c2 : c, [['M', ...u], ['L', ...a], ['C', mix(a[0], g[0], .75), mix(a[1], g[1], .75), mix(b[0], g[0], .75), mix(b[1], g[1], .75), ...b], ['L', ...w], ['Z']]) }); if (rings) ink(ARC(0, 0, 92, -150, -30), 4) })
+// A starfish with plump, slightly bent arms.
+const starfish = (x, y, q, rot = 0, c = 'O', bend = 6) => at('starfish', x, y, q / 100, rot, () => { const p = []; each(5, i => { const a = i * 72 - 90; p.push(pol(0, 0, 70, a - 14), pol(0, 0, 97, a - 6 + bend), pol(0, 0, 97, a + 6 + bend), pol(0, 0, 70, a + 14), pol(0, 0, 41, a + 36)) }); r(c, B(p)); each(5, i => each(3, j => dot(...pol(0, 0, 24 + j * 24, i * 72 - 90 + j * bend * .4), 5.5 - j))) })
+// Dune grass: long bent blades from one foot; the list gives [lean, height, bow] of each.
+const dune = (x, y, k, t, c = 'G', c2 = 'M', w = 32) => at('dune', x, y, k, 0, () => pp(t).forEach(([a, h, q = .3], i, l) => { const s = (i - (l.length - 1) / 2) * w * .62, tip = [s + a, -h], m = [s + a * q, -h * .56]; r(i % 2 ? c2 : c, B([cr([s - w / 2, 0]), [m[0] - w * .55, m[1]], cr(tip), [m[0] + w * .55, m[1] + 4], cr([s + w / 2, 0])]), 5) }))
+// A laid rope along the points, with the turns of its strands.
+const rope = (t, w = 22, c = 'S', n = 20, k = 4) => { r(c, T(t, [w / 2, w / 2], 0, 1, false)); each(n, i => { const { p, t: d } = along(t, (i + .5) / n), h = w * .3; ink(L([[p[0] - d[1] * h - d[0] * h * .7, p[1] + d[0] * h - d[1] * h * .7], [p[0] + d[1] * h + d[0] * h * .7, p[1] - d[0] * h + d[1] * h * .7]]), k) }) }
+// A small wader that runs along the water, looking to the left.
+const wader = (x, y, k, f = 1, c = 'S', c2 = 'B') => at('wader', x, y, [k * f, k], 0, () => { ink(L('4,-62 -10,-32 -2,0 -22,2'), 5); ink(L('30,-60 48,-32 66,-14'), 5); r(c, B('-66,-150! -52,-172 -24,-172 -10,-150 14,-136 60,-122 112,-92! 60,-70 20,-54 -18,-62 -40,-92 -50,-124')); r(c2, B('-6,-124! 30,-126 112,-92! 60,-78 14,-82')); ink(L('-64,-152 -112,-140'), 6); dot(-42, -154, 5) })
+// Foam along a waterline: the points follow the foot of what stands in the water; h is how far it spreads.
+const steps = (p, step) => { const len = [0]; for (let i = 1; i < p.length; i++) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const n = Math.max(2, Math.round(len.at(-1) / step)); return each2(n + 1, k => { const u = len.at(-1) * k / n; let i = 1; while (i < p.length - 1 && len[i] < u) i++; const f = (u - len[i - 1]) / (len[i] - len[i - 1] || 1); return [mix(p[i - 1][0], p[i][0], f), mix(p[i - 1][1], p[i][1], f)] }) }
+const wash = (t, h = 40, c = 'S', step = 62, up = 10, w = 5) => { const a = steps(pp(t), step * 1.2).map(([x, y]) => [x, y - up]), b = steps([...pp(t)].reverse(), step).map(([x, y], i, l) => [x, y + h * (i === 0 || i === l.length - 1 ? .3 : i % 2 ? 1 : .7)]); r(c, [...BUMP(a, .16, false), ...BUMP(b, .36, false).map(([o, ...v]) => o === 'M' ? ['L', ...v] : [o, ...v]), ['Z']], w) }
+// Netting over a shape: meshes too fine to be areas of their own.
+const mesh = (sh, x, y, w, h, q = 38, k = 3) => within(sh, () => { const n = Math.ceil((w + h) / q); each(n, i => { ink(L([[x + i * q - h, y], [x + i * q, y + h]]), k); ink(L([[x + i * q, y], [x + i * q - h, y + h]]), k) }) })
+// Letters in strokes, 60 wide and 100 high, on any plane.
+const GLYPH = { A: '0,100 30,0 60,100|12,64 48,64', B: '4,0 4,100 44,96 56,74 40,50 4,50|4,0 40,4 50,26 40,50', C: '56,14 34,0 8,20 4,54 14,88 38,100 58,86', E: '56,0 6,0 6,100 56,100|6,50 46,50', F: '56,0 6,0 6,100|6,48 46,48', H: '4,0 4,100|56,0 56,100|4,50 56,50', I: '30,0 30,100', L: '6,0 6,100 54,100', M: '2,100 8,0 30,60 52,0 58,100', N: '4,100 4,0 56,100 56,0', O: '30,0 6,24 4,60 14,92 34,100 52,80 56,40 46,10 30,0', R: '6,100 6,0 44,6 52,28 40,50 6,54|32,54 58,100', S: '54,12 32,0 8,14 10,38 48,58 54,82 32,100 6,88', T: '2,0 58,0|30,0 30,100', U: '4,0 4,70 16,94 40,96 56,76 56,0', V: '2,0 30,100 58,0', D: '6,0 6,100 36,92 56,60 50,20 6,0', G: '56,16 34,0 8,20 4,56 16,92 40,100 56,84 56,56 34,56', K: '6,0 6,100|54,0 6,58|24,42 56,100', P: '6,100 6,0 46,6 54,28 42,50 6,54', W: '0,0 14,100 30,40 46,100 60,0', Y: '2,0 30,48 58,0|30,48 30,100', 2: '6,20 28,0 52,18 46,44 6,100 58,100', 7: '4,0 56,0 24,100', 3: '6,8 36,0 52,22 26,46 54,70 36,98 4,90', 1: '14,18 32,0 32,100', 4: '42,100 42,0 4,70 58,70', 5: '52,0 12,0 8,44 40,42 56,70 36,98 4,92', 8: '30,0 8,20 30,46 54,74 30,100 6,74 30,46 52,20 30,0' }
+const words = (t, x, y, h, k = 6, f = s => s, wide = .84) => [...t].forEach((c, i) => { if (GLYPH[c]) for (const l of GLYPH[c].split('|')) ink(f((/[OCSUDGB2358]/.test(c) ? O : L)(l.split(' ').map(q => { const [a, b] = q.split(',').map(Number); return [x + (i * wide + a / 100) * h, y + b / 100 * h] }))), k) })
+// Beach things. A pail with its bail, x, y is its foot; a toy spade stuck in the sand; a ball with gores.
+const pail = (x, y, k, rot, c = 'R', c2 = 'Y', sand = 1) => at('pail', x, y, k, rot, () => { ink(O('-92,-150 -70,-232 0,-262 70,-232 92,-150'), 9); if (sand) r('S', B('-88,-152! -60,-196 -20,-214 30,-206 66,-190 88,-152! 0,-130')); r(c, B('-96,-150! -60,-126 0,-118 60,-126 96,-150! 66,0! 40,14 0,18 -40,14 -66,0!')); r(c2, B('-104,-166! -60,-140 0,-132 60,-140 104,-166! 98,-134! 60,-110 0,-102 -60,-110 -98,-134!')); r(c2, STAR(0, -46, 38)) })
+const spade = (x, y, k, rot, c = 'U', c2 = 'Y') => at('spade', x, y, k, rot, () => { r(c2, RR(-20, -250, 40, 170, 8)); r(c2, B('-54,-262! -50,-318 0,-332 50,-318 54,-262! 20,-246 -20,-246')); r(c, B('-20,-294! 0,-306 20,-294! 22,-272 -22,-272')); r(c, B('-56,-92! 0,-104 56,-92! 62,-20 44,30! 16,24 -12,34 -44,26! -62,-20')); ink(L('0,-76 0,-20'), 4) })
+const ball = (x, y, q, rot, cs = 'RYUS') => at('ball', x, y, q / 100, rot, () => { const c = E(0, 0, 100), g = w => [cr([0, -100]), [w, 0], cr([0, 100])]; r(cs[0], c); within(c, () => { const ws = [-64, -18, 34, 74]; each(3, i => r(cs[1 + i], B([cr([-8, -92]), [ws[i] * .84, -50], [ws[i], 0], [ws[i] * .84, 50], cr([0, 100]), [ws[i + 1] * .84, 50], [ws[i + 1], 0], [ws[i + 1] * .84, -50]]))) }); ink(c) })
+// A gull that stands, looking to the left; its feet are at x, y.
+const gullStand = (x, y, k, f = 1, c = 'E') => at('gullstand', x, y, [k * f, k], 0, () => { for (const a of [-14, 22]) { ink(L([[a, -46], [a - 2, 0]]), 8); ink(L([[a - 20, 2], [a + 8, 2]]), 7) }
+  r('S', B('-112,-222! -106,-262 -76,-280 -44,-272 -26,-244 -18,-206! 30,-190 90,-150 150,-108! 100,-74 40,-44 -20,-44 -62,-70 -82,-120 -82,-170 -92,-206!')); r(c, B('-22,-172! 20,-196 84,-160 200,-92! 130,-86 60,-80 4,-104 -22,-136!')); ink(O('10,-116 70,-104 130,-100'), 4); ink(O('0,-142 60,-130 110,-124'), 4); r('O', B('-104,-246! -150,-238 -166,-216! -140,-214 -98,-218!')); dot(-78, -246, 6) })
+// A weathered post, x, y is its foot.
+const post = (x, y, w, h, c = 'B', c2 = 'S') => at('post', x, y, 1, 0, () => { r(c, [...L([[-w / 2, 0], [-w / 2, -h]]), ['L', w / 2, -h], ['L', w / 2, 0], ['Z']]); r(c2, E(0, -h, w / 2, w * .22)); ink(O([[-w * .2, -h * .8], [-w * .16, -h * .5], [-w * .22, -h * .25]]), 4); ink(O([[w * .14, -h * .6], [w * .2, -h * .35], [w * .12, -h * .12]]), 4) })
+// A thick laid rope whose strands are areas; from/to cut out the stretch that lies in front (or behind) of something.
+const laid = (t, w, n, c = 'S', c2 = 'Y', from = 0, to = 1, slant = .8) => { const a = pp(t), q = (u, s) => { const { p, t: d } = along(a, Math.max(0, Math.min(1, u))); return [p[0] - d[1] * w / 2 * s, p[1] + d[0] * w / 2 * s] }
+  each(n, i => { const u = i / n, e = (i + 1) / n; if (u < from - 1e-6 || u >= to - 1e-6) return; const k = slant / n, L1 = q(u - k / 2, 1), R1 = q(u + k / 2, -1), L2 = q(e - k / 2, 1), R2 = q(e + k / 2, -1), m = (x, y, f, g) => [mix(x[0], y[0], f) + (L2[0] - L1[0]) * g, mix(x[1], y[1], f) + (L2[1] - L1[1]) * g], out = (x, y, s) => { const { t: d } = along(a, (u + e) / 2); return [(x[0] + y[0]) / 2 - d[1] * w * .09 * s, (x[1] + y[1]) / 2 + d[0] * w * .09 * s] }
+    r(i % 2 ? c2 : c, B([cr(L1), m(L1, R1, .3, .16), m(L1, R1, .7, -.16), cr(R1), out(R1, R2, -1), cr(R2), m(L2, R2, .7, -.16), m(L2, R2, .3, .16), cr(L2), out(L1, L2, 1)])) }) }
+// Netting on a plane, cells about q wide; face is the outline on that plane.
+const net3 = (c, f, w, h, q, k = 3) => { const s = f(Q(0, 0, w, h)); r(c, s); within(s, () => { const n = Math.ceil((w + h) / q); each(n + 1, i => { ink(f(L([[i * q - h, 0], [i * q, h]])), k); ink(f(L([[i * q, 0], [i * q - h, h]])), k) }) }) }
+// A palm trunk along the points with the scars of old leaves.
+const trunk = (t, w, n, c = 'S') => { r(c, T(t, w, 0, 1, false)); each(n, i => { const u = (i + .6) / n, { p, t: d } = along(t, u), h = mix(w[0], w.at(-1), u) * .62; ink(O([[p[0] - d[1] * h, p[1] + d[0] * h], [p[0] + d[0] * -h * .3, p[1] + d[1] * -h * .3], [p[0] + d[1] * h, p[1] - d[0] * h]]), 4) }) }
+// A small sailing boat far away: 0, 0 is the water at the mast.
+const farSail = (x, y, k, c = 'R', c2 = 'S', c3 = 'O') => at('farsail', x, y, k, 2, () => { ink(L('0,-20 0,-300'), 6); r(c2, B('-8,-290! -60,-200 -110,-52! -8,-44!'), 5); r(c, B('10,-262! 50,-170 100,-44! 10,-44!'), 5); r(c3, B('-124,-30! 0,-22 130,-34! 96,16! -92,16!'), 5) })
+// A surfboard that stands on its tail at x, y; v chooses its shape and pattern.
+const surfboard = (x, y, k, rot, cs, v = 0) => at('surfboard', x, y, k, rot, () => { const s = B(['0,-640! 56,-540 82,-380 80,-180 54,-40 26,0! 0,-8 -26,0! -54,-40 -80,-180 -82,-380 -56,-540', '0,-560! 60,-500 92,-360 90,-180 66,-60 30,-20! 0,-54! -30,-20! -66,-60 -90,-180 -92,-360 -60,-500', '0,-680 44,-650 74,-540 78,-260 66,-60 0,0 -66,-60 -78,-260 -74,-540 -44,-650'][v]); r(cs[0], s)
+  within(s, () => { if (v === 0) { r(cs[1], B('-120,-470! -20,-440 60,-380 120,-300! 120,-190! 40,-280 -40,-340 -120,-370!')); r(cs[2], B('-120,-370! -40,-340 40,-280 120,-190! 120,-90! 30,-190 -50,-240 -120,-270!')) } if (v === 1) { r(cs[1], P('-120,-420 120,-420 120,-330 -120,-330')); r(cs[2], P('-120,-250 120,-250 120,-160 -120,-160')) } if (v === 2) { r(cs[1], P('-30,-700 30,-700 30,20 -30,20')); r(cs[2], STAR(0, -470, 48)) } }); ink(s); if (v < 2) ink(L(['0,-610 0,-20', '0,-530 0,-70'][v]), 4) })
+// A picnic basket and a striped beach bag with a towel in it; x, y is the foot.
+const hamper = (x, y, k) => at('hamper', x, y, k, 0, () => { const s = B('-150,-130! 150,-130! 132,0! 0,12 -132,0!'); ink(O('-104,-140 -80,-236 0,-268 80,-236 104,-140'), 15); r('R', B('-120,-140! -70,-176 -10,-160 40,-180 118,-140! 0,-120')); r('O', s); within(s, () => { for (const y of [-92, -48]) ink(O([[-170, y], [0, y + 12], [170, y]]), 5); each(9, i => each(3, j => ink(L([[-140 + i * 36 + j % 2 * 18, -128 + j * 44], [-138 + i * 35 + j % 2 * 18, -100 + j * 44]]), 4))) }); r('Y', B('-160,-146! 0,-126 160,-146! 158,-112! 0,-92 -158,-112!')) })
+const beachbag = (x, y, k) => at('beachbag', x, y, k, 0, () => { ink(O('-66,-170 -56,-300 0,-330 56,-300 66,-170'), 13)
+  r('U', B('-92,-150! -96,-236! -60,-252 -16,-236! -10,-150!')); ink(O('-84,-222 -52,-234 -24,-222'), 4); r('O', RR(16, -270, 60, 130, 16)); r('S', P('28,-270 64,-270 60,-306 32,-306')); ink(L('16,-216 76,-216'), 5)
+  const s = B('-128,-180! 0,-150 128,-180! 112,-10! 0,14 -112,-10!'); r('Y', s); within(s, () => r('R', B('-140,-128! 0,-98 140,-128! 140,-70! 0,-40 -140,-70!'))); ink(s) })
+const flipflops = (x, y, k, c = 'U', c2 = 'Y') => at('flipflops', x, y, k, 0, () => { for (const [a, b, t] of [[-50, 0, -10], [52, -14, 12]]) at('sole', a, b, 1, t, () => { r(c, B('0,-84 38,-66 42,-20 30,30 32,66 0,86 -32,66 -30,30 -42,-20 -38,-66')); ink(O('-36,-4 -20,-36 0,-54 20,-36 36,-4'), 8) }) })
+// A broken rock edge from point to point: straight runs with ledges, `j` how rough.
+const crag = (t, step = 70, j = 14) => steps(pp(t), step).map(([x, y], i, l) => i === 0 || i === l.length - 1 ? [x, y] : [x + rnd(-j, j), y + rnd(-j, j)])
+// Sea pinks: a cushion of narrow leaves and round heads on stems, each head its own size and height.
+const thrift = (x, y, k, heads, c = 'P', c2 = 'R') => at('thrift', x, y, k, 0, () => { for (const [a, b] of heads) ink(O([[a * .3, -20], [a * .7, b * .55], [a, b]]), 6)
+  heads.forEach(([a, b, q = 40], i) => { r(i % 2 ? c2 : c, BUMP(each2(9, j => pol(a, b, q * (j % 2 ? .92 : 1), j * 40 - 90)), .34), 5); ink(BUMP(each2(4, j => pol(a, b + 3, q * .5, 200 + j * 47)), .5, false), 4); r('G', B([cr([a - q * .55, b + q * .78]), [a, b + q * .62], cr([a + q * .55, b + q * .78]), [a, b + q * 1.25]]), 5) })
+  r('G', B('-160,24! -146,-30 -84,-64 0,-74 84,-64 146,-30 160,24! 0,40')); for (const [a, b, q] of [[-110, -6, -14], [-66, -20, -10], [-20, -8, -4], [28, -22, 4], [74, -6, 10], [116, -8, 14], [-40, 14, -6], [52, 16, 6]]) ink(L([[a, b], [a + q, b - 26]]), 5) })
+// Water that laps against a hull: small crests along the waterline w (left to right), on both sides it runs on to the edge of the page.
+const lap = (c, w, step = 130, up = 26, sag = 16, dy = 34, y2 = 1510, wd) => { const s = (w[0][0] < w.at(-1)[0] ? w : [...w].reverse()).map(([x, y]) => [x, y - dy]), a = s[0], z = s.at(-1), n0 = Math.ceil((a[0] + 40) / step), n1 = Math.ceil((1540 - z[0]) / step), l = [...each2(n0, i => [mix(-40, a[0], i / n0), a[1] + rnd(-6, 6)]), ...steps(s, step), ...each2(n1, i => [mix(z[0], 1540, (i + 1) / n1), z[1] + rnd(-6, 6)])]; const p = l.map(([x, y], i) => [x, y - up * [1, .5, .8, .4][i % 4]]), out = [['M', ...p[0]]]
+  for (let i = 0; i + 1 < p.length; i++) { const [q, e] = [p[i], p[i + 1]], x = e[0] - q[0]; out.push(['C', q[0] + x * .2, q[1] + sag * 1.4, e[0] - x * .45, Math.max(q[1], e[1]) + sag * 1.6, ...e]) } r(c, [...out, ['L', 1540, y2], ['L', -40, y2], ['Z']], wd) }
+// The wave a bow pushes up: it runs along the side and curls over in front, with a few drops.
+const splash = (x, y, k, rot = 0, c = 'S') => at('splash', x, y, k, rot, () => { r(c, B('-300,34! -190,10 -90,-20 -10,-74 70,-112 140,-94 156,-46 118,-24! 112,-58 76,-62 58,-24 84,14 170,34! 20,58 -150,54'), 5); ink(O('-200,30 -80,8 10,-44 64,-80'), 4); ink(O('-120,36 -30,18 24,-14'), 4) })
+// Lines that run with the water in the troughs between the crests of chop().
+const streaks = (y, cs, n = 2, gap = 44, sag = 40) => { for (let i = 0; i + 1 < cs.length; i++) { const [a, b] = [cs[i], cs[i + 1]], w = b[0] - a[0]; each(n, k => { const f = u => [a[0] + w * u, y - mix(a[1], b[1], u) + (k + 1) * gap + sag * 1.5 * 4 * u * (1 - u) * .8], s = [.12, .24][k % 2], e = [.8, .66][k % 2]; ink(O([f(s), f(mix(s, e, .33)), f(mix(s, e, .66)), f(e)]), 5) }) } }
+// The foam of a breaking wave: one band along the crest, its lower edge a row of long round lobes, large and small, that lean the way of the wave.
+const foam = (path, sizes, h, c = 'S', w = 6, th = 40) => { const t = pp(path), all = sizes.reduce((a, b) => a + b, 0), cut = [0]; for (const q of sizes) cut.push(cut.at(-1) + q / all); const at1 = u => along(t, Math.min(1, u)), up = each2(21, i => { const u = i / 20, q = at1(u), k = th * Math.min(1, .2 + u * 5) * (1 - .35 * u ** 3); return [q.p[0] + q.t[1] * k, q.p[1] - q.t[0] * k] }), lines = [], s = O([cr(up[0]), ...up.slice(1, -1), cr(up[20])]), e = at1(1); s.push(['C', ...[e.p[0] + e.t[0] * th * .7 + (up[20][0] - e.p[0]) * .8, e.p[1] + e.t[1] * th * .7 + (up[20][1] - e.p[1]) * .8], e.p[0] + e.t[0] * th * .7, e.p[1] + e.t[1] * th * .7, ...e.p])
+  for (let i = sizes.length - 1; i >= 0; i--) { const a = at1(cut[i]), b = at1(cut[i + 1]), m = at1((cut[i] + cut[i + 1]) / 2), d = m.t, g = [-d[1], d[0]], wd = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]), q = h * (.3 + .7 * sizes[i]), f = (o, x, y) => [o[0] + d[0] * x + g[0] * y, o[1] + d[1] * x + g[1] * y]
+    s.push(['C', ...f(b.p, wd * .06, q * 1.1), ...f(a.p, wd * .02, q * 1.25), ...a.p]); if (sizes[i] > .6) lines.push([f(a.p, wd * .3, -th * .2), f(a.p, wd * .42, q * .3), f(a.p, wd * .68, q * .56), f(a.p, wd * .86, q * .4), f(a.p, wd * .74, q * .22)]) }
+  r(c, [...s, ['Z']], w); for (const x of lines) ink(O(x), 4) }
+// Drops of spray: [x, y, size, the way they fly] each.
+const spray = (t, c = 'S') => t.forEach(([x, y, q, a]) => at('drop', x, y, q / 30, a, () => r(c, B('-52,0! -20,-14 10,-28 32,0 10,28 -20,14'), 5)))
+// A net float that rides whole on the water, with its stick and two rings of ripples.
+const bob = (x, y, k, a, c, c2) => at('bob', x, y, k, 0, () => { at('tilt', 0, 0, 1, a, () => bold(() => { ink(L('0,-150 0,-236'), 15); const s = B('0,-160! 40,-146 62,-84 62,-20 40,30 0,44 -40,30 -62,-20 -62,-84 -40,-146'); r(c, s); within(s, () => r(c2, B('-90,-92! 0,-72 90,-92! 90,-26! 0,-4 -90,-26!'))); ink(s) }, 3)); ink(O('-104,26 -60,48 0,56 60,48 104,26'), 5); ink(O('-60,74 0,84 60,74'), 4) })
+// A pebble: x, y is its foot; three shapes, each with its own vein.
+const pebble = (x, y, w, v = 0, c = 'E') => at('pebble', x, y, w / 100, 0, () => { r(c, B(['-50,-6 -40,-34 -6,-46 34,-38 52,-14 36,4 -20,8', '-54,-2 -48,-20 -10,-32 40,-26 56,-8 30,6 -26,8', '-36,-4 -44,-30 -18,-60 20,-56 40,-28 34,0 0,8'][v % 3])); ink(O(['-30,-20 -4,-30 24,-24', '-28,-10 6,-18 36,-12', '-20,-36 2,-24 6,-6'][v % 3]), 4) })
+// A blue mussel, open a little.
+const mussel = (x, y, k, rot, c = 'U', c2 = 'P') => at('mussel', x, y, k, rot, () => { r(c2, B('-120,20! -60,60 40,74 110,44 124,6!')); r(c, B('-124,16! -90,-40 -10,-74 80,-60 128,-6! 112,26 40,40 -50,36')); ink(O('-100,8 -40,-34 40,-42 104,-12'), 4); ink(O('-84,18 -20,-8 50,-8 100,10'), 4) })
+// ---- second set of helpers
+// A rounder curve for outlines with uneven steps (centripetal): SB closed, SO open; corners with "!" as in B and O.
+const round = p => { const out = [['M', ...p[0]]], n = p.length, D = (a, b) => Math.sqrt(Math.hypot(a[0] - b[0], a[1] - b[1])) || 1e-3
+  if (n === 2) return [...out, ['L', ...p[1]]]
+  for (let i = 0; i + 1 < n; i++) { const [a, b, c, d] = [p[i - 1], p[i], p[i + 1], p[i + 2]], k = D(b, c); let h1, h2
+    if (a) { const e = D(a, b); h1 = [0, 1].map(q => (e * e * c[q] - k * k * a[q] + (2 * e * e + 3 * e * k + k * k) * b[q]) / (3 * e * (e + k))) }
+    if (d) { const e = D(c, d); h2 = [0, 1].map(q => (e * e * b[q] - k * k * d[q] + (2 * e * e + 3 * e * k + k * k) * c[q]) / (3 * e * (e + k))) }
+    h1 ??= [0, 1].map(q => mix(b[q], h2[q], .6)); h2 ??= [0, 1].map(q => mix(c[q], h1[q], .6)); out.push(['C', ...h1, ...h2, ...c]) }
+  return out }
+const marks = t => typeof t === 'string' ? t.trim().split(/\s+/).map(q => { const p = q.replace('!', '').split(',').map(Number); return q.endsWith('!') ? cr(p) : p }) : t
+const SO = t => { const p = marks(t), out = [['M', ...p[0]]]; let run = [p[0]]; for (let i = 1; i < p.length; i++) { run.push(p[i]); if (p[i].corner || i === p.length - 1) { out.push(...round(run).slice(1)); run = [p[i]] } } return out }
+const SB = t => { const p = marks(t), f = p.findIndex(q => q.corner); if (f >= 0) return [...SO([...p.slice(f), ...p.slice(0, f), p[f]]), ['Z']]; const n = p.length, l = round([p[n - 2], p[n - 1], ...p, p[0], p[1], p[2]]); return [['M', ...p[0]], ...l.slice(3, 3 + n), ['Z']] }
+// A palm frond: the midrib leaves x, y at the angle a and arches over by `hang` degrees; n broad leaflets a side sweep towards the end
+// and taper to a point, the frond runs out in a point itself. w: how long the leaflets are, to l.
+const frond = (x, y, a, l, hang = 60, c = 'G', n = 6, w = .3) => { const s0 = cos(a) >= 0 ? 1 : -1, rib = [[x, y]]; for (let i = 0; i < 24; i++) rib.push(pol(...rib[i], l / 24, a + s0 * hang * ((i + .5) / 24) ** 1.15))
+  const at1 = u => { const f = Math.max(0, Math.min(23.999, u * 24)), i = Math.floor(f), A = rib[i], Z = rib[i + 1]; return { p: [mix(A[0], Z[0], f - i), mix(A[1], Z[1], f - i)], d: Math.atan2(Z[1] - A[1], Z[0] - A[0]) * 180 / Math.PI } }, end = rib[24]
+  // the leaflets of one side: root on the rib, tip, and the notch before the next one
+  const row = side => { const low = side === s0; return each2(n, i => { const t = i / (n - 1), u1 = .1 + .72 * (i + 1) / n, h = l * w * (low ? 1.08 : .92) * (.52 + .56 * sin(14 + 136 * t) - .2 * t), A = at1(.1 + .72 * i / n), Z = at1(u1), tip = pol(...A.p, h, A.d + side * (low ? mix(56, 32, t) : mix(50, 26, t))); tip[1] += h * (low ? .07 : .04); return { tip, N: pol(...Z.p, h * mix(.2, .16, t), Z.d + side * 60), side } }) }
+  const bow = (p, q, k) => { const v = [q[0] - p[0], q[1] - p[1]]; return [[p[0] + v[0] * .33 + v[1] * k, p[1] + v[1] * .33 - v[0] * k], [p[0] + v[0] * .7 + v[1] * k, p[1] + v[1] * .7 - v[0] * k]] }
+  const side = s => { const o = []; let p = [x, y]; row(s).forEach(f => { o.push([p, ...bow(p, f.tip, -.15 * s), f.tip], [f.tip, ...bow(f.tip, f.N, -.03 * s), f.N]); p = f.N }); o.push([p, ...bow(p, end, -.13 * s), end]); return o }
+  const out = [['M', x, y]]; for (const [, a1, a2, q] of side(1)) out.push(['C', ...a1, ...a2, ...q]); for (const [p, a1, a2] of side(-1).reverse()) out.push(['C', ...a2, ...a1, ...p]); r(c, [...out, ['Z']]); ink(SO([0, 5, 10, 15, 20].map(i => rib[i])), 5) }
+// ---- helpers of batch B
+// A gull that rests on a bollard and looks to the right; its feet are at x, y.
+const gullB = (x, y, k) => at('gullb', x, y, [-k, k], 0, () => { for (const a of [-14, 22]) { ink(L([[a, -46], [a - 2, 0]]), 8); ink(L([[a - 24, 2], [a + 8, 2]]), 7) }
+  r('O', B('-96,-262! -150,-256 -186,-226! -178,-216 -150,-220 -92,-214!'))
+  r('S', B('-104,-216! -112,-250 -90,-282 -50,-280 -24,-252 -16,-206! 34,-186 90,-150 160,-110! 100,-74 40,-44 -20,-42 -66,-66 -90,-112 -92,-168 -96,-206!')); r('E', B('-22,-168! 20,-190 90,-160 214,-96! 140,-82 60,-78 0,-104 -26,-136!')); ink(O('10,-116 70,-102 136,-100'), 4); ink(O('0,-142 60,-130 114,-124'), 4); dot(-72, -244, 7) })
+// Turns of rope round a post: x, y is the middle of the top edge, w half the width, h how thick the rope, n how many turns.
+const turnsB = (x, y, w, h, n, sag = 14, c = 'Y', k = 4) => { for (let i = n - 1; i >= 0; i--) { const t = y + i * h; r(c, B([cr([x - w, t]), [x, t + sag], cr([x + w, t]), [x + w + h * .3, t + h * .5], cr([x + w, t + h]), [x, t + h + sag], cr([x - w, t + h]), [x - w - h * .3, t + h * .5]])); const m = Math.round(w * 2 / 34); each(m, j => { const u = (j + .5) / m * 2 - 1, a = x + u * w * .94, b = t + h * .5 + sag * (1 - u * u); ink(O([[a - h * .24, b + h * .3], [a - h * .02, b], [a + h * .24, b - h * .3]]), k) }) } }
+// A ribbon of kelp with ruffled edges and a midrib.
+const kelpB = (c, t, w, n = 9) => { const e = s => each2(n + 1, i => { const { p, t: d } = along(pp(t), i / n), u = i / n, h = w / 2 * (u < .15 ? .12 + 5.8 * u : 1 - .5 * u ** 3) * ((i + (s > 0)) % 2 ? 1.18 : .74); return i === n ? cr(p) : [p[0] - d[1] * h * s, p[1] + d[0] * h * s] }), a = e(1), b = e(-1).slice(0, -1).reverse(); a[0] = cr(a[0]); b[b.length - 1] = cr(b.at(-1)); r(c, SB([...a, ...b])); ink(O(each2(8, i => along(pp(t), .04 + i * .12).p)), 4) }
+// A heap of round billows: the outline of all circles [x, y, r] together, seen from the middle cx, cy; where two of them meet, the
+// line of the one in front runs on inwards as a curl. For storm clouds and heaped foam.
+const heapA = (c, cx, cy, cs, turn = 46, w, k = 4) => { const n = 360, hit = each2(n, i => { const a = i * 360 / n, dx = cos(a), dy = sin(a); let best = 0, who = 0; cs.forEach(([x, y, q], j) => { const px = x - cx, py = y - cy, b = px * dx + py * dy, e = b * b - (px * px + py * py - q * q); if (e >= 0 && b + Math.sqrt(e) > best) { best = b + Math.sqrt(e); who = j } }); return [cx + dx * best, cy + dy * best, who] }); r(c, P(hit.map(([x, y]) => [x, y])), w)
+  for (let i = 0; i < n; i++) { const p = hit[i], q = hit[(i + 1) % n]; if (p[2] === q[2] || p[0] < 40 || p[0] > 1460 || p[1] < 30) continue; const [x, y, l] = cs[Math.max(p[2], q[2])], s = p[2] > q[2] ? 1 : -1, a = Math.atan2(p[1] - y, p[0] - x) * 180 / Math.PI; ink(O(each2(8, m => pol(x, y, l * (1 - .05 * m * m / 49 * 3), a + s * turn * m / 7))), k) } }
+// A standing herring gull that looks to the left, feet at x, y: round head, long bill with its hook, folded wing, black tail feathers.
+const gullA = (x, y, k, f = 1, c = 'S', c2 = 'E') => at('gull', x, y, [k * f, k], 0, () => { for (const a of [-14, 24]) { ink(L([[a, -46], [a - 2, 0]]), 9); ink(L([[a - 24, 2], [a + 8, 2]]), 8) }
+  r(c, SB('-107,-216! -132,-218 -152,-212! -162,-200! -172,-212 -164,-228 -140,-238! -108,-246! -98,-272 -72,-286 -44,-280 -26,-256 -20,-218 16,-194 80,-160 170,-104! 120,-78 60,-48 -10,-42 -60,-66 -84,-114 -86,-168 -96,-200'))
+  r(c2, SB('-34,-172! 6,-190 70,-160 196,-90! 140,-82 70,-74 6,-92 -28,-128')); ink(SO('4,-118 60,-104 130,-98'), 4); ink(SO('4,-146 60,-134 110,-122'), 4); ink(SO('-108,-246 -100,-232 -107,-216'), 5); ink(SO('-109,-230 -134,-229 -154,-221'), 4); dot(-74, -250, 7) })
+// ---- helpers of batch coastB (small wave)
+// A pair of flip-flops that lie flat on the ground, seen from above at a slant: thickness below, the strap over the toe end.
+const solesB = (x, y, k, c = 'U', c2 = 'Y') => at('soles', x, y, k, 0, () => { for (const [a, b, t, f] of [[-26, -30, -10, 1], [34, 40, 6, -1]]) at('sole', a, b, [1, f], t, () => { const s = SB('-112,2 -96,-24 -50,-30 0,-22 60,-34 104,-24 118,4 100,30 54,34 0,24 -52,28 -96,24')
+  r(c2, SB('-112,2 -96,-24 -50,-30 0,-22 60,-34 104,-24 118,4 118,18 100,44 54,48 0,38 -52,42 -96,38 -112,16')); r(c, s); ink(SO('-16,-24 26,-18 64,2! 26,18 -16,26'), 9); ink(L('64,2 82,2'), 9) }) })
+// A pinwheel on a long stick in a little heap of sand; x, y is the foot.
+const millB = (x, y, k, c = 'R', c2 = 'Y') => at('mill', x, y, k, 0, () => { ink(L('0,10 4,-262'), 17); r('S', SB('-104,26! -60,-10 0,-26 60,-8 108,26! 0,40'))
+  at('wheel', 4, -276, 1, 14, () => { bold(() => each(4, i => at('sail', 0, 0, 1, i * 90, () => { r(c, SB('0,0! 0,-128! 60,-100 96,-44! 50,-10')); r(c2, SB('0,0! 0,-128! 34,-86 34,-40')) })), 4); r('S', E(0, 0, 18)) }) })
+// A beach ball whose seams run together at a cap that is turned a little to us.
+const ballB = (x, y, q, cs) => at('ball', x, y, q / 100, 0, () => { const c = E(0, 0, 100), p = [18, -48], n = cs.length, sm = i => { const a = -110 + i * 360 / n, e = pol(0, 0, 104, a), m = [mix(p[0], e[0], .5), mix(p[1], e[1], .5)], o = [m[0] * 1.24 - p[0] * .24, m[1] * 1.24 - p[1] * .24]; return [o, e] }
+  r(cs[0], c); within(c, () => each(n, i => { const [o, e] = sm(i), [u, w] = sm(i + 1), g = pol(0, 0, 170, -110 + (i + .5) * 360 / n); r(cs[i], SB([cr(p), o, cr(e), cr(g), cr(w), u])) })); ink(c); r('S', E(...p, 17, 14, 20)) })
+// Wide even netting on a face w by h: the lines end in the knots on its rim, n meshes across and m up.
+const netB = (c, f, w, h, n, m, k = 4) => { const s = f(Q(0, 0, w, h)); r(c, s); within(s, () => { for (let i = -m; i <= n; i++) { ink(f(L([[i * w / n, 0], [(i + m) * w / n, h]])), k); ink(f(L([[(i + m) * w / n, 0], [i * w / n, h]])), k) } }) }
+// The way in: a hoop and the net that narrows behind it to a smaller ring.
+const funnelB = (f, a, b, up) => { const e = (q, y, t) => [q * cos(t), y + q * sin(t)], ring = (q, y) => f(P(each2(32, i => e(q, y, i * 11.25)))); r('S', ring(a, 0)); each(8, i => ink(f(L([e(a, 0, i * 45 + 22), e(b, up, i * 45 + 22)])), 4)); r('U', ring(b, up)); ink(ring(b, up), 7); ink(ring(a, 0), 14) }
+// Sea pinks: narrow leaves in a tuft, bare bent stems, each head a loose half ball on its papery cup; [x, y, size, tilt, bud].
+const thriftB = (x, y, k, heads, c = 'P', c2 = 'R') => at('thriftb', x, y, k, 0, () => { for (const [a, b, q, t] of heads) ink(SO([[a * .18, 0], [a * .5, b * .5], [a, b + q * .4]]), 7)
+  heads.forEach(([a, b, q, t, bud], i) => at('head', a, b, q / 40, t, () => { if (bud) { r(c2, SB('-14,24! -34,4 -30,-26 0,-56! 30,-26 34,4 14,24! 0,28')); ink(SO('-32,2 -14,-12 0,4 14,-12 32,2'), 4); return }
+    r(i % 2 ? c2 : c, [...BUMP('-44,18 -52,-8 -36,-34 -8,-46 22,-40 46,-18 44,16', .36, false), ['C', 24, 32, -24, 32, -44, 18], ['Z']]); for (const l of ['-22,14 -26,-4 -20,-20', '0,16 0,-8 4,-28', '22,14 26,0 22,-14']) ink(SO(l), 4) }))
+  for (const [i, [a, l, b, w]] of [[-128, -70, 74, 30], [104, 76, 66, 30], [-72, -30, 116, 32], [56, 34, 124, 32], [-8, -8, 84, 34]].entries()) r('G', SB([cr([a - w / 2, 40]), [a - w * .4 + l * .3, 24 - b * .5], cr([a + l, 24 - b]), [a + w * .6 + l * .3, 24 - b * .45], cr([a + w / 2, 40])]), 5) })
+// A child from behind, feet at x, y, both arms up, a winder in each hand (their places: KIDB).
+const KIDB = [[-184, -596], [204, -646]], kidB = (x, y, k) => at('kid', x, y, k, 0, () => {
+  r('O', SB('-72,-206! -64,-140 -66,-96 -56,-30! -72,-10 -66,8 -38,10 -24,-2 -28,-30! -16,-92 -10,-140 -8,-206!')); r('O', SB('10,-206! 24,-140 34,-92 46,-32! 42,-6 56,8 88,6 100,-8 78,-32! 88,-94 84,-140 82,-206!')); ink(SO('-54,-116 -42,-108 -28,-114'), 4); ink(SO('42,-116 56,-108 70,-116'), 4)
+  r('U', SB('-70,-318! 70,-318! 88,-250 98,-176! 54,-162 10,-174! 0,-222! -8,-174! -50,-162 -92,-176! -84,-250')); ink(SO('0,-222 2,-260 0,-304'), 5); ink(SO('26,-272 46,-262 68,-270'), 5)
+  const [l, q] = KIDB; r('O', T([[-74, -418], [-146, -440], l], [30, 25, 18])); r('O', T([[74, -418], [156, -480], q], [30, 25, 18]))
+  r('R', SB('-56,-462! -98,-462 -134,-476! -148,-430 -140,-396! -106,-384 -70,-372!')); r('R', SB('56,-462! 90,-466 112,-486! 148,-468 162,-434! 124,-402 70,-372!'))
+  const top = SB('-36,-472! 36,-472! 82,-454! 74,-380 74,-298! 0,-284 -74,-298! -74,-380 -82,-454!'); r('S', top); within(top, () => { for (const y of [-436, -372, -308]) r('R', B([cr([-120, y]), [0, y + 12], cr([120, y]), cr([120, y + 32]), [0, y + 44], cr([-120, y + 32])])) }); ink(top)
+  // the head looks up at the kites: a sun hat, and long hair that falls over the shoulders and blows a little to one side
+  at('head', 6, -484, 1, 7, () => { r('B', SB('-66,-90! -84,-44 -86,10 -74,60 -84,104! -52,92 -30,112! -10,92 16,118! 34,94 64,106! 84,60 86,4 82,-44 66,-90!')); for (const l of ['-44,-24 -50,20 -44,72', '-12,-16 -14,30 -4,78', '22,-18 28,26 24,80', '52,-28 58,10 54,56']) ink(SO(l), 4)
+    r('Y', SB('-66,-84! -62,-146 -32,-180 0,-184 32,-180 62,-146 66,-84! 0,-62')); r('U', SB('-67,-114! 0,-92 67,-114! 68,-74! 0,-52 -68,-74!')); r('Y', SB('-128,-72! -88,-90 -66,-84! 0,-64 66,-84! 88,-90 128,-72! 78,-38 0,-28 -78,-38')) })
+  for (const [i, [a, b]] of KIDB.entries()) at('hand', a, b - 14, 1, [-14, 16][i], () => { r('L', RR(-78, -22, 156, 42, 14)); r('O', SB('-24,26! -32,-6 -20,-30 10,-34 30,-14 26,26! 0,32')); ink(SO('-20,-8 -4,-14 14,-10'), 4) })
+})
 export default [
 scene('fishingharbor', 'Little Fishing Harbor', () => {
-  bg('K'); cloud(1200, 170, .9, 'S'); land('G', '-10,420 400,330 900,400 1510,340'); each(6, i => at('h', 130 + i * 250, 640, 1, 0, () => { r('RYPSOM'[i], Q(-115, -240 - i % 3 * 40, 230, 250 + i % 3 * 40)); r(i % 2 ? 'E' : 'B', P([[-130, -236 - i % 3 * 40], [0, -340 - i % 3 * 40], [130, -236 - i % 3 * 40]])); r('U', Q(-80, -200, 50, 60)); r('U', Q(30, -200, 50, 60)); r('B', Q(-26, -100, 52, 110)) })); r('E', Q(-10, 640, 1520, 90)); r('U', Q(-10, 730, 1520, 790)); each(5, i => glint('K', [200, 900, 1330, 420, 1080][i], [820, 860, 1010, 1130, 1420][i], [170, 200, 130, 150, 220][i], 20)); const trawler = (x, y, k, c, f) => at('trawler', x, y, [k * f, k], 0, () => { r(c, B('-260,-80! 220,-60! 260,-130! 330,-140! 250,60 200,80! -190,80! -240,40')); r('S', B('-250,-40! 0,-20 290,-60! 276,-20! 0,20 -246,0!')); r('S', Q(-150, -210, 190, 140)); r('U', Q(-130, -190, 60, 60)); r('U', Q(-50, -190, 60, 60)); r('O', RR(-170, -240, 230, 34, 10)); ink(L('110,-70 110,-360'), 11); ink(L('110,-350 250,-120'), 6); ink(L('110,-350 0,-240'), 6); r('R', P('116,-350 190,-320 116,-290')) }); trawler(440, 1010, 1.1, 'R', 1); trawler(1050, 1220, 1.25, 'O', -1); each(2, i => r('E', E(180 + i * 40, 1380 + i * 60, 0.1))); birds(560, 170, 1.2)
+  bg('K'); pen(4, () => { puff('S', 1190, 190, 400, [.12, .3, .36, .18]); land('G', '-10,300 250,210 520,250 760,290 1050,310 1300,270 1510,250', 700) })
+  const quay = 640, win = (x, y, w, q, c = 'K') => { r(c, Q(x, y, w, q), 5); ink(L([[x - 8, y + q + 9], [x + w + 8, y + q + 9]]), 4) }
+  pen(5, () => {
+    // the front of the town: gable, hipped roof, church, tower house
+    r('S', P('-20,640 -20,400 170,400 170,640')); r('R', P('-20,300 120,300 190,408 -20,408'))
+    r('E', P('400,640 400,250 500,250 500,640')); r('R', P('386,256 450,110 514,256')); ink(L('450,110 450,64'), 6); ink(L('436,80 464,80'), 6); ink(E(450, 306, 30), 6); ink(L('450,306 450,286'), 5); ink(L('450,306 464,314'), 5); r('K', ARCH(430, 372, 40, 76))
+    r('P', P('170,640 170,370 285,250 400,370 400,640')); r('B', P('150,376 285,232 420,376 400,398 285,276 170,398')); win(259, 420, 52, 70)
+    // a hedge along the quay between them
+    r('G', BUMP('500,640 506,570 560,540 630,556 690,530 760,552 830,524 900,552 980,528 1050,554 1130,530 1200,560 1204,640', .3))
+    r('S', P('1200,640 1200,330 1390,330 1390,640')); r('R', P('1184,338 1295,220 1406,338')); win(1270, 380, 50, 66); r('B', ARCH(1310, 530, 60, 110)); r('P', P('1390,640 1390,400 1520,400 1520,640')); r('E', P('1390,408 1430,320 1520,320 1520,408'))
+  })
+  r('S', Q(-10, quay, 1520, 34)); within(Q(-10, quay + 34, 1520, 80), () => { r('E', Q(-20, quay + 34, 1540, 80), 5); each(9, i => ink(L([[40 + i * 185, quay + 44], [40 + i * 185, quay + 78]]), 4)) })
+  r('U', Q(-10, quay + 110, 1520, 800))
+  const v = cam(0, 3.4, 0, 0, 13, 1560, 750, 790), b = put3(v, -.55, 0, 9.3, -24, 0, 1), h = hull(b, { L: 7.2, B: 1.25, tb: .72, H: 1.2, up: 1, back: .3, rake: .75, tr: -.05, lift: .3, w: .1, vee: .9 }), F = (o, du) => on(b, o, du)
+  bold(() => { r('R', h.strip(0, 1, 1)); r('B', h.deck()); within(h.deck(.1), () => { r('S', h.strip(.45, 1, 1)); r('Y', h.floor(.5)) })
+    // the mast; the wheelhouse stands aft
+    r('B', T([b([.55, .7, 0]), b([.55, 4.6, 0])], [18, 14], 0, 1, false)); box(b, ['S', 'S', 'S'], -1.75, .6, -.72, 1.5, 1.95, 1.44)
+    for (const [p, w] of [[-1.61, .38], [-1.14, .36], [-.68, .33]]) r('K', F([p, 1.62, -.72], [1, 0, 0])(Q(0, -.62, w, .62))); each(2, i => r('K', F([-.25, 1.62, -.58 + i * .64], [0, 0, 1])(Q(0, -.62, .5, .62))))
+    box(b, ['R', 'R', 'O'], -1.92, 2.5, -.88, 1.84, .2, 1.76)
+    // boxes for the fish on the foredeck
+    box(b, ['Y', 'Y', 'S'], 1.3, 1.1, -.42, 1.05, .68, .8); box(b, ['O', 'O', 'S'], 1.42, 1.78, -.38, .95, .5, .72) }, 4)
+  for (const [y, h] of [[1.78, .5], [1.1, .68]]) each(2, i => { const p = b([y > 1.5 ? 1.52 : 1.42, y + h * (i ? .36 : .68), y > 1.5 ? -.38 : -.42]), q = b([y > 1.5 ? 2.27 : 2.25, y + h * (i ? .36 : .68), y > 1.5 ? -.38 : -.42]); ink(L([p, q]), 5) })
+  // the pennant flies from its staff on the masthead
+  { const [x, y] = b([.55, 4.55, 0]); ink(L([[x, y], [x - 2, y - 84]]), 9); r('U', SB([cr([x - 6, y - 78]), [x - 70, y - 70], cr([x - 150, y - 34]), [x - 70, y - 26], cr([x - 5, y - 18])])) }
+  // the derrick: its lift comes from the masthead, a block at its tip carries the net with the catch
+  { const f = b([.66, 1.55, 0]), t = b([2.4, 3.5, 0]), m = b([.62, 4.35, 0]), x = t[0] - 2, y = t[1]; ink(L([m, t]), 6); bold(() => r('B', T([f, t], [16, 12])), 3)
+    ink(L([[x, y + 60], [x, y + 140]]), 7); ink(E(x, y + 22, 9, 12), 6); bold(() => { r('E', E(x, y + 60, 25, 33)) }, 2); dot(x, y + 62, 6)
+    const n = SB([cr([x - 14, y + 136]), [x - 34, y + 164], [x - 74, y + 208], [x - 76, y + 252], [x - 42, y + 284], [x, y + 292], [x + 42, y + 284], [x + 76, y + 252], [x + 74, y + 208], [x + 34, y + 164], cr([x + 14, y + 136])])
+    bold(() => r('M', n), 4); within(n, () => { each(5, i => { const q = (i - 2) * 40; ink(SO([[x + q * .12, y + 130], [x + q * .8, y + 190], [x + q * 1.2, y + 250], [x + q * .5, y + 330]]), 4) }); each(3, i => ink(SO([[x - 90, y + 190 + i * 40], [x, y + 208 + i * 42], [x + 90, y + 190 + i * 40]]), 4)) }); r('S', RR(x - 22, y + 122, 44, 24, 8)) }
+  bold(() => { r('S', h.rail(-1, .1)); for (const [s, e, q] of [[0, .3, 'U'], [.3, .84, 'R'], [.84, 1, 'S']]) r(q, h.strip(s, e, -1)) }, 5)
+  each(2, i => { const p = b(h.S([.42, .6][i], .84, -1)); ink(L([[p[0], p[1] - 24], [p[0], p[1] + 6]]), 6); r('E', E(p[0], p[1] + 46, 44)); dot(p[0], p[1] + 46, 10) })
+  lap('U', h.edge(.24, -1).map(([x, y], i, l) => [x, y - 34 * (i / (l.length - 1)) ** 2]), 146, 18, 12, 14)
+  { const p = h.S(.74, .78, -1), q = h.S(.9, .78, -1), l = Math.hypot(q[0] - p[0], q[2] - p[2]); words('SF 27', 0, 0, .3, 6, on(b, [p[0], p[1] - .02, p[2] - .02], [(q[0] - p[0]) / l, .1, (q[2] - p[2]) / l], [0, -1, 0])) }
+  { const c = crests(6, 26); chop('K', 1100, c, 1510, 26, 5) } pen(4, () => rips('800,1010,70 1230,1010,70 660,1220,70 900,1130,60'))
+  // our own quay in front; the mooring line runs from the cleat on her quarter down to the bollard
+  bold(() => r('S', P('-20,1346 1520,1316 1520,1520 -20,1520'))); each(3, i => ink(L([[-20, 1398 + i * 44], [1520, 1370 + i * 50]]), 4))
+  { const [x, y] = b(h.S(.1, 1, -1)); bold(() => { laid([[x + 2, y - 62], [x - 2, y - 20], [x - 10, y + 30], [x - 40, y + 130], [108, 1000], [120, 1130], [190, 1240], [290, 1296], [372, 1310]], 34, 19, 'Y', 'S') }, 3); bold(() => turnsB(x, y - 70, 38, 48, 2, 8), 3); bold(() => r('O', SB([cr([x - 84, y - 78]), [x - 46, y - 96], [x + 46, y - 96], cr([x + 84, y - 78]), [x + 36, y - 54], [x - 36, y - 54]])), 4) }
+  // the rail round her bow
+  { const top = u => { const p = h.S(u, 1, -1); return b([p[0], p[1] + .52, p[2]]) }; ink(SO([b(h.S(.9, 1, -1)), top(.905), ...each2(4, i => top(.92 + i * .024)), top(1)]), 7); for (const u of [.955, 1]) ink(L([b(h.S(u, 1, -1)), top(u)]), 6) }
+  at('bollard', 400, 1446, .9, 0, () => { bold(() => { r('E', SB('-112,4! -104,-28 -70,-40! 70,-40! 104,-28 112,4! 0,36')); r('E', SB('-64,-22! -56,-90 -72,-196! 72,-196! 56,-90 64,-22! 0,-4')); r('E', SB('-104,-246! -64,-266 0,-272 64,-266 104,-246! 112,-210 82,-184! 0,-172 -82,-184! -112,-210')) }, 4)
+    bold(() => turnsB(0, -166, 62, 62, 2), 3) }); bold(() => gullB(418, 1208, .72), 3)
+  // a net laid out to dry: one long wall of net in three big folds, its head rope with the corks on top
+  { const top = pp('950,1246 1030,1180 1120,1164 1220,1196 1310,1136 1410,1100 1540,1130'), foot = pp('930,1440 1030,1476 1130,1440 1230,1486 1330,1446 1430,1484 1550,1446'), at1 = (l, u) => along(l, Math.max(0, Math.min(1, u))).p
+    const M = (u, w) => { const a = at1(top, u), e = at1(foot, u), o = Math.min(0, u) * 620; return [o + mix(a[0], e[0], w) - 26 * sin(w * 180) * cos(u * 1080), mix(a[1], e[1], w)] }, U = 8, W = 3, s = P([...each2(33, i => M(i / 32, 0)), ...each2(9, i => M(1, i / 8)), ...each2(33, i => M(1 - i / 32, 1)), ...each2(9, i => M(0, 1 - i / 8))])
+    bold(() => r('L', s), 4); within(s, () => { for (let i = -W; i <= U; i++) for (const q of [0, 1]) ink(O(each2(7, k => { const w = k / 6; return M((i + (q ? w : 1 - w) * W) / U, w) })), 5) }); ink(s, 7)
+    each(7, i => { const u = .06 + i * .143, { p, t } = along(top, u); at('cork', p[0], p[1], 1, Math.atan2(t[1], t[0]) * 57.3, () => bold(() => r('RYO'[i % 3], RR(-36, -22, 72, 44, 20)), 2)) }) }
+  at('coil', 742, 1402, .94, 0, () => { bold(() => { r('Y', E(0, 48, 144, 48)); r('S', E(0, 0, 144, 48)) }, 3); const tick = (a, y, p, q) => ink(L([[p * cos(a), y + p * .33 * sin(a)], [q * cos(a + 10), y + q * .33 * sin(a + 10)]]), 4); each(12, k => tick(k * 30, 0, 94, 126)); r('E', E(0, 0, 74, 21)); each(7, k => { const a = 30 + k * 18, x = 140 * cos(a), y = 48 * sin(a); ink(L([[x - 9, y + 38], [x + 7, y + 14]]), 4) }) })
 }),
 scene('beachday', 'Beach Day', () => {
-  bg('K'); sun(1270, 200, 100, 'Y', 12); land('U', '-10,470 1510,460'); waves('K', 640, 16, 110); waves('M', 750, 18, 130, -60); land('S', '-10,820 500,790 1510,850'); parasol(480, 1180, 1.35, -8, 'R', 'S'); at('towel', 760, 1290, 1, -4, () => { each(6, i => r(i % 2 ? 'Y' : 'U', P([[-280 + i * 100, -90], [-180 + i * 100, -90], [-200 + i * 110, 80], [-310 + i * 110, 80]]))) }); at('chair', 1130, 1080, 1.1, 0, () => { r('O', P('-150,0 70,0 230,-240 130,-260 10,-60 -150,-60')); ink(L('-120,0 -170,110'), 13); ink(L('60,0 130,110'), 13); ink(L('110,-60 0,110'), 13) }); at('ball', 1230, 1340, 1, 0, () => each(6, j => r('RYURYU'[j], SEC(0, 0, 0, 100, j * 60, j * 60 + 60)))); at('bucket', 230, 1370, 1, 0, () => { ink(O('-74,-110 0,-200 74,-110'), 10); r('R', P('-80,-120 80,-120 56,20 -56,20')); r('Y', STAR(0, -48, 40)) }); star(520, 1430, 60, 'O'); seashell(960, 1430, .8, -10, 'P', 'O'); boat(330, 460, .5, 'R', 'S', 'Y'); boat(800, 470, .4, 'O', 'M', 'R', -1)
+  // everything stands on one sand plane: horizon at 461, eye 1.5 m high
+  const v = cam(0, 1.5, 0, 0, 8, 1700, 750, 700), hy = 461
+  bg('K'); pen(4, () => { puff('S', 1290, 190, 330, [.1, .24, .3, .16]) }); r('U', Q(-10, hy, 1520, 400)); pen(4, () => { rips('1400,600,50 90,540,50') })
+  r('M', B('-20,640! 200,622 480,644 760,620 1040,642 1300,618 1520,638! 1520,800! -20,800!'), 5); r('S', B('-20,706! 300,688 750,702 1200,682 1520,710! 1520,1520! -20,1520!'))
+  farSail(1262, 520, .84, 'R', 'Y', 'U')
+  wader(1330, 890, 1.0); pen(4, () => { ink(O('1240,1000 1300,988 1360,1002'), 4); ink(O('90,900 160,886 230,902'), 4) })
+  // the parasol: its pole stands in a heap of sand behind the chair
+  at('parasol', 600, 440, 1, 7, () => { const X = 500, Y = 84, n = 5, rim = a => [X * cos(a), -Y * sin(a)], M = a => { const [x, y] = rim(a); return [cr([0, -330]), ...[20, 40, 60, 77].map(f => [x * sin(f), -330 * cos(f) * (1 - .15 * sin(a) * sin(2 * f)) + y * sin(f) ** 3]), cr([x, y])] }
+    bold(() => { r('S', E(0, 0, X, Y)); for (const a of [205, 228, 318, 338]) ink(L([[X * .2 * cos(a), -30 - Y * .2 * sin(a)], [X * .8 * cos(a), -Y * .78 * sin(a)]]), 4); r('B', P('-21,-40 21,-40 21,680 -21,680'))
+      each(n, i => { const a = 180 - i * 180 / n, b = 180 - (i + 1) * 180 / n, p = M(a), q = M(b); r('RSY'[i % 3], SB([...p, ...[.33, .66].map(u => { const [x, y] = rim(mix(a, b, u)); return [x, y] }), cr(q[5]), ...q.slice(1, 5).reverse()])) })
+      each(n, i => { const a = 180 - i * 180 / n, b = 180 - (i + 1) * 180 / n, [p, q] = [rim(a), rim(b)], w = q[0] - p[0]; r('RSY'[i % 3], [...SO([cr(p), rim(mix(a, b, .33)), rim(mix(a, b, .66)), cr(q)]), ['L', q[0], q[1] + 34], ['C', q[0] - w * .1, q[1] + 72, p[0] + w * .1, p[1] + 72, p[0], p[1] + 34], ['Z']]) }) ; r('R', E(0, -340, 22, 26)) }, 5) })
+  bold(() => r('S', SB('340,1150! 400,1096 470,1062 540,1064 610,1100 680,1156! 520,1182')), 1); ink(O('440,1130 500,1112 560,1128'), 4)
+  // the deck chair, seen from its side: the long frame runs from the foot in front up to the back, the short one from the knee
+  // down to the foot behind; they cross on a pin; the cloth hangs from the upper bar to the knee bar
+  const c = put3(v, .22, 0, 3.12, -35), w = .62, m = .055, top = [-.62, 1.14], foot = [.5, 0], front = [.6, .52], rear = [-.62, 0], bar = (a, b, q, col = 'B') => r(col, T([c(a), c(b)], [q, q]))
+  const S = (u, z) => { const { p } = along([top, [-.5, .84], [-.3, .53], [-.02, .36], [.3, .39], front], u); return c([p[0], p[1], z]) }
+  const cross = (() => { const a = foot[0] - top[0], b = foot[1] - top[1], e = front[0] - rear[0], f = front[1] - rear[1], t = ((rear[0] - top[0]) * f - (rear[1] - top[1]) * e) / (a * f - b * e); return [top[0] + a * t, top[1] + b * t] })()
+  bold(() => { bar([...rear, m], [...rear, w - m], 15); bar([...rear, w - m], [...front, w - m], 16); bar([...foot, w], [...top, w], 17)
+    bar([...foot, 0], [...foot, w], 15)
+    each(3, i => { const a = m + .02 + i * (w - 2 * m - .04) / 3, e = m + .02 + (i + 1) * (w - 2 * m - .04) / 3, l = each2(13, k => S(k / 12, a)), n = each2(13, k => S(k / 12, e)); r('UYU'[i], SB([cr(l[0]), ...l.slice(1, -1), cr(l[12]), cr(n[12]), ...n.slice(1, -1).reverse(), cr(n[0])])) })
+    bar([...top, -.03], [...top, w + .03], 17); bar([...front, m - .03], [...front, w - m + .03], 17)
+    bar([...rear, m], [...front, m], 18); bar([...foot, 0], [...top, 0], 20) }, 4)
+  { const [x, y] = c([...cross, 0]); dot(x, y, 9) }
+  // each foot has sunk in a little
+  for (const p of [[...foot, w], [...rear, m], [...foot, 0]]) { const [x, y] = c(p); r('S', SB([cr([x - 66, y + 22]), [x - 30, y - 4], [x + 4, y - 10], [x + 36, y - 2], cr([x + 70, y + 20]), [x, y + 36]]), 5) }
+  // the towel lies flat on the sand, bag and ball on its near corner
+  { const g = (x, z) => v([x, 0, z]), t = (a, b) => { const x = mix(-.62, .62, a) + b * .12, z = mix(2.46, 2.86, b) - .08 * a; const [p, q] = g(x, z); return [p, q + 7 * Math.sin(a * 9 + b * 2)] }, e = (b, n = 14) => each2(n + 1, i => t(i / n, b)), s = SB([cr(t(0, 0)), ...e(0).slice(1, -1), cr(t(1, 0)), cr(t(1, 1)), ...e(1).slice(1, -1).reverse(), cr(t(0, 1))])
+    for (const a of [0, 1]) each(9, i => { const [x, y] = t(a, (i + .5) / 9); ink(L([[x, y], [x + (a ? 34 : -34), y + (i % 2 ? 5 : -1)]]), 5) })
+    bold(() => { r('S', s); within(s, () => { for (const [a, h, k] of [[.2, .3, 'P'], [.36, .46, 'Y'], [.55, .65, 'P'], [.72, .82, 'Y']]) r(k, P([t(a, -.1), t(h, -.1), t(h, 1.1), t(a, 1.1)])) }) }, 4); ink(s) }
+  bold(() => { beachbag(196, 1330, 1.12); ball(392, 1330, 104, -20, 'RYUS') }, 4)
+  at('pail', 0, 0, 1, 0, () => bold(() => { pail(1326, 1446, .86, 0, 'R', 'Y') }, 4))
 }),
 scene('beachhuts', 'Row of Beach Huts', () => {
-  bg('K'); cloud(260, 170, 1, 'S'); cloud(1150, 130, .8, 'S'); r('G', Q(-10, 520, 1520, 200)); each(5, i => { const x = 150 + i * 300, c = 'RYLOU'[i], c2 = 'SMSKP'[i]; at('hut', x, 1060, 1, 0, () => { each(6, k => r(k % 2 ? c2 : c, Q(-126 + k * 42, -430, 42, 430))); r(c2, P('-126,-430 0,-590 126,-430')); r(c, P('-150,-410 0,-610 150,-410 120,-390 0,-556 -120,-390')); r(c2, Q(-60, -300, 120, 300)); r('Y', E(0, -450, 28)); r('K', Q(-34, -260, 68, 70)); each(3, k => r('B', Q(-90 + k * 10, k * 26, 180 - k * 20, 26))) }) }); land('S', '-10,1140 700,1120 1510,1150'); land('M', '-10,1390 400,1360 900,1400 1510,1370'); bunting(0, 330, 1500, 330, 12, 30, 'RYUO'); each(4, i => seashell(230 + i * 340, 1270, .7, i * 14 - 20, 'P', 'Y'))
+  // three huts seen straight from the front, in one perspective; each has its own boards, door and things
+  const v = cam(0, 4.2, 0, 0, 8.6, 3050, 750, 690), row = put3(v, -3.21, 0, 15.2)
+  bg('K'); pen(4, () => puff('S', 1130, 150, 360, [.1, .24, .3, .26, .14]))
+  r('U', Q(-10, 625, 1520, 200)); pen(4, () => land('G', '-10,525 300,445 700,505 1100,455 1510,515', 660)); r('S', B('-20,815! 400,805 900,785 1520,775! 1520,1520! -20,1520!'))
+  const hut = (x, c, c2, c3, k) => { const W = 1.75, D = 2.3, H = 1.95, R = .85, y = .4, F = on(row, [x, y, 0]), top = y + H, face = (col, ...q) => { if (turnOf(q.map(row)) > 0) r(col, P3(row, ...q)) }
+    // legs, deck, then the house
+    bold(() => { for (const z of [D - .1, -.78]) for (const a of [0, W - .14]) box(row, ['B', 'B', 'B'], x + a, 0, z, .14, y, .14)
+      // the platform runs on under the whole house
+      box(row, ['S', 'O', 'Y'], x - .1, y - .15, -.85, W + .2, .15, D + .95)
+      for (const [e, s] of [[x, 0], [x + W, 1]]) { const q = [[e, y, D], [e, top, D], [e, top, 0], [e, y, 0]]; if (s) q.reverse(); if (turnOf(q.map(row)) > 0) { r(c2, P3(row, ...q)); each(5, i => ink(L3(row, [e, y + H * (i + 1) / 6, 0], [e, y + H * (i + 1) / 6, D]), 4)) } }
+      const front = F(P([[0, 0], [0, -H], [W / 2, -H - R], [W, -H], [W, 0]])); r(c, front)
+      within(front, () => { if (k === 0) each(7, i => r(i % 2 ? c2 : c, F(Q(i * W / 7, -4, W / 7, 4)))); if (k === 1) each(9, i => r(i % 2 ? c2 : c, F(Q(0, -(i + 1) * .33, W, .33)))); if (k === 2) { each(6, i => ink(F(L([[(i + 1) * W / 7, 0], [(i + 1) * W / 7, -4]])), 4)); r(c2, F(P([[0, -H], [W, -H], [W, -4], [0, -4]]))) } })
+      face(c3, [x - .14, top - .1, -.14], [x - .14, top - .1, D], [x + W / 2, top + R + .06, D], [x + W / 2, top + R + .06, -.14]); face(c3, [x + W / 2, top + R + .06, -.14], [x + W / 2, top + R + .06, D], [x + W + .14, top - .1, D], [x + W + .14, top - .1, -.14])
+      r('S', on(row, [x, y, -.14])(P([[-.16, -H + .1], [W / 2, -H - R - .1], [W + .16, -H + .1], [W + .16, -H + .3], [W / 2, -H - R + .16], [-.16, -H + .3]])))
+      }, 4)
+    // doors and trimmings
+    if (k === 0) { r('S', F(Q(.44, -1.72, .87, 1.72))); r(c3, F(Q(.53, -1.63, .69, 1.63))); r('Y', F(E(.875, -1.22, .22, .22))); r('K', F(E(.875, -1.22, .14, .14))); ink(F(L('.53,-.78 1.22,-.78')), 5); each(2, i => ink(F(L([[.76 + i * .23, -.68], [.76 + i * .23, -.1]])), 4)); dot(...F(E(1.13, -.86, 0, 0))[0].slice(1), 6)
+      r('Y', F(E(.875, -2.36, .15, .15))); words('1', 0, 0, .19, 5, s => F(s.map(([o, ...q]) => [o, ...q.map((n, i) => i % 2 ? n - 2.455 : n + .82)]))) }
+    if (k === 1) { r('S', F(Q(.42, -1.72, .91, 1.72))); r(c3, F(Q(.52, -1.62, .71, 1.62))); r('Y', F(Q(.62, -1.46, .51, .5))); ink(F(L('.875,-1.46 .875,-.96')), 5); ink(F(L('.62,-1.21 1.13,-1.21')), 5); r('Y', F(Q(.62, -.72, .51, .5))); r('R', F(SB('.875,-2.16! .72,-2.34 .76,-2.46 .875,-2.4! .99,-2.46 1.03,-2.34'))) }
+    if (k === 2) { r('E', F(Q(.42, -1.74, .91, 1.74))); for (const s of [0, 1]) { const m = q => F(q.map(([o, ...n]) => [o, ...n.map((a, i) => i % 2 ? a : s ? 1.75 - a : a)])); r('P', m(B('.42,-1.74! .87,-1.74! .84,-1.4 .7,-1.1 .56,-.96! .62,-.5 .64,-.06! .42,-.06!'))); r('S', m(Q(.42, -1.0, .17, .12))) } for (const s of [0, 1]) { const a = x + (s ? 1.33 : .42), e = x + (s ? 1.7 : .05); r(c3, P3(row, [a, y, 0], [a, y + 1.74, 0], [e, y + 1.74, -.3], [e, y, -.3])) } each(6, i => r(i % 2 ? 'S' : 'R', F(SEC(W / 2, -2.27, .1, .25, i * 60, i * 60 + 60)))) }
+    // two steps lead up to the door
+    bold(() => { box(row, ['O', 'O', 'S'], x + .36 + (2.335 - x) * .04, 0, -1.75, 1.03, .2, .92) }, 2) }
+  hut(4.67, 'M', 'S', 'R', 1); hut(0, 'R', 'S', 'U', 0); hut(2.335, 'Y', 'O', 'U', 2)
+  // the bunting hangs from poles on the gables, clear of the roofs
+  const g = [0, 2.335, 4.67].map(x => row([x + .875, 3.28, -.14])), tp = g.map(([x, y], i) => [x, y - [130, 104, 130][i]]); each(3, i => { ink(L([g[i], tp[i]]), 9); r('Y', E(tp[i][0], tp[i][1] - 12, 20), 5) })
+  const bunt = (a, b, n, sag, cs) => { const f = t => [mix(a[0], b[0], t), mix(a[1], b[1], t) + 4 * sag * t * (1 - t)]; ink(O(each2(9, i => f(i / 8))), 5); each(n, i => { const p = f((i + .14) / n), q = f((i + .86) / n); r(cs[i % cs.length], P([p, q, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 66]]), 5) }) }
+  bunt([-20, 110], tp[0], 3, 40, 'YUR'); bunt(tp[0], tp[1], 5, 60, 'RYU'); bunt(tp[1], tp[2], 5, 60, 'URY'); bunt(tp[2], [1520, 110], 3, 40, 'YUR')
+  // on the sand: a towel spread out with the flip-flops kicked off on it, a full basket, a ball, and the pinwheel stuck in beside them
+  const towel = P('330,1336 760,1306 892,1450 392,1486'), M = (u, w) => [mix(mix(330, 760, u), mix(392, 892, u), w), mix(mix(1336, 1306, u), mix(1486, 1450, u), w)]
+  each(9, i => { const a = M(1, (i + .5) / 9), b = M(0, (i + .5) / 9); ink(L([a, [a[0] + 26, a[1] - 1]]), 5); ink(L([b, [b[0] - 26, b[1] + 1]]), 5) })
+  bold(() => r('S', towel), 4); within(towel, () => { for (const [a, b, c] of [[.09, .24, 'R'], [.76, .91, 'U']]) r(c, P([M(a, -.1), M(b, -.1), M(b, 1.1), M(a, 1.1)])) }); ink(towel)
+  bold(() => { solesB(612, 1392, 1.02, 'P', 'Y') }, 3)
+  bold(() => { ballB(424, 1284, 98, 'RYUSRY'); hamper(232, 1430, 1.12) }, 4)
+  millB(990, 1452, .82, 'R', 'Y')
+  bold(() => { scallop(1330, 1446, 1, 12, 'P', 'S', 5); starfish(1216, 1380, 78, -14, 'O') }, 3)
+  pen(4, () => { ink(O('600,1222 670,1208 740,1218'), 4); ink(O('1340,1226 1400,1214 1460,1224'), 4) })
 }),
 scene('oldpier', 'The Old Pier', () => {
-  bg('O'); r('Y', E(330, 470, 220)); each(3, i => glint('P', [900, 1240, 640][i], [180, 330, 90][i], 250, 26)); land('U', '-10,700 1510,690'); each(6, i => glint('L', [230, 480, 200, 520, 330, 160][i], [780, 860, 950, 1060, 1200, 1390][i], [160, 130, 120, 170, 200, 130][i], 20)); r('B', P('560,730 1510,480 1510,560 600,790')); each(6, i => { const x = 640 + i * 150, y = 770 - i * 42; r(i % 2 ? 'B' : 'E', P([[x, y], [x + 40 + i * 4, y - 10], [x + 40 + i * 4, 1010 + i * 90], [x, 1010 + i * 90]])) }); at('pavilion', 1080, 610, 1, -15, () => { r('S', Q(-170, -200, 340, 200)); r('R', B('-210,-190! -160,-300 0,-330 160,-300 210,-190!')); each(4, i => r('U', ARCH(-140 + i * 74, -160, 52, 110))); r('Y', E(0, -350, 26)); r('R', B('-50,-320! 0,-400 50,-320!')) }); each(3, i => { ink(L([[660 + i * 90, 740 - i * 24], [660 + i * 90, 570 - i * 24]]), 9); r('Y', E(660 + i * 90, 556 - i * 24, 27)) }); waves('U', 1310, 18, 130, -20); waves('L', 1420, 16, 130); birds(560, 330, 1.2)
+  // an old pleasure pier: a level deck on timber legs that stand in the sea, seen from the beach beside it
+  const v = cam(0, 1.7, 0, 0, -2, 2280, 622, 1010), p = put3(v, 6.4, 0, 16.4, 124), D = 2.9, X = 14.4, y = D + .5
+  bg('O'); pen(4, () => { r('Y', E(250, 560, 150)); land('L', '-10,980 90,930 240,945 400,1010 500,1130', 1200); puff('P', 280, 740, 360, [.1, .2, .3, .22, .1]); puff('P', 250, 240, 420, [.1, .22, .3, .2, .1]) })
+  const hy = v([0, 0, 9000])[1]; r('U', Q(-10, hy, 1520, 900)); pen(4, () => rips('440,1130,36 400,1196,36'))
+  const leg = (x, z, wet = true, c = 'B') => { const a = p([x, -.05, z]), b = p([x, D, z]), q = .24 * Math.abs(p([x, 1, z + 1])[0] - p([x, 1, z])[0]) + 12; r(c, P([[b[0] - q, b[1]], [b[0] + q, b[1]], [a[0] + q, a[1]], [a[0] - q, a[1]]])); if (wet) ink(O([[a[0] - q - 34, a[1] - 6], [a[0] - q, a[1] + 8], [a[0] + q, a[1] + 8], [a[0] + q + 34, a[1] - 6]]), 5); if (wet) ink(O([[a[0] - q - 14, a[1] + 22], [a[0], a[1] + 28], [a[0] + q + 14, a[1] + 22]]), 4) }
+  // the pavilion on the pier head: arcades on both sides, under a steep hipped roof of tiles
+  const x0 = 6.4, x1 = 13.2, N = [13.4, 10.2, 7.0], zf = -.2, zb = -5.0, h = 3.1, e = y + h, F = on(p, [x0, y, zf]), G = on(p, [x0, y, zf], [0, 0, -1]), cx = (x0 + x1) / 2, cz = (zf + zb) / 2
+  bold(() => { r('S', P3(p, [x0, y, zf], [x0, e, zf], [x1, e, zf], [x1, y, zf])); r('Y', P3(p, [x0, y, zf], [x0, e, zf], [x0, e, zb], [x0, y, zb]))
+    const arch = (f, a, q, c) => { r(c, f(ARCH(a, -2.5, q, 2.5))); ink(f(L([[a, -.75], [a + q, -.75]])), 5); ink(f(L([[a + q / 2, -.75], [a + q / 2, -2.38]])), 5); ink(f(L([[a, -1.6], [a + q, -1.6]])), 5) }
+    each(3, i => arch(F, .5 + i * 2.08, 1.62, 'U')); each(2, i => arch(G, .55 + i * 2.1, 1.6, 'U'))
+    // the roof: two faces that meet in the hip at the near corner and run up to the foot of the turret
+    const o = .42, t = 3.0, d = .82, A = [x1 + o, e, zf + o], C = [x0 - o, e, zf + o], K = [x0 - o, e, zb - o], a2 = [cx + d, e + t, cz + d], c2 = [cx - d, e + t, cz + d], k2 = [cx - d, e + t, cz - d], up = (P, Q, u) => [0, 1, 2].map(i => mix(P[i], Q[i], u))
+    const tiles = (P, P2, Q, Q2, c, n) => { const s = P3(p, P, P2, Q2, Q), R = 5; r(c, s); within(s, () => { for (let i = 1; i < R; i++) ink(L3(p, up(P, P2, i / R), up(Q, Q2, i / R)), 5); each(R, i => each(n, k => { const q = (k + (i % 2 ? .75 : .25)) / n; ink(L3(p, up(up(P, P2, i / R), up(Q, Q2, i / R), q), up(up(P, P2, (i + 1) / R), up(Q, Q2, (i + 1) / R), q)), 4) })) }) }
+    tiles(A, a2, C, c2, 'R', 5); tiles(C, c2, K, k2, 'R', 4)
+    for (const [P, Q] of [[A, C], [C, K]]) r('O', P3(p, [P[0], e - .34, P[2]], P, Q, [Q[0], e - .34, Q[2]]))
+    // the turret stands square on the top of the roof, under a bell-shaped cap
+    const y2 = e + t, dr = d, th = 1.0, W = (P, Q) => { r(P === 0 ? 'S' : 'Y', P3(p, ...Q)) }; W(0, [[cx + dr, y2, cz + dr], [cx + dr, y2 + th, cz + dr], [cx - dr, y2 + th, cz + dr], [cx - dr, y2, cz + dr]]); W(1, [[cx - dr, y2, cz + dr], [cx - dr, y2 + th, cz + dr], [cx - dr, y2 + th, cz - dr], [cx - dr, y2, cz - dr]])
+    const l = p([cx + dr, y2 + th, cz + dr]), m1 = p([cx - dr, y2 + th, cz + dr]), rr = p([cx - dr, y2 + th, cz - dr]), g = 16, top = [(l[0] + rr[0]) / 2, m1[1] - 165], B1 = [l[0] - g, l[1] + 4], B2 = [m1[0], m1[1] + 10], B3 = [rr[0] + g, rr[1] + 4], side = (b, k) => [cr(b), [b[0] + (top[0] - b[0]) * .12 + k, b[1] - 46], [b[0] + (top[0] - b[0]) * .62, b[1] - 104]]
+    const s1 = side(B1, -8), s3 = side(B3, 8), s2 = [cr(B2), [B2[0] + (top[0] - B2[0]) * .1, B2[1] - 60], [B2[0] + (top[0] - B2[0]) * .6, B2[1] - 122]]; r('U', SB([...s1, cr(top), ...s2.slice(1).reverse(), cr(B2)])); r('U', SB([...s2, cr(top), ...s3.slice(1).reverse(), cr(B3)])); ink(L([top, [top[0], top[1] - 96]]), 9); r('Y', SB([cr([top[0] + 4, top[1] - 94]), [top[0] + 44, top[1] - 106], cr([top[0] + 104, top[1] - 86]), cr([top[0] + 98, top[1] - 32]), [top[0] + 44, top[1] - 54], cr([top[0] + 4, top[1] - 38])])) }, 4)
+  const zg = -1.7, xg = x0 - .5
+  // the pier head: its deck runs round the pavilion on timber legs with cross-braces
+  N.forEach((x, i) => { if (i) { const a = N[i - 1]; for (const [s, e] of [[.7, 2.5], [2.5, .7]]) ink(L3(p, [a - .25, s, .06], [x + .25, e, .06]), 8) } })
+  bold(() => { r('S', P3(p, [x0 - .5, D, 0], [x0 - .5, y, 0], [x0 - .5, y, zg], [x0 - .5, D, zg])); for (const x of N) leg(x, 0, false); r('S', P3(p, [x0 - .5, D, 0], [x0 - .5, y, 0], [X, y, 0], [X, D, 0])) }, 4); for (let x = 7.6; x < X; x += 1.5) ink(L3(p, [x, D + .06, 0], [x, y - .06, 0]), 4)
+  // the gangway to the shore comes from its side
+  for (const [s, e] of [[.7, 2.5], [2.5, .7]]) ink(L3(p, [3.9, s, zg], [1.1, e, zg]), 8); bold(() => { for (const x of [4.2, -.6]) leg(x, zg); r('S', P3(p, [-6, D, zg], [-6, y, zg], [xg, y, zg], [xg, D, zg])) }, 4); for (let x = -4; x < 5.6; x += 1.5) ink(L3(p, [x, D + .06, zg], [x, y - .06, zg]), 4)
+  bold(() => { r('M', P3(p, [-6, y, zg], [-6, y + 1, zg], [xg, y + 1, zg], [xg, y, zg])) }, 3)
+  { const [lx, ly] = p([xg - 3.5, y + .04, zg]); at('lamp', lx, ly, 1.12, 0, () => bold(() => { r('G', SB('-26,0! -22,-26! -16,-40 -14,-260! 14,-260! 16,-40 22,-26! 26,0!')); r('Y', P('-34,-260 34,-260 52,-358 -52,-358')); r('G', P('-66,-358 66,-358 24,-402 -24,-402')); r('G', SB('-24,-402! -18,-426 0,-436 18,-426 24,-402!')) }, 3)); for (const s of [-1, 1]) ink(L([[lx + s * 13, ly - 296], [lx + s * 18, ly - 398]]), 5) }
+  bold(() => { each(16, i => i !== 6 && ink(L3(p, [xg - .5 - i * .5, y, zg], [xg - .5 - i * .5, y + .9, zg]), 6)); r('S', P3(p, [-6, y + .86, zg], [-6, y + 1.08, zg], [xg, y + 1.08, zg], [xg, y + .86, zg])) }, 3)
+  // a rowing boat lies moored to the front leg
+  { const bt = put3(v, .96, 0, 14.2, 168), q = hull(bt, { L: 3.7, B: .68, tb: .7, H: .68, up: .28, back: .08, rake: .3, w: -.12, vee: .9 }), bow = bt(q.S(1, 1, 1)), lg = p([N[0], 1.5, 0])
+    ink(SO([bow, [mix(bow[0], lg[0], .5), mix(bow[1], lg[1], .5) + 14], lg]), 6); ink(L([[lg[0] - 32, lg[1] - 4], [lg[0] + 32, lg[1]]]), 9)
+    bold(() => { r('S', q.deck()); r('R', q.strip(0, .6, 1)); r('S', q.strip(.6, 1, 1)) }, 4)
+    lap('U', q.edge(.1, 1), 110, 18, 12, 2) }
+  pen(4, () => rips('1330,1330,40 420,1370,40')); r('S', B('-20,1420! 260,1396 560,1420 900,1398 1240,1424 1520,1400! 1520,1520! -20,1520!'))
+  bold(() => { post(96, 1530, 128, 170); post(262, 1530, 120, 232); gullA(262, 1306, .98, -1) }, 3)
+  pebble(640, 1476, 120, 0, 'Y'); pebble(760, 1480, 90, 2, 'P'); pebble(1230, 1474, 104, 1, 'Y'); pen(4, () => ink(O('900,1470 970,1458 1040,1472'), 4))
 }),
 scene('regatta', 'Sailing Regatta', () => {
-  bg('M'); cloud(250, 170, 1, 'S'); cloud(1230, 220, .8, 'S', 1); land('G', '-10,620 500,560 1000,600 1510,540'); land('U', '-10,680 1510,670'); const yacht = (x, y, k, a, c, c2, c3, f) => at('yacht', x, y, [k * f, k], a * f, () => { ink(L('0,0 0,-640'), 11); each(4, i => { const w = t => 270 * (1 - t) ** .8, a0 = i / 4, b = (i + 1) / 4; r(i % 2 ? c2 : c, B([[14, -60 - a0 * 560], [w(a0) + 14, -60 - a0 * 560], [w(b) + 14, -60 - b * 560], [14, -60 - b * 560]].map(p => Object.assign(p, { corner: true })))) }); r(c3, B('-14,-560! -90,-300 -230,-60! -14,-60!')); r('B', B('-250,-30! 290,-30! 210,70! -170,70!')); r('S', Q(-60, -30, .1, .1)) }); yacht(1060, 860, .75, 8, 'O', 'S', 'R', 1); yacht(480, 980, 1.05, -8, 'R', 'Y', 'S', 1); yacht(1120, 1320, .95, 10, 'L', 'P', 'Y', -1); waves('K', 1130, 20, 120); waves('U', 1300, 20, 120, -100); waves('K', 1430, 16, 120); at('buoy', 180, 1290, 1, -8, () => { r('R', P('-70,0 -40,-150 40,-150 70,0')); r('S', P('-58,-60 -48,-108 48,-108 58,-60')); r('Y', E(0, -180, 30)) })
+  // three yachts run before the wind towards us, spinnakers full; the crew sits aft behind the sails. Eye 3 m, horizon at 820
+  bg('K'); pen(4, () => { r('Y', E(1270, 230, 92)); puff('S', 220, 250, 330, [.12, .3, .4, .22]); land('G', '-10,800 120,756 300,776 470,740 640,790 760,816', 840) })
+  r('U', Q(-10, 820, 1520, 700))
+  const yacht = (v, c, c2, w, main) => {
+    const b = put3(cam(0, 3, 0, 0, 0, 2000, 750, 820), .35, 0, 17.4, 212), h = hull(b, { L: 8.6, B: 1.5, tb: .74, H: 1.15, up: .45, back: .04, rake: .9, tr: -.25, lift: .6, w: -.25, full: 2, vee: 1 })
+    const top = b([.5, 9.2, 0]), foot = b([.5, 1.3, 0]), goose = b([.5, 2.35, 0]), end = b([-1.7, 2.45, 3.1]), stem = b(h.S(1, 1, 1))
+    const hd = [top[0] - 40, top[1] + 40], lf = [hd, [440, 236], [306, 440], [270, 670], [330, 880]], rt = [hd, [842, 280], [920, 480], [944, 700], [900, 944]]
+    // the deck with the low cabin, the mast on it, the forestay
+    ink(L([stem, top]), 5)
+    bold(() => { r('S', h.deck())
+      const z = .85, y = 1.12; r('S', P3(b, [2.0, y, -z * .6], [1.35, y + .62, -z * .6], [1.35, y + .62, z * .6], [2.0, y, z * .6])); r('S', P3(b, [2.0, y, z * .6], [1.35, y + .62, z * .6], [-1.9, y + .55, z], [-1.9, y - .3, z])); r('Y', P3(b, [1.35, y + .62, -z * .6], [1.35, y + .62, z * .6], [-1.9, y + .55, z], [-1.9, y + .55, -z])) }, w - 1)
+    if (main) { const f = on(b, [.95, 1.63, .57], [-1, -.02, .087]); each(3, i => r('K', f(RR(i * .92, 0, .62, .25, .1)), 5)) }
+    if (main) bold(() => r('B', P([[foot[0] - 17, 700], [foot[0] + 17, 700], [foot[0] + 17, foot[1] - 44], [foot[0] - 17, foot[1] - 44]])), w - 1); else { ink(L([[foot[0], 700], foot]), 8); for (const x of [lf[4], rt[4]]) ink(L([x, x === lf[4] ? foot : b(h.S(.2, 1, 1))]), 4) }
+    // the mainsail, let right out to our side, hides the cockpit
+    bold(() => { const a = [top[0] + 1, top[1]], z = [end[0], end[1] - 14], lx = z[0] - a[0], ly = z[1] - a[1], ll = Math.hypot(lx, ly), le = each2(13, i => { const t = i / 12, q = 76 * (4 * t * (1 - t)) ** .9; return [a[0] + lx * t + ly / ll * q, a[1] + ly * t - lx / ll * q] })
+      const m = P([...le, [mix(goose[0], z[0], .6), z[1] + 12], [goose[0] + 8, goose[1] - 12]])
+      r('S', m); within(m, () => { const g = (t0, t1, q) => { const f = t => mix(top[1], goose[1], t); r(q, P([[600, f(t0) - 20], [1400, f(t0) + 60], [1400, f(t1) + 60], [600, f(t1) - 20]])) }; g(.3, .42, c); g(.74, .86, c2) }); ink(m)
+      }, w); ink(L([[goose[0] + (main ? 32 : 0), goose[1]], [end[0] + 16, end[1]]]), main ? 18 : 9); ink(L([[top[0], top[1] + 70], [top[0], top[1] - 40]]), main ? 9 : 6)
+    // the near side of the hull
+    bold(() => { if (main) { r(c2, h.strip(0, .34, 1)); r(c, h.strip(.34, .8, 1)); r('S', h.strip(.8, 1, 1)) } else r(c, h.strip(0, 1, 1)) }, w)
+    // pole and sheet hold the two lower corners of the spinnaker
+    if (main) { ink(L([[foot[0] - 24, foot[1] - 78], [lf[4][0], lf[4][1] + 4]]), 11); const q = b(h.S(.16, 1, 1)); ink(O([[900, 944], [mix(900, q[0], .5), mix(944, q[1], .5) + 10], q]), 5) }
+    // the spinnaker: seams run from the head to the foot, bands across; u from its left edge to its right, t from head to foot
+    const curveOf = l => { const q = SO(l), out = [l[0]]; for (const [o, ...a] of q.slice(1)) { const p = out.at(-1); each(12, i => { const t = (i + 1) / 12, s = 1 - t; out.push([0, 1].map(k => s ** 3 * p[k] + 3 * s * s * t * a[k] + 3 * s * t * t * a[2 + k] + t ** 3 * a[4 + k])) }) } return out }
+    const LF = curveOf(lf), RT = curveOf(rt), at2 = (u, t) => { const a = along(LF, t).p, b = along(RT, t).p, bow = 4 * u * (1 - u); return [mix(a[0], b[0], u), mix(a[1], b[1], u) - bow * (t < .5 ? 10 : 10 + 120 * (t - .5))] }
+    const cell = (q, u0, u1, t0, t1) => r(q, P([...each2(17, i => at2(u0, mix(t0, t1, i / 16))), ...each2(9, i => at2(mix(u0, u1, i / 8), t1)), ...each2(17, i => at2(u1, mix(t1, t0, i / 16))), ...(t0 > 0 ? each2(9, i => at2(mix(u1, u0, i / 8), t0)) : [])]))
+    bold(() => v(cell), w + 1)
+    return { b, h, at2 } }
+  // the pack behind
+  const far = (x, k, f, c, c2, sail) => at('far', x, 820 * (1 - k), [k * f, k], 0, () => pen(4, () => yacht(sail, c, c2, 2)))
+  const hoops = cs => cell => [...cs].forEach((c, i) => cell(c, 0, 1, i / cs.length, (i + 1) / cs.length))
+  const near = cell => { each(5, i => cell('RYSYR'[i], i / 5, (i + 1) / 5, 0, .5)); cell('U', 0, 1, .5, .64); each(5, i => cell('RYSYR'[i], i / 5, (i + 1) / 5, .64, 1)) ; }
+  far(-45, .28, 1, 'G', 'S', hoops('OSO')); far(1010, .38, 1, 'L', 'O', cell => each(4, i => cell('LSOL'[i], i / 4, (i + 1) / 4, 0, 1)))
+  { const c = crests(7, 20); chop('U', 990, c, 1510, 18, 5) }
+  const { h } = yacht(near, 'R', 'U', 6, true)
+  r('Y', STAR(612, 500, 47)); lap('U', h.edge(.34, 1), 130, 20, 12, 12)
+  chop('K', 1290, crests(5, 36), 1510, 34)
+  at('mark', 1262, 1420, .85, 6, () => bold(() => { ink(L('0,-400 0,-200'), 12); r('L', SB('6,-392! 70,-410 150,-376! 146,-290! 70,-322 6,-300!')); const s = SB('-96,30! -88,-60 -60,-160 -24,-214! 24,-214! 60,-160 88,-60 96,30! 0,64'); r('O', s); within(s, () => r('S', SB('-120,-70! 0,-44 120,-70! 120,-140! 0,-114 -120,-140!'))); ink(s) }, 4))
+  pen(4, () => rips('360,1222,60 1000,1222,56 640,1372,60'))
+  chop('U', 1424, crests(4, 34, .4), 1510, 30)
 }),
 scene('rowboat', 'Rowboat at Rest', () => {
-  bg('P'); r('Y', E(1100, 380, 190)); land('L', '-10,620 400,540 800,600 1510,530'); land('K', '-10,690 1510,680'); each(4, i => glint('U', [300, 1190, 700, 1010][i], [760, 800, 860, 730][i], 190, 18)); land('S', '-10,980 500,900 1000,930 1510,880'); at('dinghy', 720, 1120, 1.35, -7, () => { r('R', B('-430,-140! -200,-60 200,-60 440,-170! 400,40 270,150! -260,150! -390,40')); r('B', B('-430,-140! -200,-200 200,-210 440,-170! 200,-60 -200,-60')); each(3, i => r('S', P([[-240 + i * 170, -158], [-190 + i * 170, -164], [-170 + i * 170, -84], [-226 + i * 170, -84]]))); r('Y', B('-418,-70! -200,10 200,10 424,-96! 412,-40! 200,60 -200,60 -404,-12!')); ink(O('-390,60 0,110 380,40'), 6); r('O', P('-120,-190 380,-330 390,-296 -110,-150')); r('O', PET(380, -314, -16, -10, 180, 80)) }); each(5, i => blades(70 + i * 90, 1480 - i % 2 * 30, 260, 4, 'G', 'Y', 60)); each(4, i => stone(700 + i * 210, 1450 + i % 2 * 30, 170, 90, i % 2 ? 'E' : 'L')); star(1330, 1180, 70, 'O'); seashell(1140, 1360, .8, 10, 'P', 'S'); birds(330, 260, 1.2, 4)
+  const v = cam(0, 2.7, 0, 0, 23, 2000, 790, 850), b = put3(v, .06, 0, 5, 42, -6), h = hull(b, { L: 3.3, B: .84, tb: .7, H: .58, up: .34, back: .08, rake: .36, tr: .16, lift: .1, flat: .5 })
+  bg('K'); r('U', Q(-10, 100, 1520, 420)); pen(4, () => { r('G', B('-20,102! -20,40 90,20 190,44 300,60 400,102!')); rips('190,170,70 760,160,60 1290,170,70 430,235,90') })
+  r('M', B('-20,300! 200,270 420,320 700,270 960,290 1200,240 1520,270! 1520,520! -20,520!')); r('S', B('-20,350! 200,314 420,366 700,310 960,336 1200,280 1520,314! 1520,1520! -20,1520!'))
+  pen(4, () => r('Y', SB([[40, 1100], [420, 1000], [900, 1080], [1200, 700], [1330, 720], [1260, 960], [860, 1290], [330, 1370]])))
+  // the painter: from the ring on her stem to the anchor's ring, where a round turn holds it
+  const [px, py] = b(h.S(.985, .8, -1)), way = [[px, py], [px + 80, py + 12], [px + 154, py + 56], [1420, 806], [1404, 884], [1340, 930]]
+  bold(() => {
+    r('R', h.strip(0, 1, 1)); r('B', h.deck()); within(h.deck(.08), () => {
+      r('O', h.strip(.3, 1, 1)); r('S', h.floor(.36))
+      for (const u of [.16, .34, .56, .7, .84]) { const l = [1, .8, .6, .42].map(t => b(h.S(u, t, 1, .02))), m = [1, .8, .6, .42].map(t => b(h.S(u + .035, t, 1, .02))); r('Y', B([cr(l[0]), l[1], l[2], cr(l[3]), cr(m[3]), m[2], m[1], cr(m[0])]), 4) }
+      for (const z of [-.3, -.1, .1, .3]) ink(L3(b, [-1.6, .2, z], [1.4, .2, z * .5]), 4); ink(h.line(.74, 1, .02, .97, .04), 6); h.seat('Y', 'R', .03, .16, .74, .09, 0); h.seat('Y', 'R', .4, .11, .74, .09, 0); h.seat('Y', 'R', .74, .1, .76, .09, 0) })
+    r('S', h.rail(1, .13)); for (const [a, e, c] of [[0, .3, 'U'], [.3, .53, 'R'], [.53, .76, 'O'], [.76, 1, 'R']]) r(c, h.strip(a, e, -1))
+    r('S', h.rail(-1, .14)); for (const [a, e, c] of [[0, .5, 'U'], [.5, 1, 'R']]) r(c, h.transom(a, e))
+  }, 5)
+  // one oar lies in its rowlock on the near rail; the blade rests on the sand, half under it
+  { const g = b(h.S(.3, 1, -1, .05)), a = [g[0] - 168, g[1] - 400], d = [g[0] - a[0], g[1] - a[1]], n = Math.hypot(...d), u = [d[0] / n, d[1] / n], at1 = (q, s) => [g[0] + u[0] * q - u[1] * s, g[1] + u[1] * q + u[0] * s], tip = at1(440, 0)
+    r('Y', SB([at1(250, 74), at1(350, 86), at1(470, 76), at1(500, 10), at1(430, -70), at1(330, -66), at1(250, -30)]), 4)
+    bold(() => { r('S', P([at1(-n, -15), at1(-n, 15), at1(250, 19), at1(250, -19)])); r('B', SB([cr(at1(-n - 8, -16)), at1(-n - 16, 0), cr(at1(-n - 8, 16)), cr(at1(-n + 84, 17)), cr(at1(-n + 84, -17))])); const f = SB([cr(at1(210, -19)), at1(270, -50), at1(350, -62), cr(at1(470, -58)), at1(482, 0), cr(at1(470, 58)), at1(350, 62), at1(270, 50), cr(at1(210, 19))]); r('R', f); within(f, () => r('S', P([at1(340, -90), at1(340, 90), at1(390, 90), at1(390, -90)]))); ink(f) }, 3); ink(L([at1(236, 0), at1(326, 0)]), 4)
+    r('S', SB([cr([tip[0] - 128, tip[1] + 26]), [tip[0] - 60, tip[1] - 2], [tip[0] + 14, tip[1] - 20], [tip[0] + 80, tip[1] - 16], cr([tip[0] + 146, tip[1] + 14]), [tip[0] + 60, tip[1] + 66], [tip[0] - 50, tip[1] + 72]]), 5); ink(O([[tip[0] - 40, tip[1] + 34], [tip[0] + 10, tip[1] + 22], [tip[0] + 64, tip[1] + 30]]), 4)
+    // the rowlock: a horn on either side of the loom
+    for (const s of [-1, 1]) ink(SO([at1(10, s * 32), at1(-16, s * 36), at1(-44, s * 28)]), 8) }
+  pen(5, () => wader(330, 560, 1)); ink(O('560,520 640,500 720,512'), 4); ink(O('980,470 1060,452 1130,466'), 4); ink(O('70,700 130,684 190,696'), 4)
+  pebble(1420, 1470, 100, 0, 'E'); pebble(560, 1446, 86, 2, 'S'); each(4, i => { const x = 410 + i * 52, y = 590 + (i % 2) * 22; ink(L([[x, y], [x + 16, y - 9]]), 4); ink(L([[x, y], [x + 18, y + 1]]), 4); ink(L([[x, y], [x + 15, y + 11]]), 4) })
+  bold(() => dune(120, 1520, 1.05, '-150,330 -90,430 -20,380 50,450,.2 110,320'), 2)
+  // her anchor lies on the sand
+  bold(() => at('anchor', 1270, 1200, .52, 16, () => { r('E', SB('-30,-352! -24,0 -40,280! 40,280! 24,0 30,-352!')); r('B', B('-210,-300! 0,-322 210,-300! 210,-256! 0,-240 -210,-256!')); r('E', SB('0,408! 130,376 238,286 292,130! 330,190! 372,60! 270,20! 220,90! 238,118! 196,216 120,272 0,290! -120,272 -196,216 -238,118! -220,90! -270,20! -372,60! -330,190! -292,130! -238,286 -130,376')); r('S', E(0, -430, 88)); ink(E(0, -430, 52), 6) }), 3)
+  bold(() => { rope(way, 38, 'Y', 9); r('E', E(px, py, 21, 24)) }, 3); { const [x, y] = way.at(-1); bold(() => { r('Y', T([[x - 10, y], [x - 60, y + 8], [x - 104, y + 40]], [15, 15, 16])); r('Y', SB([[x - 46, y + 4], [x - 24, y - 32], [x + 22, y - 34], [x + 44, y - 2], [x + 24, y + 32], [x - 26, y + 34]])) }, 3); ink(SO([[x - 34, y + 20], [x - 4, y + 4], [x + 12, y - 28]]), 5) }
 }),
 scene('anchorstill', 'Anchor and Rope', () => {
-  each(6, i => r(i % 2 ? 'S' : 'O', Q(-10, i * 250, 1520, 260))); each(5, i => ink(L([[200 + i * 270, i % 2 * 250], [200 + i * 270, i % 2 * 250 + 250]]), 6)); at('wheel', 1030, 520, 1, 0, () => { each(8, i => r('B', PET(0, 0, i * 45, 200, 420, 62, .7))); r('Y', E(0, 0, 310)); r('U', E(0, 0, 226)); each(8, i => r(i % 2 ? 'K' : 'U', SEC(0, 0, 80, 226, i * 45 + 8, i * 45 + 37))); r('B', E(0, 0, 80)); r('Y', E(0, 0, 36)) }); at('anchor', 560, 830, 1.3, -14, () => { r('E', E(0, -470, 80)); r('S', E(0, -470, 38)); r('E', RR(-170, -380, 340, 56, 24)); r('E', Q(-32, -390, 64, 620)); r('E', B('0,320! -170,270 -270,120 -290,20! -350,70! -290,-80! -190,40! -240,30 -200,110 -100,190 0,210! 100,190 200,110 240,30 190,40! 290,-80! 350,70! 290,20! 270,120 170,270')) }); const rope = '560,190 760,330 700,560 420,640 360,860 660,1010 900,1080 860,1330 560,1380 300,1300'; each(20, i => r(i % 2 ? 'S' : 'Y', T(rope, [26, 26], i / 20, (i + 1) / 20, false))); seashell(1210, 1200, 1.3, 12, 'P', 'R'); star(1130, 1410, 90, 'R'); star(170, 1040, 80, 'R')
+  each(5, i => { r(i % 2 ? 'S' : 'O', Q(-10 + i * 304, -10, 304, 1520), 5); ink(O([[60 + i * 304, 80 + i * 37 % 200], [84 + i * 304, 330], [64 + i * 304, 560 + i * 90 % 200]]), 4); ink(O([[[160, 474, 778, 1082, 1470][i], 1000 + i * 20], [[150, 464, 768, 1072, 1460][i], 1180], [[170, 484, 788, 1092, 1474][i], 1330]]), 4) })
+  // the wheel hangs behind
+  pen(5, () => at('wheel', 1290, 330, 1.08, 8, () => { each(8, i => at('spoke', 0, 0, 1, i * 45, () => r('B', B('-20,-200! -15,-260 -22,-300! -15,-316! -26,-350 -20,-392 0,-406 20,-392 26,-350 15,-316! 22,-300! 15,-260 20,-200!')))); r('Y', E(0, 0, 292)); each(8, i => ink(L([pol(0, 0, 248, i * 45 + 22), pol(0, 0, 276, i * 45 + 22)]), 5)); r('K', E(0, 0, 232)); each(4, i => at('arm', 0, 0, 1, i * 90 + 45, () => r('B', B('-15,-60! -24,-120 -14,-170 -20,-232! 20,-232! 14,-170 24,-120 15,-60!')))); r('Y', E(0, 0, 84)); ink(E(0, 0, 14), 5) }))
+  // one rope: its whipped end hangs behind the stock, it comes through the ring, crosses the shank in front, turns, runs
+  // behind the shank in one straight line and leaves the page
+  const line = '330,560 350,420 420,270 560,170 690,160 777,205 880,300 945,410 930,530 830,610 700,650 570,682 440,730 386,810 420,890 520,908 640,866 760,816 880,770 1010,752 1150,772 1300,820 1430,850 1560,840', at1 = i => i / 23, N = 50
+  laid(line, 60, N, 'S', 'Y', 0, at1(5)); r('B', T('330,612 332,540', [34, 34], 0, 1, false)); laid(line, 60, N, 'S', 'Y', at1(12), 1)
+  at('anchor', 640, 800, 1.42, 13, () => bold(() => {
+    r('U', B('-30,-240! -26,-60 -30,120 -56,222 -110,252 -160,232 -206,190 -238,118! -292,130! -246,286 -150,384 -56,416 0,456! 56,416 150,384 246,286 292,130! 238,118! 206,190 160,232 110,252 56,222 30,120 26,-60 30,-240!')); for (const s of [1, -1]) r('E', B([[s * 292, 0], [s * 362, 178], [s * 292, 168], [s * 240, 178], [s * 178, 206]].map((q, i) => [0, 1, 4].includes(i) ? cr(q) : q)))
+    ink(O('-170,300 -90,342 0,356 90,342 170,300'), 4); ink(O('-14,-200 -12,0 -20,220'), 4)
+    r('B', B('-250,-300! -140,-318 0,-324 140,-318 250,-300! 250,-262! 140,-248 0,-244 -140,-248 -250,-262!')); for (const s of [-1, 1]) { r('E', E(s * 262, -281, 27, 30)); r('Y', Q(s * 160 - 17, -324, 34, 82)) } r('E', RR(-48, -334, 96, 100, 16))
+    r('U', [...E(0, -430, 88), ...F(E(0, -430, 48))]); r('E', RR(-40, -376, 80, 46, 14)) }, 5))
+  laid(line, 60, N, 'S', 'Y', at1(5), at1(12.04))
+  // a wooden block with its sheave and hook hangs by a cord from a nail
+  bold(() => at('block', 1250, 1206, 1, 10, () => { r('E', B('-16,-150! -26,-190 0,-214 26,-190 16,-150! 0,-140')); r('B', B('-84,-60 -60,-140 0,-160 60,-140 84,-60 88,20 60,100 0,124 -60,100 -88,20')); r('E', P('-20,-156 20,-156 20,122 -20,122')); r('Y', E(0, -14, 50)); r('E', E(0, -14, 22)); r('E', B('-14,120! -14,150 18,176 20,206 0,224 -22,212 -30,190! -56,200! -48,244 0,264 50,240 58,196 40,160 14,146 14,120!')) }), 4)
+  ink(SO('1278,1034 1254,1000 1276,926! 1306,1000 1298,1034'), 8); bold(() => r('Y', E(1276, 914, 29)), 2); ink(ARC(1276, 914, 14, 170, 280), 4)
 }),
 scene('surfshack', 'Surf Shack', () => {
-  bg('Y'); r('O', E(300, 420, 190)); land('K', '-10,620 1510,610'); waves('U', 760, 18, 120); land('S', '-10,880 600,850 1510,900'); palm(1330, 1000, 700, -80); at('shack', 850, 1080, 1.1, 0, () => { each(6, i => r(i % 2 ? 'O' : 'S', Q(-270, -330 + i * 55, 540, 55))); each(6, i => r(i % 2 ? 'Y' : 'G', PET(-300 + i * 120, -330, -90, -80, 170, 150))); r('B', Q(-320, -360, 640, 44)); r('U', Q(-200, -250, 250, 120)); r('B', Q(-220, -130, 290, 30)); r('R', Q(110, -240, 110, 240)); at('sign', 0, -420, 1, -3, () => r('S', RR(-170, -50, 340, 84, 20))) }); each(4, i => at('board', 170 + i * 118, 1230 + i % 2 * 40, 1.05, -8 + i * 4, () => { const c = 'RUYL'[i], c2 = 'YSRP'[i]; r(c, B('0,-560! 52,-440 62,-200 40,10 0,60 -40,10 -62,-200 -52,-440')); r(c2, B('0,-470! 24,-370 28,-200 18,-60! -18,-60! -28,-200 -24,-370')) })); each(4, i => daisy(700 + i * 210, 1390 - i % 2 * 60, 86, 5, 'P', 'Y', 'R')); star(1370, 1180, 60, 'O')
+  const v = cam(0, 1.62, 0, 0, 2, 1900, 750, 850), s = put3(v, -.42, .06, 6.5, 33)
+  bg('Y'); pen(4, () => { r('O', E(1330, 330, 120)) }); r('K', Q(-10, 812, 1520, 200)); pen(4, () => rips('1380,850,50')); r('S', B('-20,930! 400,910 900,920 1520,900! 1520,1520! -20,1520!'))
+  // the palm behind
+  trunk('130,1330 120,1050 140,760 212,440', [50, 38, 31, 27], 12); for (const [a, l, q, c, w] of [[-128, 300, -50, 'M', .34], [-74, 330, 62, 'G', .34], [-152, 320, 60, 'G', .36], [-30, 330, 64, 'M', .34], [178, 270, 60, 'M', .4], [12, 280, 58, 'G', .4]]) pen(5, () => frond(212, 424, a, l, q, c, 6, w)); for (const [a, b] of [[186, 444], [238, 446], [210, 472]]) r('B', E(a, b, 26, 29))
+  const F = (x, y, z) => on(s, [x, y, z]), G = (x, y, z) => on(s, [x, y, z], [0, 0, 1]), W = 2.6, D = 1.7, H = 2.05, R = .95, o = .3
+  // the platform with its boards
+  bold(() => box(s, ['S', 'S', 'S'], -.22, -.1, -.8, W + .44, .12, D + 1), 4); for (let k = 1; k < 9; k++) ink(L3(s, [-.22 + k * (W + .44) / 9, .02, -.8], [-.22 + k * (W + .44) / 9, .02, 0]), 4)
+  bold(() => {
+    // the gable side with upright boards, then the front
+    const gab = P3(s, [0, .02, 0], [0, H, 0], [0, H + R, D / 2], [0, H, D], [0, .02, D]); r('B', gab); within(gab, () => each(5, i => ink(L3(s, [0, 0, (i + 1.03) * D / 6], [0, 4, (i + 1.03) * D / 6]), 4)))
+    r('O', P3(s, [0, .02, 0], [0, H, 0], [W, H, 0], [W, .02, 0])); each(6, i => ink(F(0, .02, 0)(L([[0, -(i + 1) * .3], [W, -(i + 1) * .3]])), 4))
+    // the serving hatch: a shelf inside with jars
+    r('S', F(.16, 0, 0)(Q(0, -1.86, 1.46, 1.06))); const hatch = F(.16, 0, 0)(Q(.08, -1.78, 1.3, .92)); r('U', hatch); r('B', F(.16, 0, 0)(Q(.08, -1.36, 1.3, .07)))
+    each(3, i => { const x = .36 + i * .39; r('RYG'[i], F(x, 1.36, 0)(B('0,0! -.01,-.2 .05,-.26! .23,-.26! .29,-.2 .28,0!'))); r('S', F(x, 1.36, 0)(Q(.04, -.33, .2, .07))) })
+    // a wave painted on the boards below it
+    { const q = F(.16, 0, 0)(Q(0, -.56, 1.46, .44)); r('K', q); within(q, () => r('S', F(.16, 0, 0)(SB('-.1,-.07! .1,-.2 .3,-.36! .36,-.2 .58,-.2 .8,-.36! .86,-.2 1.08,-.2 1.3,-.36! 1.36,-.2 1.6,-.18! 1.6,.1! -.1,.1!')))); ink(q, 6) }
+    // the door
+    r('S', F(1.76, .02, 0)(Q(0, -1.86, .7, 1.86))); r('R', F(1.76, .02, 0)(Q(.09, -1.77, .52, .8))); r('R', F(1.76, .02, 0)(Q(.09, -.86, .52, .78)))
+    dot(...F(2.2, .94, 0)(E(0, 0, 0, 0))[0].slice(1), 7)
+    // the shelf of the hatch on two brackets
+    for (const x of [.3, 1.24]) r('B', P3(s, [x, .7, 0], [x + .08, .7, 0], [x + .08, .76, -.3], [x, .76, -.3])); box(s, ['Y', 'Y', 'S'], .06, .74, -.36, 1.5, .13, .36) }, 4)
+  // the thatch: the slope towards us in rows of straw, over it the ridge
+  const top = [-.07, H + R + .1, D / 2], low = [-.07, H - .22, -.42], q = (x, t) => s([x, mix(top[1], low[1], t), mix(top[2], low[2], t)]), X1 = W + o, rows = 4, n = 13
+  bold(() => { r('S', P3(s, [-.07, H + R + .1, D / 2], [-.07, H - .22, D + .42], [-.07, H - .52, D + .34], [-.07, H + R - .24, D / 2], [-.07, H - .52, -.34], [-.07, H - .22, -.42]))
+    for (let j = rows - 1; j >= 0; j--) { const a = j / rows, b = (j + 1) / rows, p = [cr(q(-.07, a))]; p.push(cr(q(-.07, b))); each(n, i => { const x = u => mix(-.07, X1, (i + u) / n), h = [.1, .075, .115, .085][(i * 3 + j) % 4]; p.push(q(x(.18), b + h * .7), cr(q(x(.5), b + h + .03)), q(x(.82), b + h * .7), cr(q(x(1), b))) }); p.push(cr(q(X1, a))); r(j % 2 ? 'Y' : 'S', SB(p)); each(n, i => { if ((i + j) % 2) { const x = mix(-.07, X1, (i + .5) / n); ink(L([q(x, b - .11), q(x, b + .02)]), 4) } }) }
+    const rd = [[-.13, 0], [X1 + .05, 0]].map(([x]) => s([x, H + R + .14, D / 2])); r('B', T(rd, [19, 19])) }, 4)
+  // the sign stands on two posts on the ridge
+  { const S = F(.36, H + R + .1, D / 2); bold(() => { r('B', S(Q(.3, -.42, .17, .42))); r('B', S(Q(1.42, -.42, .17, .42))); r('R', S(RR(0, -.94, 1.9, .58, .2))) }, 3); words('SURF', .3, -.83, .36, 9, S, 1.0) }
+  // the rack with three boards
+  bold(() => { surfboard(118, 1380, 1, 1, 'YRS', 0); surfboard(272, 1400, .98, 2, 'KSU', 1); surfboard(424, 1410, .98, 4, 'ROS', 2) }, 4)
+  // on the shelf: a coconut to drink from, two bottles
+  { const [x, y] = s([.46, .87, -.2]); at('nut', x, y, .95, 0, () => { ink(L('16,-74 44,-140 74,-148'), 8); bold(() => { r('B', B('-54,-66! -62,-22 -34,2 34,2 62,-22 54,-66! 0,-52')); r('S', E(0, -66, 54, 16)) }, 3) }) }
+  { const [x, y] = s([1.2, .87, -.2]); at('bottles', x, y, .95, 0, () => bold(() => { r('G', SB('-30,0! -31,-66 -14,-98 -12,-136! 12,-136! 14,-98 31,-66 30,0!')); r('R', SB('38,0! 38,-56 52,-82 53,-110! 75,-110! 76,-82 90,-56 90,0!')) }, 3)) }
+  flipflops(1010, 1400, .86); bold(() => dune(1420, 1520, .82, '-120,240 -50,300 30,270 90,220'), 2)
 }),
 scene('bottlemessage', 'Message in a Bottle', () => {
-  bg('S'); land('K', '-10,0 400,40 900,-10 1510,30', 330); waves('U', 210, 24, 130); r('S', B('-20,330! 200,380 420,320 660,390 900,330 1160,390 1360,330 1520,370! 1520,1520! -20,1520!')); at('bottle', 760, 860, 1.45, -24, () => { r('M', B('-400,-120! -420,0 -400,120! 100,130 190,110 260,54! 400,50! 400,-50! 260,-54! 190,-110 100,-130')); r('B', RR(390, -44, 90, 88, 18)); r('K', RR(352, -62, 52, 124, 18)); r('Y', B('-300,-74! 0,-84 110,-70! 130,0 110,74! 0,84 -300,74! -326,0')); each(3, i => ink(L([[-250, -34 + i * 34], [60 - i * 26, -34 + i * 34]]), 6)); r('R', E(60, 20, 30)); r('Y', E(-306, 0, 26, 72)) }); star(260, 620, 110, 'O'); star(1290, 1330, 90, 'R'); seashell(230, 1290, 1.4, -14, 'P', 'O'); seashell(1290, 560, 1.1, 20, 'L', 'P'); seashell(700, 1390, .8, 6, 'O', 'Y'); each(6, i => stone([100, 480, 520, 1020, 1410, 960][i], [900, 560, 1430, 1440, 880, 520][i], 110 + i % 3 * 20, 70, i % 2 ? 'E' : 'L')); each(14, i => dot(120 + i * 97, 520 + i * 211 % 900, 7))
+  bg('Y')
+  const hem = (t, k) => { const p = pp(t), out = [['M', ...p[0]]]; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], x = b[0] - a[0], y = b[1] - a[1], g = Math.abs(x) * k; out.push(['C', a[0] + x * .16, a[1] + y * .16 + g, b[0] - x * .16, b[1] - y * .16 + g, ...b]) } return out }
+  // the last of a wave high up: the sea, a thick hem of foam, a strip of wet sand; below it only dry sand
+  r('O', SO('-40,496 150,470 420,484 700,424 930,382 1200,392 1540,350').concat([['L', 1540, -40], ['L', -40, -40], ['Z']]), 4)
+  r('S', [...hem('1540,262 1430,316 1330,300 1200,344 1060,322 960,356 800,340 700,392 540,374 440,420 270,400 170,430 40,408 -40,424', .42), ['L', -40, -40], ['L', 1540, -40], ['Z']], 7)
+  r('K', [...hem('-40,322 90,306 250,318 390,290 560,298 700,258 880,262 1030,226 1190,236 1330,200 1440,206 1540,176', .2), ['L', 1540, -40], ['L', -40, -40], ['Z']], 5)
+  chop('U', 170, [[-60, -40], [210, -10], [520, -20], [800, 12], [1080, 20], [1330, 50], [1580, 40]], -40, 24, 5); pen(4, () => rips('250,80,70 720,60,70 1130,60,70 560,250,56 1140,186,50'))
+  for (const [x, y] of [[120, 366], [330, 356], [600, 332], [870, 304], [1120, 282], [1380, 254]]) ink(E(x, y, 15, 12), 4)
+  // the shadow of the bottle on the sand
+  r('O', SB('250,1290! 600,1112 960,920 1080,850! 1130,900 1100,960 900,1086 620,1240 400,1340 280,1360!'), 4)
+  at('bottle', 660, 890, 1.46, 62, () => {
+    // the cork stands well out of the neck: rounded edge, pores and grain
+    bold(() => { r('B', SB('-34,-512! -42,-590! -36,-604 0,-610 36,-604 42,-590! 34,-512!')); turned('M', '46,-520! 56,-512 56,-470 46,-462! 46,-360! 54,-296 118,-232 146,-150 148,0 148,330! 138,372 104,388!') }, 5)
+    ink(SO('-42,-590 0,-582 42,-590'), 4); for (const [x, y, q] of [[-20, -560, 9], [14, -566, 10], [-6, -540, 9], [24, -538, 7]]) ink(L([[x - q, y], [x + q, y + 3]]), 5)
+    turned('K', '32,-490! 32,-350 42,-282 104,-216 128,-140 130,0 130,318! 118,352 92,364!', 4); ink(O('-92,364 -50,322 0,310 50,322 92,364'), 4); r('M', SB('-46,-520! -57,-508 -57,-474 -46,-462! 0,-452 46,-462! 57,-474 57,-508 46,-520! 0,-508'))
+    // the letter: a sheet with a roll at either end, each shows the spiral of its paper
+    const e = 66; at('letter', 0, 0, 1, 0, () => { r('S', SB([cr([-e, -146]), [-e - 5, 20], cr([-e, 232]), cr([e, 232]), [e + 5, 20], cr([e, -146])]))
+      for (const [y, f] of [[-156, 1], [240, -1]]) { r('S', B([cr([-e - 14, y - 33]), cr([e + 6, y - 33]), cr([e + 6, y + 33]), cr([-e - 14, y + 33]), [-e - 22, y]])); r('O', E(e + 8, y, 31, 37)); ink(SO(each2(15, i => pol(e + 8, y, 21 - i * 1.4, i * 44 * f + 100))), 4); ink(L([[-e, y + f * 12], [e - 40, y + f * 12]]), 4) }
+      each(4, i => { const x = 48 - i * 27; for (const [a, z] of [[[-108, -40], [-16, 80], [104, 176]], [[-108, 10], [36, 120]], [[-108, -56], [-32, 60], [84, 130]], [[-108, -10], [16, 70]]][i]) { const n = Math.round((z - a) / 15); ink(SO(each2(n + 1, k => [x + (k % 2 ? -6 : 5), a + (z - a) * k / n])), 4) } })
+      r('R', BUMP(each2(8, i => pol(-36, 160, 33, i * 45)), .3)); ink(E(-36, 160, 19), 4) })
+    // light on the glass: a long reflection on the shoulder and one on the neck
+    r('S', SB('-108,-100! -118,-84 -118,90! -92,90! -92,-90!'), 4); r('S', SB('-118,116! -118,164! -92,164! -92,116!'), 4); ink(L('-20,-440 -20,-372'), 5); ink(L('-20,-352 -20,-332'), 5) })
+  // kelp that the tide has laid over her shoulder
+  bold(() => { kelpB('G', '1070,740 1160,800 1190,880 1150,950', 60, 7); kelpB('G', '1010,600 930,560 880,490 890,420', 56, 7); kelpB('M', '960,470 1010,560 1000,660 1050,760 1040,880 960,980', 74, 11); for (const [x, y] of [[1064, 640], [1096, 770]]) r('Y', E(x, y, 24, 28, 20)) }, 2)
+  // a mound of sand has blown up over the foot of the bottle; pebbles and shells lie on it, before the glass
+  bold(() => r('O', SB('-20,1520! -20,1150! 60,1120 150,1128 240,1190 330,1262 450,1330 600,1392 760,1440 900,1520!')), 1)
+  starfish(200, 700, 118, -8, 'O'); pebble(86, 900, 96, 0, 'P')
+  bold(() => scallop(196, 1330, 1.1, -16, 'P', 'S', 7, 1), 3)
+  pebble(395, 1400, 120, 0, 'E'); pebble(520, 1450, 92, 2, 'P'); pebble(330, 1476, 110, 1, 'Y')
+  bold(() => at('whelk', 1210, 1200, 1.15, 64, () => { r('O', SB('-104,-36! -112,30 -80,104 -26,160 0,214! 30,206! 60,150 104,60 108,-34! 0,4')); r('S', SB('-76,-100! -112,-74 -104,-36! 0,6 108,-34! 114,-70 78,-104! 0,-66')); r('O', SB('-50,-148! -82,-128 -76,-100! 0,-64 78,-104! 82,-130 50,-150! 0,-120')); r('S', SB('0,-222! -30,-188 -50,-148! 0,-116 50,-150! 30,-190'))
+    r('P', SB('92,-4! 40,8 6,56 0,120 12,190! 40,140 74,76 96,30')); ink(SO('-76,10 -78,56 -50,108'), 4); ink(SO('-44,26 -46,66 -26,112'), 4) }), 3)
+  bold(() => mussel(800, 1290, .95, -20), 3)
+  // grains of sand
+  for (const [x, y] of [[60, 600], [420, 560], [560, 560], [330, 860], [500, 700], [620, 640], [760, 560], [1330, 760], [1400, 900], [1240, 700], [1290, 960], [760, 1200], [1000, 1130], [1060, 1400], [1120, 1440], [1400, 1330], [1440, 1160], [960, 1230], [1330, 1420], [620, 1290], [470, 800], [260, 940], [900, 1420]]) { const a = (x - 660) * cos(62) + (y - 890) * sin(62), b = (y - 890) * cos(62) - (x - 660) * sin(62); if (Math.abs(a / 1.46) < 190 && b / 1.46 > -660 && b / 1.46 < 430 || [[200, 700, 130], [420, 620, 70], [800, 1290, 150], [1210, 1200, 260], [980, 560, 130], [1160, 860, 120]].some(([p, q, k]) => Math.hypot(x - p, y - q) < k)) continue;  dot(x, y, 4.5); dot(x + 34, y + 16, 3.5); dot(x + 8, y + 36, 3.5) }
 }),
 scene('sandcastle', 'Grand Sandcastle', () => {
-  bg('K'); cloud(260, 200, .9, 'S'); cloud(1240, 160, .8, 'S'); land('U', '-10,600 1510,590'); waves('M', 760, 16, 120); land('Y', '-10,860 700,830 1510,880'); at('castle', 750, 1220, 1.1, 0, () => { const tower = (x, w, h, c, fl) => { r(c, Q(x - w / 2, -h, w, h)); each(3, i => r(c, Q(x - w * .62 + i * w * .46, -h - 46, w * .32, 50))); r(c, Q(x - w * .62, -h, w * 1.24, 40)); r('B', ARCH(x - 20, -h + 80, 40, 76)); if (fl) { ink(L([[x, -h - 40], [x, -h - 170]]), 8); r(fl, P([[x + 4, -h - 170], [x + 90, -h - 140], [x + 4, -h - 110]])) } }; tower(0, 170, 560, 'S', 'R'); tower(-200, 140, 400, 'S', 'O'); tower(200, 140, 400, 'S', 'P'); r('O', Q(-300, -230, 600, 230)); each(7, i => r('O', Q(-300 + i * 90, -270, 56, 44))); tower(-330, 130, 290, 'S', 0); tower(330, 130, 290, 'S', 0); r('B', ARCH(-60, -160, 120, 160)); each(4, i => r('P', E(-210 + i * 140, -190, 24))) }); r('K', B('180,1240! 500,1300 1000,1300 1320,1240! 1360,1290! 1000,1370 500,1370 140,1290!')); at('spade', 1360, 1180, 1, 14, () => { r('R', Q(-13, -290, 26, 200)); r('R', RR(-50, -320, 100, 40, 18)); r('R', B('-56,-90! 56,-90! 50,20 0,60 -50,20')) }); star(260, 1430, 70, 'R'); seashell(1080, 1440, .7, 0, 'P', 'R'); seashell(650, 1450, .6, 10, 'P', 'O')
+  bg('K'); pen(4, () => { puff('S', 250, 230, 420, [.12, .3, .38, .2]); puff('S', 1280, 330, 380, [.1, .26, .32, .24, .1]); r('U', Q(-10, 560, 1520, 300)); rips('120,640,60 1330,620,60 1420,710,50 90,740,50') })
+  r('M', [...BUMP('1520,800 1380,820 1240,800 1100,820 400,820 260,800 120,826 -20,806', .2, false), ['L', -20, 940], ['L', 1520, 940], ['Z']], 5); r('Y', B('-20,870! 300,846 750,850 1200,846 1520,880! 1520,1520! -20,1520!'))
+  // towers as they come out of the pail: narrower at the top, a rim of battlements, a round foot of loose sand
+  const tower = (x, y, w, h, c, o = {}) => at('tower', x, y, 1, 0, () => { const t = w * .8, e = .17, { n = 5, win = 1, flag, dot2 } = o
+    r(c, [['M', -w, 0], ['L', -t, -h], ['L', t, -h], ['L', w, 0], ['C', w * .6, w * e * 1.5, -w * .6, w * e * 1.5, -w, 0], ['Z']])
+        const q = Math.ceil(n); for (const a of [232, 270, 308]) { const bw = t * .32, cx = t * .93 * cos(a), cy = -h + t * e * sin(a); ink(L([[cx - bw / 2, cy + 6], [cx - bw / 2, cy - t * .3], [cx + bw / 2, cy - t * .3], [cx + bw / 2, cy + 6]]), 7) } r('B', E(0, -h, t, t * e)); each(q, i => { const a = 180 - (i + .5) * 180 / q, bw = t * 1.9 / q * .74 * (.55 + .5 * sin(a)), cx = t * .93 * cos(a), cy = -h + t * e * sin(a); r(c, P([[cx - bw / 2, cy], [cx - bw / 2 * .9, cy - t * .42], [cx + bw / 2 * .9, cy - t * .42], [cx + bw / 2, cy]])) })
+    const belt2 = (y0, y1, col) => { const f = u => mix(t, w, u / h); r(col, [['M', -f(y0), -h + y0], ['C', -f(y0) * .6, -h + y0 + w * .22, f(y0) * .6, -h + y0 + w * .22, f(y0), -h + y0], ['L', f(y1), -h + y1], ['C', f(y1) * .6, -h + y1 + w * .22, -f(y1) * .6, -h + y1 + w * .22, -f(y1), -h + y1], ['Z']]) }
+    belt2(t * .16, t * .56, o.band || 'O'); if (win) { r('B', ARCH(-t * .2, -h * .56, t * .4, h * .3)); ink([['M', -t * .32, -h * .24], ['L', t * .32, -h * .24]], 5) }
+    each(5, i => dot([-.55, .5, -.62, .6, .42][i] * t, -h * [.62, .5, .2, .16, .72][i], 4)); if (flag) { ink(L([[0, -h + 4], [0, -h - 170]]), 7); const f = o.dir || 1; r(flag, B([cr([f * 4, -h - 168]), [f * 50, -h - 180], cr([f * 112, -h - 146]), cr([f * 4, -h - 100])])) } })
+  // the mound with its moat all round, a plank over it
+  bold(() => r('O', B('40,1230! 150,1120 420,1060 750,1050 1090,1060 1350,1120 1470,1230! 1400,1380 1100,1450 750,1466 400,1450 110,1380')), 3); r('U', B('90,1232! 200,1130 440,1080 750,1070 1070,1080 1310,1130 1420,1232! 1340,1350 1080,1410 750,1424 430,1410 160,1350')); r('Y', B('220,1190! 330,1110 750,1090 1180,1110 1290,1190! 1200,1290 980,1330 750,1340 520,1330 300,1290'))
+  bold(() => {
+    tower(750, 740, 150, 420, 'S', { n: 4, flag: 'R', band: 'O' }); tower(530, 860, 124, 330, 'S', { n: 4, flag: 'L', dir: -1, win: 0 }); tower(970, 860, 124, 330, 'S', { n: 4, flag: 'L', win: 0 })
+    r('O', B('400,1010! 414,746! 560,778 750,792 940,778 1086,746! 1100,1010! 750,1060'))
+    each(4, i => { const x = 540 + i * 140, y = [828, 842, 842, 828][i]; r(i % 2 ? 'P' : 'Y', BUMP([[x - 12, y + 26], [x - 40, y - 4], [x - 20, y - 24], [x + 4, y - 28], [x + 26, y - 20], [x + 40, y - 2], [x + 12, y + 26]], .3)); for (const q of [-18, 0, 18]) ink(L([[x + q * .3, y + 18], [x + q, y - 16]]), 4) })
+    r('S', B('440,1210! 452,930! 600,962 750,972 900,962 1048,930! 1060,1210! 750,1264')); each(6, i => { const x = 507 + i * 97, s = 948 + 24 * sin((i + .5) * 30); r('S', P([[x - 31, s], [x - 28, s - 58], [x + 28, s - 58], [x + 31, s]])) })
+    tower(320, 1200, 142, 400, 'S', { n: 4, band: 'P' }); tower(1180, 1200, 142, 400, 'S', { n: 4, band: 'P' })
+    r('B', ARCH(662, 1030, 176, 216))
+  }, 4)
+  each(7, i => { const [x, y] = pol(750, 1118, 128, 180 + i * 30); r(i % 2 ? 'S' : 'P', E(x, y, 27, 22, i * 30 + 90)); }); each(5, i => dot([500, 560, 600, 930, 1000][i], [1100, 1180, 1060, 1090, 1170][i], 4))
+  bold(() => { r('B', P('668,1236 832,1236 880,1440 620,1440')); each(2, i => ink(L([[668 + 55 * (i + 1), 1240], [620 + 87 * (i + 1), 1436]]), 5)) }, 3)
+  bold(() => { pail(180, 1470, .86, -6, 'R', 'Y'); spade(1370, 1440, 1.0, 12, 'U', 'Y') }, 3)
 }),
 scene('clifftop', 'Clifftop Walk', () => {
-  bg('K'); sun(330, 260, 110, 'Y', 0); cloud(700, 190, .8, 'S'); r('U', Q(-10, 560, 1520, 960)); each(5, i => glint('K', [160, 420, 230, 500, 150][i], [680, 780, 930, 1080, 1290][i], [140, 160, 150, 120, 160][i], 20)); const cl = (x, y, c, c2) => { r(c, B(`${x},1520! ${x - 60},${y + 420} ${x + 20},${y + 200} ${x - 20},${y}! 1520,${y - 80}! 1520,1520!`)); r(c2, B(`${x - 20},${y}! ${x + 200},${y - 110} ${x + 500},${y - 60} 1520,${y - 160}! 1520,${y + 40}! ${x + 460},${y + 90} ${x + 240},${y + 50} ${x + 90},${y + 90}!`)) }; cl(1050, 500, 'S', 'G'); cl(820, 740, 'E', 'M'); cl(560, 1010, 'S', 'G'); r('Y', B('1520,1010! 1300,1000 1060,1060 1000,1160 1180,1260 1100,1400 1000,1520! 1160,1520! 1260,1400 1300,1260 1120,1160 1180,1090 1330,1060 1520,1080!')); at('hut', 1290, 420, .9, 0, () => { r('S', Q(-60, -260, 120, 260)); r('R', Q(-64, -180, 128, 60)); r('Y', Q(-44, -330, 88, 70)); r('R', P('-60,-326 0,-410 60,-326')) }); each(5, i => daisy([700, 860, 780, 1390, 1400][i], [1130, 1280, 1420, 1240, 1430][i], 74, 7, 'P', 'Y')); each(3, i => ink(O(`${620 + i * 60},${1230 + i * 90} ${650 + i * 60},${1290 + i * 80} ${630 + i * 50},${1360 + i * 60}`), 7)); boat(300, 860, .7, 'R', 'S', 'Y'); birds(870, 330, 1.2)
+  // horizon at 500. We stand on one headland and look across a bay at the next: turf above, one wall of rock, surf at its foot
+  bg('K'); pen(4, () => { r('Y', E(1010, 190, 88)); puff('S', 330, 190, 380, [.12, .28, .36, .2]); puff('S', 1400, 330, 260, [.14, .3, .2]) }); r('U', Q(-10, 500, 1520, 1020)); pen(4, () => rips('1010,960,50 1300,990,60 1420,1070,50'))
+  const brink = [[1016, 566], [920, 578], [800, 602], [670, 642], [540, 694], [420, 756], [320, 830], [240, 910]]
+  // the cliff: buttresses that stand upright side by side, a broad face and a narrow shaded one by turns, taller as they come nearer
+  const xs = [1016, 984, 908, 872, 778, 734, 626, 574, 448, 386, 240], topY = x => { let i = 0; while (i < brink.length - 2 && brink[i + 1][0] > x) i++; const [p, q] = [brink[i], brink[i + 1]]; return mix(p[1], q[1], (x - p[0]) / (q[0] - p[0])) }, footY = (x, i) => topY(x) + 214 + (1016 - x) * .16 + (i % 2 ? 16 : -12)
+  const edge = xs.map((x, i) => { const a = topY(x) - (i ? 20 : -4), e = footY(x, i), k = [0, 7, -6, 8, -5, 6, -8, 9, -6, 5, 0][i]; return [[x, a], [x + k, mix(a, e, .34)], [x - k * .6, mix(a, e, .66)], [x + (i % 2 ? -8 : 4), e]] })
+  r('S', SB([cr([1050, 786]), [960, 806], [860, 846], [750, 912], [660, 990], [600, 1070], cr([560, 1160]), cr([200, 1200]), cr([300, 900]), cr([1010, 760])]), 5)
+  pen(5, () => { for (let i = 0; i < 10; i++) r(i % 2 ? 'S' : 'O', P([...edge[i], ...[...edge[i + 1]].reverse()])) })
+  const F2 = (i, u, w) => { const a = along(edge[i], w).p, e = along(edge[i + 1], w).p; return [mix(a[0], e[0], u), mix(a[1], e[1], u)] }
+  // ledges and cracks on the broad faces
+  for (const [i, ...q] of [[1, [0, .42], [.5, .46], [.7, .4]], [1, [.4, .72], [.7, .7], [1, .75]], [3, [.3, .34], [.6, .38], [1, .33]], [5, [0, .4], [.3, .44], [.62, .4]], [5, [.36, .74], [.7, .72], [1, .77]], [7, [.4, .3], [.7, .34], [1, .3]], [7, [0, .62], [.32, .66], [.6, .61]]]) ink(L(q.map(([u, w]) => F2(i, u, w))), 4)
+  for (const [i, u, a, e] of [[1, .55, .14, .34], [1, .3, .6, .86], [3, .7, .48, .84], [5, .5, .14, .3], [5, .25, .56, .84], [7, .3, .16, .5], [7, .66, .44, .8]]) ink(L([F2(i, u, a), F2(i, u + .04, mix(a, e, .5)), F2(i, u - .02, e)]), 4)
+  // the surf runs up the little beach
+  pen(5, () => wash([[600, 1086], [660, 1000], [750, 922], [860, 856], [960, 816], [1070, 796], [1180, 790]], 44, 'S', 62, 6, 5)); ink(SO([[1110, 850], [1010, 868], [900, 916], [820, 972]]), 4)
+  // the turf over it, with the light on the hill
+  bold(() => { const e = steps(brink, 46); r('G', [...SO('-40,372 140,330 330,318 520,344 640,374 740,430 880,488 980,538 1016,566'), ...SO(e.map(([x, y], i) => [x, y + (i % 2 ? 12 : -4)])).slice(1), ['L', -40, 980], ['Z']]) }, 2)
+  bold(() => at('light', 640, 392, 1.0, 0, () => { r('S', P('-44,0 -30,-200 30,-200 44,0')); within(P('-44,0 -30,-200 30,-200 44,0'), () => { r('R', Q(-60, -58, 120, 48)); r('R', Q(-60, -150, 120, 48)) }); ink(P('-44,0 -30,-200 30,-200 44,0')); r('Y', Q(-26, -290, 52, 60)); r('E', P('-54,-196 54,-196 54,-236 -54,-236')); r('R', SB('-42,-284! -22,-322 0,-338! 22,-322 42,-284!')) }), 2)
+  pen(5, () => { const gorse = (x, y, k, c) => at('gorse', x, y, k, 0, () => { r(c, [...BUMP('-90,0 -84,-44 -40,-80 20,-84 70,-50 92,0', .36, false), ['C', 50, 16, -50, 16, -90, 0], ['Z']]); ink(BUMP('-40,-30 0,-46 40,-26', .3, false), 4) }); gorse(120, 420, .8, 'Y'); gorse(210, 446, 1, 'O'); gorse(130, 690, 1.1, 'Y'); gorse(660, 548, .74, 'O') }); for (const [x, y, k] of [[400, 410, .7], [90, 560, .8], [790, 520, .6], [160, 800, .8], [560, 640, .6]]) { ink(L([[x - 20 * k, y - 22 * k], [x - 5 * k, y]]), 4); ink(L([[x, y - 32 * k], [x, y]]), 4); ink(L([[x + 20 * k, y - 20 * k], [x + 5 * k, y]]), 4) }
+  // the path runs over the far hill up to it: two edges that draw together
+  ink(T('310,900 262,800 268,700 372,620 470,560 500,500 560,440 622,404', [22, 18, 14, 11, 9, 7, 5, 3], 0, 1, false), 5)
+  farSail(1362, 868, .74, 'R', 'S', 'B')
+  // our own cliff top falls away to the right
+  const land1 = SB('-20,1520! -20,930! 110,884 270,866 420,892 560,960! 640,984 700,1040! 800,1056 860,1104! 960,1112 1020,1160! 1130,1160 1200,1230! 1310,1252 1370,1322! 1460,1346 1520,1392! 1520,1520!'); bold(() => r('G', land1), 3)
+  { const way = '700,1640 610,1440 480,1290 386,1180 340,1080 356,990 346,920 300,860 260,790', w = [150, 112, 82, 60, 44, 33, 27, 23, 21], s = T(way, w, 0, 1, false); within(land1, () => r('Y', s)); for (const [x, y, q] of [[600, 1420, 40], [474, 1290, 30], [380, 1170, 22]]) ink(O([[x - q, y], [x, y - 9], [x + q, y - 2]]), 4) }
+  for (const [x, y, k] of [[520, 1010, .8], [450, 966, .6], [690, 1090, .9], [760, 1230, 1.1]]) { ink(L([[x - 22 * k, y - 26 * k], [x - 5 * k, y]]), 4); ink(L([[x, y - 38 * k], [x, y]]), 4); ink(L([[x + 22 * k, y - 24 * k], [x + 5 * k, y]]), 4) }
+  // a gull on its boulder watches the walkers
+  at('perch', 14, -46, 1, 0, () => {  bold(() => { r('E', P('40,1330 56,1250 110,1200 200,1190 262,1240 290,1336 160,1356')); }, 3); ink(L('110,1200 140,1254 120,1310'), 4); ink(L('140,1254 210,1262 262,1240'), 4); ink(L('210,1262 226,1320'), 4); bold(() => gullA(158, 1202, .72, -1), 3) })
+  // the signpost stands firm in the turf, the rucksack leans on it
+  const sign = (y, x0, x1, tip, c, t, h, dx = 40) => { const s = P([[x0, y - 54], [x1, y - 54], [tip, y], [x1, y + 54], [x0, y + 54]]); r(c, s); words(t, Math.min(x0, x1) + dx, y - h / 2, h, 9) }
+  bold(() => { r('B', P('1140,1390 1140,300 1180,256 1220,300 1220,1390')); sign(392, 1330, 830, 740, 'S', 'COAST PATH', 50, 30); sign(526, 1036, 1350, 1430, 'S', 'BAY 2', 60, 40); r('E', E(1180, 340, 0, 0)) }, 5); for (const y of [360, 424, 494, 558]) dot(1180, y, 0); ink(O('1164,800 1158,900 1168,980'), 4); ink(O('1196,680 1202,780 1194,860'), 4)
+  r('G', SB('1090,1420! 1098,1380 1086,1340! 1120,1360 1136,1390! 1144,1350 1136,1316! 1172,1346 1184,1386! 1196,1350 1214,1322! 1222,1360 1218,1390! 1242,1364 1270,1346! 1256,1386 1264,1420! 1180,1432'), 5)
+  bold(() => at('pack', 940, 1440, .95, 3, () => { r('B', SB('-116,-60! -150,-130 -146,-240 -100,-290! -80,-270! -112,-220 -112,-130 -84,-70!')); r('R', SB('-120,-6! -134,-140 -118,-280 -80,-330! 80,-330! 118,-280 134,-140 120,-6! 0,14')); r('O', SB('-104,-320! -60,-360 60,-360 104,-320! 118,-240 104,-190! 0,-166 -104,-190! -118,-240'))
+    r('U', RR(-140, -420, 280, 74, 36)); ink(ARC(-104, -383, 18, 0, 270), 4); for (const s of [-1, 1]) { r('Y', P([[s * 62 - 13, -424], [s * 62 + 13, -424], [s * 62 + 13, -196], [s * 62 - 13, -196]])); r('E', Q(s * 62 - 18, -204, 36, 34)) }
+    r('O', SB('-76,-130! 0,-118 76,-130! 82,-24! 0,-10 -82,-24!')); r('Y', SB('-82,-136! 0,-122 82,-136! 78,-88! 0,-70 -78,-88!')); r('E', E(0, -84, 11)) }), 5)
+  bold(() => at('flask', 736, 1456, .82, -4, () => { r('U', SB('-42,0! -46,-130 -34,-160! 34,-160! 46,-130 42,0! 0,10')); r('R', SB('-32,-160! -32,-206! 32,-206! 32,-160! 0,-152')); r('S', SB('-46,-104! 0,-92 46,-104! 45,-56! 0,-44 -45,-56!')) }), 4)
+  bold(() => { thriftB(1360, 1484, 1, [[-34, -226, 48, -8], [66, -150, 38, 14], [-86, -120, 34, -24, 1], [96, -262, 36, 12, 1]]); thriftB(146, 1486, 1, [[-70, -112, 36, -14], [4, -196, 50, 2], [92, -126, 42, 14], [-92, -218, 34, -14, 1]]) }, 3)
 }),
 scene('crabdock', 'Crab Pots on the Dock', () => {
-  bg('S'); land('L', '-10,460 400,390 900,440 1510,380'); land('U', '-10,540 1510,530'); each(3, i => glint('K', [250, 1190, 700][i], [600, 640, 690][i], 180, 18)); boards('O', 'B', 780, 4); each(3, i => { const x = [120, 750, 1390][i]; r('B', Q(x - 45, 560, 90, 260)); r('Y', E(x, 560, 56, 22)); each(3, k => r('S', Q(x - 54, 650 + k * 34, 108, 32))) }); const potx = (x, y, k, c) => at('potx', x, y, k, 0, () => { r(c, B('-190,0! -190,-130 -130,-200 0,-220 130,-200 190,-130 190,0!')); each(5, i => ink(L([[-130 + i * 65, -4], [-130 + i * 65, -190 + (i % 4 ? 0 : 30)]]), 7)); ink(L('-190,-70 190,-70'), 7); ink(L('-180,-140 180,-140'), 7); r('B', Q(-210, 0, 420, 34)) }); potx(440, 1110, 1.05, 'Y'); potx(560, 890, .85, 'M'); at('crab', 1010, 1290, 1, 0, () => { each(3, i => pairInk(O(`80,${10 + i * 20} 150,${0 + i * 34} 170,${50 + i * 34}`), 11)); pair('R', B('90,-40! 150,-60 170,-130! 190,-90! 210,-140! 230,-60 170,-10 100,0')); r('R', B('-110,0 -70,-60 70,-60 110,0 60,54 -60,54')); pairInk(L('-30,-54 -36,-90'), 8); pair('S', E(-36, -98, 21)); pairInk(E(-36, -98, 9), 2, true) }); at('buoys', 1150, 960, 1, 0, () => each(3, i => { r('RYU'[i], E(i * 110 - 60, i % 2 * 30, 54, 80)); r('S', B([[i * 110 - 112, i % 2 * 30 - 20], [i * 110 - 60, i % 2 * 30 - 8], [i * 110 - 8, i % 2 * 30 - 20], [i * 110 - 8, i % 2 * 30 + 20], [i * 110 - 60, i % 2 * 30 + 32], [i * 110 - 112, i % 2 * 30 + 20]])) })); at('coil', 240, 1370, 1, 0, () => each(4, i => r(i % 2 ? 'Y' : 'S', E(0, 0, 190 - i * 44, 84 - i * 20)))); birdie(760, 520, .9, 'S', 'E', 'M')
+  // the horizon stands high at 190, uprights stay upright: a lens that is shifted, not tilted
+  const v = cam(0, 2.05, 0, 0, 0, 1900, 750, 190)
+  bg('K'); pen(4, () => { land('G', '960,196 1040,166 1140,150 1260,128 1400,120 1540,96', 192); r('S', P('1196,146 1206,76 1254,76 1264,146')); ink(P('1200,76 1230,36 1260,76'), 5) }); puff('S', 250, 142, 330, [.12, .26, .3, .16], 4); r('U', Q(-10, 190, 1520, 700)); pen(4, () => rips('1240,300,60 1240,430,56 620,270,50 90,300,56 1150,660,60'))
+  // a small crab boat comes home with pots on her after deck
+  at('boat', 850, 500, 1, 0, () => { ink(L('58,-150 58,-372'), 9); ink(L('58,-352 -147,-172 -147,-138'), 5); r('Y', SB('54,-366! 8,-356 -44,-332! -2,-318 54,-322!'), 5)
+    r('O', RR(-186, -138, 78, 80, 8), 5); for (const [x, y, w, h] of [[-186, -138, 78, 80]]) for (const u of [.36, .68]) ink(L([[x, y + h * u], [x + w, y + h * u]]), 4)
+    bold(() => { r('S', P('-14,-60 -4,-190 124,-190 146,-60')); r('R', P('-30,-190 -26,-214 142,-214 156,-190')) }, 3); r('K', P('14,-168 54,-168 54,-116 10,-116'), 5); r('K', P('74,-168 110,-168 120,-116 74,-116'), 5)
+    bold(() => { r('R', SB('-250,-84! -120,-62 60,-66 190,-100 262,-136! 246,-60 206,24! 0,30 -222,24! -244,-30')); r('S', SB('-252,-92! -120,-70 60,-74 190,-108 268,-146! 262,-114! 190,-78 60,-44 -120,-40 -248,-62!')) }, 4)
+    wash([[-262, 22], [-100, 26], [60, 26], [240, 20]], 30, 'S', 60, 4, 5) })
+  // two posts and the rope that is made fast to both with a pair of turns
+  const bx = 330, ex = 1410, by = 840; bold(() => laid([[bx, by - 292], [480, by - 226], [800, by - 172], [1130, by - 184], [ex, by - 226]], 46, 21, 'S', 'Y'), 2); bold(() => { post(bx, by + 20, 124, 440, 'B', 'Y'); post(ex, by + 20, 124, 350, 'B', 'Y') }, 3)
+  bold(() => { turnsB(bx, by - 354, 63, 50, 2); turnsB(ex, by - 268, 63, 50, 2) }, 2)
+  // the dock: boards that run away from us
+  r('O', P3(v, [-6, 0, 2.6], [-6, 0, 5.8], [6, 0, 5.8], [6, 0, 2.6])); for (let i = -8; i <= 8; i++) ink(L3(v, [i * .46 + .1, 0, 2.6], [i * .46 + .1, 0, 5.8]), 5); r('B', P3(v, [-6, 0, 5.8], [-6, .1, 5.8], [6, .1, 5.8], [6, 0, 5.8])); r('Y', P3(v, [-6, .1, 5.8], [-6, .1, 6.1], [6, .1, 6.1], [6, .1, 5.8]))
+  // the pots: a square one with a creel on top of it
+  { const W = .92, H = .5, D = .72, c = put3(v, -1.66, 0, 4.85, -22), bar = (a, b, q = 19) => r('O', T([c(a), c(b)], [q, q])), g = i => [i & 1 ? W : 0, i & 2 ? H : 0, i & 4 ? D : 0]
+    bold(() => { netB('S', on(c, [0, 0, 0], [1, 0, 0], [0, 1, 0]), W, H, 4, 2); netB('S', on(c, [W, 0, 0], [0, 0, 1], [0, 1, 0]), D, H, 3, 2); netB('S', on(c, [0, H, 0], [1, 0, 0], [0, 0, 1]), W, D, 4, 3)
+      funnelB(on(c, [.46, .25, 0], [1, 0, 0], [0, 1, 0]), .17, .075, .02)
+      for (const [a, b] of [[5, 7], [6, 7], [2, 6], [3, 7], [1, 5], [0, 2], [1, 3], [0, 1], [2, 3]]) bar(g(a), g(b)) }, 4)
+    // the creel: laths over half hoops, its round end to us
+    const w = .39, h = .5, d = .58, k = put3(c, .09, H + .02, .13), A = (t, z) => [w + w * cos(t), h * sin(t) ** .8, z], t = each2(9, i => i * 22.5)
+    bold(() => { for (let i = 0; i < 8; i++) { const q = [A(t[i], 0), A(t[i], d), A(t[i + 1], d), A(t[i + 1], 0)].map(k); if (turnOf(q) < 0) r(i % 2 ? 'Y' : 'O', P(q)) }
+      const f = P(each2(25, i => k(A(i * 7.5, 0)))); r('S', f); within(f, () => { const m = on(k, [0, 0, 0], [1, 0, 0], [0, 1, 0]); for (let i = -3; i < 5; i++) { ink(m(L([[i * .195, 0], [i * .195 + .6, .6]])), 4); ink(m(L([[i * .195 + .6, 0], [i * .195, .6]])), 4) } })
+      ink(f, 15); r('R', T([k([-.03, 0, 0]), k([2 * w + .03, 0, 0])], [15, 15])); funnelB(on(k, [w, .23, 0], [1, 0, 0], [0, 1, 0]), .15, .066, .02) }, 4) }
+  // its float on a line that has been thrown down beside it
+  ink(SO('104,1000 56,1130 112,1226 230,1210 300,1250 250,1330 190,1340'), 9)
+  bold(() => at('float', 236, 1372, 1, -62, () => { ink(L('0,60 0,-176'), 14); const s = SB('0,-120! 44,-104 66,-40 58,30 30,76 0,84 -30,76 -58,30 -66,-40 -44,-104'); r('R', s); within(s, () => r('S', B('-90,-50! 0,-30 90,-50! 90,14! 0,34 -90,14!'))); ink(s) }), 4)
+  // the crab: four legs a side, each with its knee and a pointed foot, then the claws, the shell on top
+  bold(() => at('crab', 962, 1128, 1.01, 0, () => {
+    for (const s of [-1, 1]) at('half', 0, 0, [s, 1], 0, () => {
+      const leg = (a, k, t, w) => { const d = (p, q) => { const n = Math.hypot(q[0] - p[0], q[1] - p[1]); return [-(q[1] - p[1]) / n, (q[0] - p[0]) / n] }, m = d(a, k), n = d(k, t), o = (p, e, h) => [p[0] + e[0] * h, p[1] + e[1] * h]
+        r('B', SB([cr(o(k, n, -w * .62)), o([mix(k[0], t[0], .45), mix(k[1], t[1], .45)], n, -w * .66), cr(t), o([mix(k[0], t[0], .45), mix(k[1], t[1], .45)], n, w * .22), cr(o(k, n, w * .62))]))
+        r('R', SB([cr(o(a, m, -w * .55)), o([mix(a[0], k[0], .5), mix(a[1], k[1], .5)], m, -w * .72), o(k, m, -w * .62), o(k, [m[1], -m[0]], w * .5), o(k, m, w * .62), o([mix(a[0], k[0], .5), mix(a[1], k[1], .5)], m, w * .6), cr(o(a, m, w * .55))])) }
+      leg([80, 78], [176, 176], [150, 300], 38); leg([116, 60], [258, 134], [272, 288], 42); leg([140, 30], [322, 66], [376, 224], 44); leg([150, -4], [342, -24], [446, 110], 42)
+      r('R', T('130,-56 214,-92 236,-170', [27, 33, 30]))
+      at('claw', 232, -192, 1.02, 14, () => { r('R', SB('-16,30! -60,4 -84,-64 -62,-134 -4,-196! -16,-138 2,-92! 34,-60 44,-10 18,30!')); r('O', SB('4,-92! 24,-130 34,-168 22,-214! 66,-172 82,-116 74,-62 46,-18!')) }) })
+    for (const s of [-1, 1]) { ink(L([[s * 38, -112], [s * 46, -158]]), 14); r('S', E(s * 48, -178, 31, 33)); dot(s * 42, -176, 9, 12) }
+    r('R', B('-186,-30! -196,-62 -160,-82! -158,-108 -120,-112! -112,-132 -72,-128! -60,-142 -24,-130! 0,-140 24,-130! 60,-142 72,-128! 112,-132 120,-112! 158,-108 160,-82! 196,-62 186,-30! 160,50 90,98 0,110 -90,98 -160,50'))
+    ink(O('-120,-38 -78,-62 -40,-46 0,-58 40,-46 78,-62 120,-38'), 5); ink(O('-60,8 -34,30 0,22 34,30 60,8'), 5); ink(O('-36,74 0,84 36,74'), 4); for (const [a, b] of [[-104, 4], [104, 4], [-76, 46], [76, 46], [-138, -36], [138, -36], [0, -14]]) dot(a, b, 5) }), 5)
 }),
 scene('ferry', 'Island Ferry', () => {
-  bg('Y'); r('O', E(1200, 330, 160)); land('L', '-10,640 200,480! 420,600 640,520! 900,660 1510,620'); r('U', Q(-10, 660, 1520, 860)); at('ferry', 760, 1010, 1.3, 0, () => { r('U', B('-500,-60! 520,-80! 440,100! -440,100!')); r('R', B('-470,20! 0,40 480,10! 440,100! -440,100!')); r('S', Q(-400, -190, 780, 130)); each(9, i => r('K', RR(-376 + i * 84, -160, 56, 62, 14))); r('S', Q(-300, -300, 560, 110)); each(6, i => r('Y', Q(-276 + i * 88, -270, 60, 54))); r('S', Q(100, -390, 160, 90)); r('K', Q(120, -374, 120, 44)); each(2, i => { r('R', P([[-220 + i * 150, -300], [-230 + i * 150, -430], [-140 + i * 150, -430], [-130 + i * 150, -300]])); r('E', Q(-234 + i * 150, -440, 98, 40)) }); each(3, i => r('O', E(-420 + i * 60, -20, 21))) }); each(4, i => cloud([430, 300, 170, 60][i], [330, 260, 210, 150][i], .4 + i * .12, 'E', 2)); waves('K', 1170, 20, 120); waves('U', 1300, 20, 120, -90); waves('K', 1420, 18, 120); each(3, i => at('gull', [900, 1300, 1080][i], [160, 560, 470][i], .9, 0, () => { r('S', B('0,0! -80,-60 -150,-40! -70,10 0,40!')); r('S', B('0,0! 80,-60 150,-40! 70,10 0,40!')) }))
+  const v = cam(0, 5.4, 0, 0, 4, 1560, 750, 850), b = put3(v, -1.55, 0, 19.5, -27), h = hull(b, { L: 15.6, B: 2.9, tb: .85, H: 2.3, up: 1.4, back: 0, rake: 1.9, lift: .3, w: -.4, full: 2.6, vee: 1.1 })
+  bg('Y'); pen(4, () => { r('O', E(1230, 220, 120)); land('G', '-10,640 110,560 260,520 420,590 640,560 860,650 1040,740', 800) })
+  const hy = v([0, 0, 9000])[1]; r('U', Q(-10, hy, 1520, 980)); pen(4, () => rips('1400,800,50'))
+  const F = (x, y, z) => on(b, [x, y, z]), D = 4.6
+  // smoke drifts aft
+  pen(5, () => { r('E', [...BUMP('566,512 530,430 440,370 400,290 310,250 230,190 130,180 60,130 -30,130 -30,250 60,262 150,290 210,340 300,380 370,440 450,470 510,500', .3, false), ['L', 436, 524], ['Z']]) })
+  bold(() => { r('R', h.strip(0, 1, 1)); r('E', h.deck())
+    box(b, ['S', 'S', 'S'], -7.2, 2.2, -2.3, 12, 2.1, 4.6); each(5, i => r('K', F(-6.7 + i * 1.8, 2.75, -2.3)(RR(0, -1.05, 1.3, .95, .3)))); r('B', F(2.5, 2.3, -2.3)(RR(0, -1.7, 1.2, 1.7, .3))); each(2, i => r('K', on(b, [4.8, 2.9, -2 + i * 2.05], [0, 0, 1])(RR(0, -.95, 1.6, .9, .2))))
+    box(b, ['O', 'O', 'S'], -7.5, 4.3, -2.6, 12.6, .3, 5.2) }, 5)
+  // funnel with its bands, the bridge before it, the mast
+  bold(() => { r('R', P3(b, [-2.0, D, -.8], [-2.4, 8.0, -.7], [-.5, 8.0, -.7], [.1, D, -.8])); r('R', P3(b, [-.5, 8.0, -.7], [-.5, 8.0, .7], [.1, D, .8], [.1, D, -.8])); r('S', P3(b, [-2.24, 6.6, -.75], [-2.34, 7.35, -.72], [-.38, 7.35, -.72], [-.24, 6.6, -.75])); r('S', P3(b, [-.38, 7.35, -.72], [-.38, 7.35, .72], [-.24, 6.6, .75], [-.24, 6.6, -.75]))
+    box(b, ['S', 'S', 'S'], 1.2, D, -2, 3.2, 1.95, 4); each(2, i => r('U', F(1.5 + i * 1.44, 5.25, -2)(Q(0, -.95, 1.2, .9)))); each(3, i => r('U', on(b, [4.4, 5.25, -1.85 + i * 1.28], [0, 0, 1])(Q(0, -.95, 1.1, .9)))); box(b, ['O', 'O', 'S'], .9, 6.55, -2.3, 3.9, .28, 4.6) }, 4)
+  ink(L3(b, [2.8, 6.85, 0], [2.8, 9.9, 0]), 11); ink(L3(b, [2.8, 8.5, -1], [2.8, 8.5, 1]), 8); r('R', P3(b, [2.8, 9.8, 0], [1.2, 9.4, 0], [2.8, 8.95, 0]))
+  // the rail of the upper deck, before it the lifeboat hangs in two davits
+  for (const y of [.36, .72]) ink(L3(b, [-7.4, D + y, -2.5], [.9, D + y, -2.5]), 5); each(9, i => ink(L3(b, [-7.4 + i * 1.03, D, -2.5], [-7.4 + i * 1.03, D + 1.02, -2.5]), 6)); bold(() => r('S', P3(b, [-7.5, D + 1, -2.5], [-7.5, D + 1.2, -2.5], [1.0, D + 1.2, -2.5], [1.0, D + 1, -2.5])), 2)
+  for (const x of [-5.9, -3.3]) ink(O3(b, [x, D, -2.6], [x, 6.9, -2.6], [x + .15, 7.5, -2.75], [x + .55, 7.66, -2.9], [x + .85, 7.42, -2.95]), 9)
+  { const q = (x, y) => b([x, y, -2.95]); for (const x of [-5.05, -2.45]) ink(L([q(x, 7.42), q(x, 6.2)]), 6); bold(() => { r('O', B([cr(q(-6.1, 6.15)), q(-5.6, 5.94), q(-4.4, 5.9), q(-3.2, 5.96), cr(q(-1.5, 6.2)), q(-2.0, 5.35), cr(q(-2.6, 5.1)), cr(q(-5.7, 5.1)), q(-6.2, 5.4)])); r('S', B([cr(q(-6.1, 6.15)), q(-5.5, 6.42), q(-4.3, 6.48), q(-3.1, 6.44), cr(q(-1.5, 6.2)), q(-3.2, 5.96), q(-4.4, 5.9), q(-5.6, 5.94)])) }, 3); ink(O([q(-6.3, 5.72), q(-4.4, 5.5), q(-2.5, 5.76)]), 5) }
+  bold(() => { for (const [a, e, c] of [[0, .34, 'R'], [.34, .88, 'G'], [.88, 1, 'S']]) r(c, h.strip(a, e, -1)) }, 5)
+  const rl = u => { const q = h.S(u, 1, -1); return b([q[0], q[1] + .8, q[2]]) }; ink(O(each2(6, i => rl(.85 + i * .029))), 7); each(5, i => ink(L([rl(.85 + i * .036), b(h.S(.85 + i * .036, 1, -1))]), 6))
+  { const p = h.S(.54, .8, -1), q = h.S(.78, .8, -1), l = Math.hypot(q[0] - p[0], q[2] - p[2]); words('ISLA', 0, 0, .6, 9, on(b, [p[0], p[1], p[2] - .05], [(q[0] - p[0]) / l, .05, (q[2] - p[2]) / l], [0, -1, 0])) }
+  // the sea laps along the hull, the bow throws up a wave
+  { const w = h.edge(.3, -1), [bx, by] = w.at(-1); lap('U', w, 150, 16, 12, 12); splash(bx - 30, by + 26, 1.05, 3) }
+  gull(640, 200, .62, -8); gull(1360, 470, .6, 8)
+  chop('K', 1300, crests(5, 44), 1510, 32); pen(4, () => rips('250,1210,70 720,1240,70')); chop('U', 1420, crests(4, 44, .4), 1510, 36)
 }),
 scene('tallwave', 'The Curling Wave', () => {
-  bg('Y'); r('R', E(1080, 330, 170)); land('L', '900,900 1100,700! 1330,900 1510,880'); r('U', B('-20,1520! -20,520! 160,300 460,150 800,180 1010,360 1040,540! 930,440 780,420 660,520 640,700 740,900 960,1010 1240,1010 1520,940! 1520,1520!')); each(4, i => r(i % 2 ? 'U' : 'K', B(`-20,${680 + i * 190}! ${130 + i * 26},${460 + i * 150} ${380 + i * 24},${320 + i * 130} ${560 + i * 12},${400 + i * 110}! ${430 + i * 20},${640 + i * 120} ${600 + i * 40},${920 + i * 80} ${960},${1090 + i * 70} 1520,${1020 + i * 90}! 1520,${1110 + i * 90}! ${900},${1180 + i * 70} ${500 + i * 20},${1040 + i * 80} ${330 + i * 10},${760 + i * 110}! ${180},${800 + i * 140} -20,${880 + i * 170}!`))); each(9, i => { const [x, y] = [[460, 160], [600, 150], [740, 170], [870, 230], [970, 320], [1040, 430], [1050, 550], [960, 500], [330, 220]][i]; r(i % 2 ? 'M' : 'S', E(x, y, 80 - i * 2, 62)) }); each(7, i => r('M', E([1130, 1190, 1080, 1220, 1130, 900, 820][i], [470, 560, 640, 400, 720, 610, 520][i], 27 - i % 3 * 3))); at('boat', 1170, 1000, 1, 12, () => { r('B', B('-220,-60! 0,-10 220,-70! 160,50 -150,50')); each(3, i => r('S', E(-90 + i * 80, -50, 28))) })
+  // one great wave: every rib of its hollow side sweeps up from the trough and over into the lip
+  bg('Y'); pen(4, () => { r('O', E(1290, 430, 130)); land('L', '900,880 1040,800 1180,770 1300,820 1400,790 1520,830', 1000) }); r('U', Q(-10, 880, 1520, 640))
+  const ribs = ['980,430 900,392 790,390 690,470 640,620 660,790 760,940 920,1040 1140,1090 1540,1080', '900,330 770,320 640,420 565,620 590,830 720,1010 930,1130 1180,1190 1540,1190', '800,262 660,286 540,410 470,630 500,880 640,1090 870,1230 1160,1300 1540,1320', '690,215 540,266 420,430 360,660 390,930 540,1180 790,1340 1080,1430 1400,1540', '570,190 420,290 300,480 240,720 270,1000 420,1270 640,1440 800,1540', '440,215 290,370 180,580 120,830 140,1110 250,1350 380,1540', '290,290 150,500 50,740 10,960 20,1200 90,1540'].map(pp)
+  const crest = pp('-20,660 110,480 290,300 520,190 740,180 900,260 990,390'), body = B([cr([-20, 1520]), cr(crest[0]), ...crest.slice(1, -1), cr(crest[6]), cr(ribs[0][0]), ...ribs[0].slice(1, -1), cr([1540, 1080]), cr([1540, 1520])])
+  bold(() => r('U', body), 5); within(body, () => { for (let i = 6; i >= 0; i--) { const q = ribs[i], e = q.at(-1); r('KUMUKUK'[i], B([cr(q[0]), ...q.slice(1, -1), cr(e), ...(e[0] < 1500 ? [cr([1560, 1560])] : []), cr([1560, 100]), cr([q[0][0] + 60, 60])])) } })
+  // the crest breaks into claws of foam
+  const edge = pp('180,404 320,280 520,190 740,180 890,250 976,356 1010,440')
+  // foam runs in broken lines up the hollow of the wave
+  within(body, () => each(6, i => { const a = ribs[i], q = ribs[i + 1], m = u => { const f = along(a, u).p, g = along(q, u * .96 + .02).p; return [mix(f[0], g[0], .5), mix(f[1], g[1], .5)] }; for (const [s, e] of [[[.14, .32], [.46, .62], [.72, .86]], [[.2, .42], [.54, .66], [.8, .92]], [[.12, .26], [.36, .58], [.7, .8]]][i % 3]) ink(O(each2(6, k => m(mix(s, e, k / 5)))), 5) }))
+  bold(() => foam(edge, [.6, .95, .6, 1, .7, .95, .6], 128, 'S', 6, 50), 4)
+  spray([[900, 640, 30, 100], [1010, 590, 24, 80], [1080, 520, 30, 60], [960, 740, 20, 110], [1130, 620, 18, 70]]); farSail(1200, 905, .72, 'R', 'S', 'B'); gull(1190, 160, .8, -6)
 }),
 scene('lifeguard', 'Lifeguard Tower', () => {
-  bg('O'); each(4, i => r(i % 2 ? 'Y' : 'P', B(`-20,${120 + i * 130}! 500,${60 + i * 140} 1000,${160 + i * 130} 1520,${90 + i * 130}! 1520,${190 + i * 130}! 1000,${250 + i * 130} 500,${150 + i * 140} -20,${220 + i * 130}!`))); land('U', '-10,760 1510,750'); waves('K', 880, 16, 120); land('S', '-10,1010 600,980 1510,1030'); at('tower', 720, 1180, 1.15, 0, () => { ink(L('-190,0 -150,-330'), 24); ink(L('190,0 150,-330'), 24); ink(L('-180,-40 160,-300'), 12); ink(L('180,-40 -160,-300'), 12); each(6, i => r('S', P([[190 + i * 38, -330 + i * 56], [260 + i * 38, -330 + i * 56], [260 + i * 38, -290 + i * 56], [190 + i * 38, -290 + i * 56]]))); r('B', Q(-250, -350, 520, 40)); each(5, i => r(i % 2 ? 'S' : 'R', Q(-180, -600 + i * 50, 360, 50))); r('K', Q(-130, -560, 150, 110)); r('U', Q(60, -560, 80, 210)); r('S', P('-250,-590 -200,-690 220,-690 250,-590')); ink(L('0,-690 0,-860'), 10); r('R', B('6,-860! 90,-880 170,-840! 170,-770! 90,-800 6,-780!')) }); at('ring', 270, 1290, 1, 0, () => { each(8, i => r(i % 2 ? 'S' : 'R', SEC(0, 0, 70, 140, i * 45, i * 45 + 45))) }); at('board', 1300, 1330, 1, 74, () => { r('Y', B('0,-300! 60,-160 60,60 0,130 -60,60 -60,-160')); r('R', B('0,-220! 20,-120 20,40 0,80 -20,40 -20,-120')) }); each(4, i => ink(O(`${500 + i * 190},${1290 + i % 2 * 90} ${560 + i * 190},${1270 + i % 2 * 90} ${620 + i * 190},${1290 + i % 2 * 90}`), 6))
+  // hut, deck and legs in one quiet perspective, seen from the beach at eye level
+  const v = cam(0, 1.6, 0, 0, 0, 2800, 830, 975), t = put3(v, -1.5, 0, 12, 24), W = 3.2, D = 2.3, y = 1.9, c = y + .22
+  bg('K'); pen(4, () => { puff('S', 230, 200, 360, [.1, .24, .34, .22]); puff('S', 1290, 330, 330, [.14, .3, .34, .18]) })
+  r('U', Q(-10, 975, 1520, 400)); pen(4, () => rips('1390,1020,56')); r('M', B('-20,1056! 300,1044 700,1062 1100,1040 1520,1056! 1520,1200! -20,1200!'), 5); r('S', B('-20,1096! 300,1082 700,1100 1100,1078 1520,1094! 1520,1520! -20,1520!'))
+  const F = (x, q, z = 0) => on(t, [x, q, z]), G = (x, q, z) => on(t, [x, q, z], [0, 0, 1]), z = .7, hw = W - .3, H = 1.95, zd = -.3
+  bold(() => {
+    for (const x of [0]) box(t, ['B', 'B', 'B'], x, 0, D - .2, .2, y, .2)
+    for (const x of [0, W + .02]) box(t, ['O', 'O', 'O'], x, -.05, 0, .22, y + .05, .22)
+    // the hut stands back on the deck
+    box(t, ['O', 'O', 'S'], -.25, y, zd, W + .5, .22, D + .5)
+    r('S', P3(t, [.15, c, z], [.15, c + H, z], [.15, c + H, D], [.15, c, D])); each(6, i => ink(G(.15, c, z)(L([[0, -.28 * (i + 1)], [D - z, -.28 * (i + 1)]])), 4)); r('R', F(.15, c, z)(Q(0, -H, hw, H))); each(6, i => ink(F(.15, c, z)(L([[0, -.28 * (i + 1)], [hw, -.28 * (i + 1)]])), 4))
+    // a framed window with four panes and its sill, a whole door with two panels and a knob
+    { const f = F(.34, c + .9, z); r('S', f(Q(0, -.9, 1.12, .9))); ink(f(Q(0, -.9, 1.12, .9)), 6); each(2, i => each(2, j => r('K', f(Q(.11 + i * .48, -.79 + j * .36, .42, .3))))); r('Y', f(Q(-.08, 0, 1.28, .13))) }
+    { const f = F(1.7, c, z); r('S', f(Q(0, -1.74, .92, 1.74))); r('U', f(Q(.11, -1.63, .7, 1.63))); r('K', f(Q(.23, -1.5, .46, .58))); r('Y', f(Q(.23, -.76, .46, .6))); dot(...f(E(.72, -.84, 0, 0))[0].slice(1), 6) }
+    // a hipped roof over all of it
+    const e = c + H, a = [-.25, e, z - .6], b = [W + .25, e, z - .6], d = [-.25, e, D + .3], k = [.95, e + 1.15, 1.3], l = [W - .95, e + 1.15, 1.3]; r('Y', P3(t, a, k, l, b)); r('O', P3(t, a, k, [.95, e + 1.15, 1.6], d)); for (const u of [.25, .5, .75]) ink(L3(t, a.map((q, i) => mix(q, k[i], u)), b.map((q, i) => mix(q, l[i], u))), 4); each(4, j => each(5, i => { const u = j / 4, w = (j + 1) / 4, x = (i + (j % 2 ? .3 : .8)) / 5.4, p = q => { const A = a.map((n, m) => mix(n, k[m], q)), Bq = b.map((n, m) => mix(n, l[m], q)); return A.map((n, m) => mix(n, Bq[m], x)) }; ink(L3(t, p(u), p(w)), 4) }))
+    r('S', P3(t, [a[0], e - .17, a[2]], a, b, [b[0], e - .17, b[2]])); r('S', P3(t, [a[0], e - .17, a[2]], a, d, [d[0], e - .17, d[2]])) }, 5)
+  { const [mx, my] = t([W / 2, c + H + 1.15, 1.3]); ink(L([[mx, my], [mx, my - 150]]), 10); r('R', SB([cr([mx + 4, my - 148]), [mx + 60, my - 166], [mx + 110, my - 140], cr([mx + 170, my - 156]), cr([mx + 166, my - 68]), [mx + 108, my - 52], [mx + 60, my - 78], cr([mx + 4, my - 60])])) }
+  // the ladder comes up to a gap in the rail, straight before the door, and ends at the edge of the deck
+  const zr = zd + .04, lx = 1.02, lw = .92; bold(() => { const q = u => mix(-1.0, zd - .02, u); for (const u of [.13, .32, .51, .7, .88]) r('Y', P3(t, [lx + .1, c * u - .08, q(u)], [lx + .1, c * u + .08, q(u)], [lx + lw - .1, c * u + .08, q(u)], [lx + lw - .1, c * u - .08, q(u)])); for (const x of [lx, lx + lw - .2]) r('B', P3(t, [x, -.06, q(0)], [x + .2, -.06, q(0)], [x + .2, c + .03, q(1)], [x, c + .03, q(1)])) }, 3)
+  // the rail: posts, one bar between them, a hand rail; it stops on both sides of the gap
+  const rail = (x0, x1, n) => { ink(L3(t, [x0, c + .3, zr], [x1, c + .3, zr]), 9); each(n, i => { const x = mix(x0, x1, i / (n - 1)); ink(L3(t, [x, c, zr], [x, c + .62, zr]), 15) }); r('S', F(x0 - .12, c, zr)(Q(0, -.72, x1 - x0 + .24, .17))) }
+  bold(() => { rail(-.12, .8, 2); rail(2.16, W + .12, 2) }, 3)
+  bold(() => { const f = F(2.74, c + .24, zr - .04), s = f(E(0, 0, .36, .36)); r('S', s); within(s, () => each(4, i => r('R', f(SEC(0, 0, .16, .37, i * 90 + 22, i * 90 + 68))))); r('K', f(E(0, 0, .17, .17))); ink(s) }, 4)
+  // the feet are dug in: a heap of sand round each
+  const heap = (x, z, w, s = 0) => { const [a, b] = t([x, 0, z]); r('S', SB([cr([a - w, b + 16]), [a - w * .5, b - 12 - s], [a, b - 22 - s], [a + w * .55, b - 10], cr([a + w, b + 14]), [a, b + 30]]), 5) }
+  heap(.1, D - .1, 74); heap(W + .13, .1, 84, 4); heap(.11, .1, 84, 4); heap(lx + lw / 2, -1.0, 150, 6)
+  // the rescue board stands in the sand and leans against the edge of the deck
+  { const z0 = -.95, x = .47, up = (() => { const a = [0, c, zd - .04 - z0], l = Math.hypot(...a); return a.map(q => q / l) })(), f = on(t, [x, -.04, z0], [.9, 0, 0], up.map(q => -q * .9)), s = SB('0,-2.5! .18,-2.3 .29,-1.9 .31,-1.3 .25,-.55 .12,0! -.12,0! -.25,-.55 -.31,-1.3 -.29,-1.9 -.18,-2.3')
+    bold(() => { r('Y', f(s)); within(f(s), () => { r('U', f(P('-.5,-2.05 .5,-2.05 .5,-1.75 -.5,-1.75'))); r('R', f(P('-.5,-1.75 .5,-1.75 .5,-1.45 -.5,-1.45'))); r('U', f(P('-.5,-.75 .5,-.75 .5,-.5 -.5,-.5'))) }) }, 5); ink(f(s)); ink(f(L('0,-2.44 0,-2.08')), 4); ink(f(L('0,-1.42 0,-.78')), 4)
+    const [a, b] = t([x, 0, z0]); r('S', SB([cr([a - 120, b + 20]), [a - 60, b - 18], [a + 4, b - 34], [a + 66, b - 14], cr([a + 124, b + 18]), [a, b + 40]]), 5) }
+  // the rescue can with its three grips, its line laid in a coil beside it
+  at('can', 200, 1416, .8, -5, () => { 
+    const grip = (x, y, w, h, rot) => at('grip', x, y, 1, rot, () => { ink(SO([[-w, 8], [-w * .84, -h * .8], [0, -h], [w * .84, -h * .8], [w, 8]]), 8); ink(SO([[-w + 26, 8], [-w * .84 + 24, -h * .8 + 24], [0, -h + 24], [w * .84 - 24, -h * .8 + 24], [w - 26, 8]]), 6) })
+    grip(-30, -60, 84, 44, 0); grip(176, 0, 48, 62, 90)
+    bold(() => { const s = SB('-224,0 -196,-40 -120,-66 0,-72 110,-66 172,-44 190,0 172,44 110,66 0,72 -120,66 -196,40'); r('R', s); within(s, () => r('S', P('-124,-90 112,-90 112,90 -124,90'))); ink(s) }, 5); words('SOS', -76, -30, 60, 9, q => q, 1) })
+  r('S', SB('14,1470! 100,1458 220,1464 330,1454 392,1466! 220,1488'), 5)
+  pen(4, () => { ink(O('1230,1210 1300,1194 1370,1208'), 4); ink(O('880,1420 960,1404 1040,1418'), 4) }); bold(() => dune(1400, 1525, .9, '-120,180 -40,250 60,220', 'G', 'M', 40), 2)
 }),
 scene('palmhammock', 'Palm Hammock', () => {
-  bg('M'); r('Y', E(750, 640, 260)); land('U', '-10,760 1510,750'); each(4, i => glint('K', [560, 940, 700, 820][i], [810, 850, 900, 960][i], [160, 180, 200, 140][i], 20)); land('S', '-10,1080 700,1050 1510,1090'); palm(210, 1230, 960, 60, 'G', 'Y'); palm(1290, 1230, 940, -60, 'G', 'Y'); each(8, i => { const f = t => 960 + 230 * Math.sin(Math.PI * t), x = t => 270 + 960 * t, a = i / 8, b = (i + 1) / 8; r(i % 2 ? 'R' : 'P', B([[x(a), f(a) - 90], [x(b), f(b) - 90], [x(b), f(b) + 40 * Math.sin(Math.PI * b)], [x(a), f(a) + 40 * Math.sin(Math.PI * a)]].map(p => Object.assign(p, { corner: true })))) }); at('book', 760, 1090, 1, 8, () => { r('U', P('-100,0 0,20 100,0 90,-70 0,-46 -90,-70')); r('S', P('-80,-20 0,0 80,-20 74,-80 0,-60 -74,-80')) }); at('hat', 960, 1050, 1, 10, () => { r('O', E(0, 0, 120, 36)); r('O', B('-62,-6! -56,-76 0,-92 56,-76 62,-6! 0,12')); r('R', B('-62,-26! 0,-10 62,-26! 62,-4! 0,14 -62,-4!')) }); at('coco', 480, 1380, 1, 0, () => { r('B', E(0, 0, 100, 90)); r('S', E(0, -56, 74, 30)); ink(L('10,-60 60,-180'), 9); r('O', PET(40, -130, -40, 0, 120, 70)) }); star(1060, 1390, 80, 'O'); each(4, i => tuft([110, 330, 1250, 1400][i], [1310, 1290, 1330, 1290][i], 1.6))
+  bg('K'); pen(4, () => { r('Y', E(760, 610, 190)); r('U', Q(-10, 700, 1520, 300)); land('G', '1000,702 1130,650 1280,630 1420,660 1520,650', 704); rips('700,760,80 860,810,70 640,850,60 1010,770,60') });
+  r('M', B('-20,900! 300,880 700,904 1100,876 1520,900! 1520,1000! -20,1000!'), 5); r('S', B('-20,936! 300,914 700,940 1100,910 1520,934! 1520,1520! -20,1520!'))
+  // two palms that lean apart, one near, one further off
+  const crown = (x, y, k, as) => { as.forEach(([a, l, h, c, w]) => frond(x, y, a, l * k, h, c, 6, w)); for (const [a, b] of [[-28, 22], [24, 26], [-2, 50]]) r('B', E(x + a * k, y + b * k, 27 * k, 29 * k)) }
+  bold(() => { trunk('250,1240 262,1000 240,720 190,420', [78, 44, 36, 32, 28], 11, 'O'); trunk('1262,1180 1262,980 1290,800 1340,590', [70, 38, 31, 27, 24], 10, 'O') }, 4)
+  for (const [x, y] of [[250, 1240], [1270, 1180]]) { r('S', B([cr([x - 150, y + 24]), [x - 80, y - 26], [x, y - 44], [x + 84, y - 24], cr([x + 160, y + 24]), [x, y + 40]]), 5) }
+  // the hammock: lines from the trunks to the spreaders, a striped cloth that hangs between them
+  const E1 = [[430, 930], [470, 1000], [610, 1100], [760, 1134], [910, 1096], [1040, 992], [1080, 916]], E2 = [[404, 1080], [450, 1160], [600, 1270], [760, 1308], [920, 1262], [1064, 1146], [1108, 1062]], row = u => E1.map((p, i) => [mix(p[0], E2[i][0], u), mix(p[1], E2[i][1], u)])
+  for (const [x, y, k] of [[262, 880, 0], [1268, 850, 6]]) each(5, i => ink(L([[x + (k ? -14 : 14), y], row(i / 4)[k]]), 5))
+  bold(() => { each(5, i => { const a = row(i / 5), b = row((i + 1) / 5); r('RSYSR'[i], B([cr(a[0]), ...a.slice(1, -1), cr(a[6]), cr(b[6]), ...b.slice(1, -1).reverse(), cr(b[0])])) }); for (const k of [0, 6]) { const p = row(-.1)[k], q = row(1.1)[k]; r('B', T([p, q], [16, 16])) } }, 4)
+  bold(() => { for (const [x, y] of [[262, 884], [1268, 854]]) { r('S', B([cr([x - 46, y - 24]), [x, y - 14], cr([x + 46, y - 24]), cr([x + 46, y + 18]), [x, y + 28], cr([x - 46, y + 18])])) } }, 2)
+  gull(800, 230, .66, -6)
+  // a cushion and a hat
+  bold(() => { const cu = B('480,968! 548,962 618,980 690,968! 672,1030 676,1090 696,1150! 620,1140 550,1130 478,1134! 492,1080 490,1020'); r('U', cu); within(cu, () => each(2, i => r('Y', B([cr([520 + i * 88, 940]), [530 + i * 88, 1050], cr([520 + i * 88, 1170]), cr([560 + i * 88, 1170]), [570 + i * 88, 1050], cr([560 + i * 88, 940])])))); ink(cu); at('hat', 850, 1080, 1, -10, () => { r('Y', E(0, 20, 150, 46)); r('Y', B('-78,14! -76,-60 -40,-92 0,-84 40,-92 76,-60 78,14! 0,38')); r('R', B('-80,-22! 0,2 80,-22! 78,16! 0,40 -78,16!')) }) }, 3)
+  pen(5, () => { crown(190, 410, 1, [[-122, 330, -50, 'M', .34], [-72, 350, 62, 'G', .34], [-150, 330, 60, 'G', .36], [-34, 400, 66, 'M', .34], [176, 300, 55, 'M', .38], [8, 330, 62, 'G', .4]]); crown(1340, 585, .92, [[-62, 330, 50, 'G', .34], [-108, 340, 60, 'M', .34], [-28, 300, 60, 'M', .34], [-148, 400, 62, 'G', .34], [176, 320, 55, 'M', .4]]) })
+  bold(() => at('book', 640, 1430, 1, -5, () => { r('R', B('-190,-20! -100,-52 0,-26! 100,-52 190,-20! 180,44! 100,14 0,42! -100,14 -180,44!')); r('S', B('-172,-34! -90,-66 0,-38! 0,24! -90,-6 -164,24!')); r('S', B('172,-34! 90,-66 0,-38! 0,24! 90,-6 164,24!')) }), 3); at('lines', 640, 1430, 1, -5, () => { for (const s of [-1, 1]) each(3, i => ink(O([[s * 28, -26 + i * 14], [s * 84, -42 + i * 14], [s * 142, -30 + i * 14]]), 3)) })
+  // a coconut to drink from
+  bold(() => { at('nut', 1010, 1412, 1.05, 0, () => { ink(L('24,-70 44,-150 82,-166'), 8); r('B', B('-74,-62! -84,-10 -50,40 0,54 50,40 84,-10 74,-62! 0,-44')); r('S', E(0, -62, 74, 22)) }); }, 3)
+  bold(() => dune(110, 1520, 1, '-120,260 -50,330 20,300 90,250'), 2); bold(() => dune(1420, 1520, 1, '-90,270 -20,340 50,290'), 2)
 }),
 scene('stormship', 'Schooner in the Storm', () => {
-  bg('E'); each(3, i => r(['L', 'U', 'L'][i], B(`-20,${-20 + i * 30}! 1520,${-20 + i * 30}! 1520,${420 - i * 110}! ${1250},${500 - i * 120} ${960},${380 - i * 100} ${640},${490 - i * 120} ${300},${370 - i * 100} -20,${460 - i * 120}!`))); r('Y', P('1130,420 1260,420 1190,600 1290,600 1070,880 1140,660 1050,660')); at('ship', 680, 990, 1.25, -9, () => { ink(L('-160,-60 -160,-560'), 13); ink(L('130,-60 130,-620'), 13); for (const [x, h] of [[-160, 480], [130, 540]]) each(3, i => r(i % 2 ? 'S' : 'Y', B(`${x - 120 + i * 14},${-90 - i * h * .31}! ${x - 60},${-120 - i * h * .31} ${x + 120 - i * 14},${-90 - i * h * .31}! ${x + 150 - i * 14},${-160 - i * h * .31} ${x + 104 - i * 14},${-90 - (i + .86) * h * .31}! ${x},${-110 - (i + .86) * h * .31} ${x - 104 + i * 14},${-90 - (i + .86) * h * .31}! ${x - 80},${-160 - i * h * .31}`))); r('R', P('130,-620 230,-590 130,-560')); r('B', B('-370,-110! -330,-60 300,-60 440,-140! 400,40 300,120! -260,120! -350,30')); r('Y', B('-356,-40! 0,0 410,-70! 400,-20! 0,40 -346,10!')); each(5, i => r('U', E(-200 + i * 100, 66 - Math.abs(i - 2) * 6, 24))) }); each(3, i => r(['U', 'K', 'U'][i], B(Array.from({ length: 9 }, (_, k) => [-60 + k * 210 + i * 60, 1130 + i * 140 - (k % 2 ? 130 : 0)]).map((p, k) => k % 2 ? p : p).concat([[1620, 1540], [-80, 1540]]).map((p, k, a) => k === 0 || k >= a.length - 3 ? Object.assign(p, { corner: true }) : p)))); each(8, i => ink(L([[100 + i * 180, 560 + i * 97 % 260], [70 + i * 180, 640 + i * 97 % 260]]), 7))
+  bg('L')
+  // three great rolling clouds; what is round in them turns in on itself
+  pen(5, () => { heapA('E', 760, 110, [[480, 130, 110], [600, 40, 140], [800, 20, 150], [980, 90, 130], [640, 200, 110], [850, 190, 130]], 50)
+    heapA('U', 200, 200, [[-20, 100, 160], [150, 40, 160], [330, 60, 150], [30, 290, 130], [470, 240, 100], [180, 300, 120], [340, 280, 120]], 60)
+    heapA('U', 1330, 210, [[1190, 170, 130], [1330, 110, 130], [1500, 100, 150], [1090, 290, 95], [1500, 300, 140], [1220, 320, 115], [1360, 330, 120]], 60) })
+  r('Y', P('58,440 138,440 104,556 162,556 62,770 86,626 26,626'))
+  each(13, i => { const x = [230, 212, 196, 160, 30, 1270, 1340, 1440, 1390, 1480, 1300, 1430, 1340][i], y = [470, 600, 720, 830, 800, 500, 480, 500, 590, 610, 610, 720, 830][i]; ink(L([[x, y], [x - 24, y + 62]]), 4) })
+  { const w = [[-60, 40], [120, 80], [330, 40], [700, 60], [1000, 40], [1260, 100], [1600, 50]]; chop('K', 960, w, 1510, 40, 5) }
+  at('ship', 740, 1010, 1, -7, () => {
+    const A = -140, Z = 186, sail = (c, t, k2, band, seams, reef = []) => { const s = SB(t); bold(() => r(c, s), 4); within(s, () => { r(k2, SB(band)); for (const q of seams) ink(SO(q), 4) }); ink(s); for (const [x, y] of reef) ink(O([[x + 3, y - 22], [x, y], [x - 7, y + 22]]), 5) }
+    // stays, from the mast heads to the bowsprit and from head to head
+    ink(L([[Z, -880], [716, -252]]), 5); ink(L([[A, -900], [Z, -850]]), 5)
+    // the head sails belly out from their stays
+    sail('S', '226,-834! 440,-585 664,-316! 520,-262 330,-236! 330,-420 290,-640', 'R', '200,-420! 320,-400 480,-420 760,-500! 760,-370! 480,-300 320,-296 200,-310!', ['300,-660 370,-480 420,-300'])
+    // gaff sails: laced to the mast in front, drawn out by gaff and boom, their after edge blown full
+    sail('S', '186,-596! 70,-650 -34,-716! -84,-560 -98,-400 -80,-206! 50,-192 186,-184!', 'R', '-160,-420! -20,-390 100,-380 240,-400! 240,-300! 100,-280 -20,-290 -160,-320!', ['106,-634 80,-420 100,-176', '30,-672 -10,-440 6,-184'], [[-40, -240], [54, -232], [146, -236]])
+    sail('S', '-140,-616! -280,-684 -410,-772! -486,-600 -512,-420 -484,-222! -320,-206 -140,-192!', 'R', '-600,-440! -400,-400 -250,-390 -80,-410! -80,-306! -250,-286 -400,-296 -600,-336!', ['-226,-658 -262,-430 -234,-180', '-318,-710 -376,-450 -354,-184'], [[-424, -246], [-298, -232], [-190, -240]])
+    // masts, with gaff and boom that grip them with their jaws
+    const spar = (x0, y0, x1, y1, w) => r('B', T([[x0, y0], [x1, y1]], [w, w * .72]))
+    bold(() => { for (const [x, y] of [[A, -920], [Z, -900]]) r('B', P([[x - 14, y], [x + 14, y], [x + 21, -40], [x - 21, -40]])); spar(A + 6, -620, -432, -792, 17); spar(Z + 6, -600, -56, -734, 17); spar(A + 8, -178, -524, -212, 18); spar(Z + 8, -172, -92, -200, 17); }, 4)
+    for (const x of [A, Z]) for (const y of [-540, -460, -380, -300]) ink(SO([[x - 32, y - 4], [x, y + 9], [x + 24, y - 6]]), 7)
+    for (const [x, y] of [[A, -620], [Z, -600], [A, -178], [Z, -172]]) ink(E(x + 2, y, 9), 6)
+    r('Y', SB([cr([A - 14, -912]), [A - 70, -936], [A - 130, -900], cr([A - 220, -926]), [A - 160, -880], [A - 90, -870], cr([A - 14, -866])]))
+    // cabin and hull
+    bold(() => { r('S', P('-330,-150 -210,-150 -206,-60 -330,-60')); r('B', P('-346,-168 -194,-168 -194,-144 -346,-144')) }, 3); ink(E(-270, -112, 15), 6)
+    const side = SB('-536,-178! -330,-106 -60,-66 230,-84 510,-190! 486,-90 420,30 330,130! -400,130! -480,20 -520,-90')
+    bold(() => { r('B', P('440,-140 724,-268 732,-236 500,-112')); r('O', side); within(side, () => { r('B', SB('-620,-220! -330,-106 -60,-66 230,-84 600,-230! 600,-160! 230,-28 -60,-10 -330,-50 -620,-150!')); r('S', SB('-620,-150! -330,-50 -60,-10 230,-28 600,-160! 600,-116! 230,14 -60,32 -330,-8 -620,-100!')) ; ink(SO('-600,-40 -330,44 -60,84 230,64 520,-30'), 5) }) }, 5); ink(side) })
+  // foam heaps up at her stem, the sea runs along her side
+  bold(() => heapA('S', 1170, 940, [[1010, 1000, 34], [1072, 972, 46], [1142, 942, 50], [1212, 930, 48], [1268, 962, 40], [1175, 975, 60]], 60), 3);
+  lap('U', [[250, 1090], [500, 1078], [760, 1046], [1000, 1004], [1170, 960]], 150, 30, 20, 0); streaks(1096, [[560, 20], [860, 60], [1180, 130], [1560, 160]], 1, 44, 30)
+  { const w = [[190, 50], [390, 20], [640, 60], [900, 20], [1180, 80], [1420, 40], [1640, 70]]; chop('K', 1210, w, 1510, 40); streaks(1210, w, 1, 36, 40) }
+  // one great breaker runs in from the left: its back climbs without a break into the lip, the lip falls over in fingers of foam
+  at('wave', 0, 56, 1, 0, () => {
+  const ribs = ['600,1180 552,1096 476,1070 408,1096 366,1160 360,1240 402,1312 520,1362 760,1370 1060,1312 1300,1270 1540,1254', '440,1000 340,1030 290,1110 285,1210 330,1310 450,1400 650,1446 900,1430 1200,1380 1540,1350', '340,960 240,1000 190,1100 195,1230 250,1360 380,1460 560,1540', '230,950 130,1030 90,1150 100,1310 160,1450 240,1540'].map(pp)
+  const back = pp('-20,1130 60,1032 150,962 230,926 310,910 390,918 470,950 540,1010 590,1090 600,1180'), body = SB([cr([-20, 1540]), cr(back[0]), ...back.slice(1, -1), cr(back.at(-1)), ...ribs[0].slice(1, -1), cr(ribs[0].at(-1)), cr([1540, 1540])])
+  bold(() => r('K', body), 5); within(body, () => { ribs.slice(1).forEach((q, i) => r(i % 2 ? 'K' : 'U', SB([cr(q[0]), ...q.slice(1, -1), cr(q.at(-1)), ...(q.at(-1)[0] > 1500 ? [cr([1560, 1560])] : []), cr([-60, 1560]), cr([-60, 880])]), 5)); for (const q of ['330,1130 322,1220 366,1316', '250,1080 232,1180 262,1290', '150,1120 142,1240 178,1360', '470,1364 640,1406 860,1398', '960,1376 1180,1330 1380,1304', '420,1440 560,1490 720,1496', '860,1476 1040,1462 1240,1426', '1330,1430 1420,1416 1500,1400', '40,1140 24,1280 60,1430']) ink(SO(q), 4) }); ink(body)
+  // the sheet of the lip, with the water still running over it, and the foam that breaks out along its edge
+  const sheet = SB('110,992! 230,926 310,910 390,918 470,950 540,1010 590,1090 606,1190! 560,1150 500,1108 430,1070 350,1040 270,1024 190,1022!')
+  r('U', sheet, 5); within(sheet, () => { for (const q of ['200,960 300,946 400,972 480,1030 530,1130', '330,926 430,952 510,1016 560,1130']) ink(SO(q), 5) }); bold(() => ink(SO(back.slice(2)), 14), 0)
+  bold(() => r('S', [...BUMP('112,1010 176,984 246,974 318,984 388,1010 456,1048 522,1098 580,1156 634,1222', .2, false), ...SO('634,1222! 636,1262 604,1276 578,1246 562,1196! 560,1246 528,1270 500,1238 490,1164! 480,1204 446,1206 428,1160 420,1108! 404,1146 370,1140 354,1100 346,1062! 326,1092 292,1084 276,1044! 246,1060 214,1050 200,1026! 168,1034 136,1026 112,1010').slice(1), ['Z']]), 3)
+  for (const q of ['470,1088 496,1130 520,1180', '360,1026 392,1056 408,1086', '556,1158 584,1196 600,1230', '250,1004 280,1016 298,1040']) ink(SO(q), 4)
+  spray([[690, 1210, 26, 70], [706, 1310, 22, 90], [450, 1282, 20, 96]]) })
 }),
 scene('seasidecafe', 'Seaside Cafe Table', () => {
-  bg('K'); land('U', '-10,520 1510,510'); boat(1130, 530, .8, 'R', 'S', 'O'); boat(380, 540, .6, 'Y', 'P', 'S', -1); each(8, i => r(i % 2 ? 'S' : 'R', B(`${i * 190 - 10},-10! ${i * 190 + 180},-10! ${i * 190 + 180},150! ${i * 190 + 130},220 ${i * 190 + 40},220 ${i * 190 - 10},150!`))); r('E', Q(-10, 640, 1520, 50)); each(9, i => r('E', B(`${60 + i * 170},690! ${100 + i * 170},690! ${120 + i * 170},770 ${95 + i * 170},880! ${65 + i * 170},880! ${40 + i * 170},770`))); boards('S', 'O', 880, 4); r('M', E(750, 1130, 560, 200)); r('S', E(750, 1110, 500, 164)); cup(500, 1190, 220, 'U', 'Y', 'B'); steam(500, 960, .8); at('croissant', 960, 1150, 1, 0, () => { r('U', E(0, 40, 200, 60)); each(5, i => r(i % 2 ? 'O' : 'Y', B(`${-150 + i * 60},${20 - (i % 4 ? 40 : 0) - (i === 2 ? 26 : 0)}! ${-120 + i * 60},${-50 - (i === 2 ? 30 : 0)} ${-90 + i * 60},${20 - (i % 4 ? 40 : 0) - (i === 2 ? 26 : 0)}! ${-90 + i * 56},50! ${-140 + i * 56},50!`))) }); at('vase', 730, 1080, 1, 0, () => { turned('Y', '30,-160! 26,-120 60,-60 40,0!'); daisy(0, -230, 74, 8, 'R', 'Y'); leaf(0, -160, -150, 90, 44, 'G') })
+  // coffee for two above the bay: table, chair and railing in one perspective
+  const v = cam(0, 1.62, 0, 0, 27, 1500, 750, 950)
+  bg('K'); const hy = v([0, 0, 9000])[1]
+  at('ground', 0, 120, 1, 0, () => { r('U', Q(-10, 150, 1520, 620)); pen(4, () => { land('G', '-10,110 200,60 420,96 640,150', 152); rips('240,210,60 1290,200,60') }); farSail(1010, 218, .66, 'R', 'Y', 'O')
+  // the balustrade: turned balusters on a wall
+  const base = 560; each(5, i => at('bal', 80 + i * 336, base, 1, 0, () => { r('S', B('-34,0! -34,-22! -20,-34 -46,-86 -40,-126 -16,-176 -28,-196! -34,-218! 34,-218! 28,-196! 16,-176 40,-126 46,-86 20,-34 34,-22! 34,0!')); ink(L('-26,-30 26,-30'), 4) })); r('S', Q(-10, 304, 1520, 42)); r('O', Q(-10, 276, 1520, 30)); r('S', Q(-10, base - 4, 1520, 46))
+  const fl = Q(-10, 484 + 120, 1520, 1000); r('O', fl) })
+  // the tiles lie in the same perspective as the table
+  { const fl = Q(-10, 726, 1520, 800), zs = [5.2, 3.7, 2.75, 2.05, 1.5, .9]; within(fl, () => each(5, j => each(9, i => { const x = (i - 4.5) * .72; r((i + j) % 2 ? 'O' : 'Y', P3(v, [x, 0, zs[j]], [x + .72, 0, zs[j]], [x + .72, 0, zs[j + 1]], [x, 0, zs[j + 1]])) }))) }
+  // the awning
+  each(5, i => r(i % 2 ? 'S' : 'R', [['M', i * 310 - 25, -20], ['L', i * 310 + 285, -20], ['L', i * 310 + 285, 64], ['C', i * 310 + 270, 140, i * 310 - 10, 140, i * 310 - 25, 64], ['Z']]))
+  const K = 1.05, tx = -.02, tz = 2.0, disk = (x, y, z, q) => B(ring3(v, x, y, z, q, 16))
+  // the chair stands at the far side, turned to the view
+  const chair = (x, z, a) => { const s = put3(v, x, 0, z, a), t3 = (c, w, ...p) => r(c, T(p.map(s), [w, w])); bold(() => { for (const [p, q] of [[-.17, .17], [.17, .17], [-.17, -.17], [.17, -.17]]) t3('R', 18, [p * .9, .45, q * .9], [p * 1.2, 0, q * 1.2]); 
+    r('R', B([[-.19, .46, .17], [-.22, .7, .22], [-.2, .92, .25], [0, 1.02, .27], [.2, .92, .25], [.22, .7, .22], [.19, .46, .17]].map((q, i) => i % 6 ? s(q) : cr(s(q))))); r('K', B([[-.13, .5, .17], [-.15, .7, .22], [-.13, .87, .25], [0, .94, .27], [.13, .87, .25], [.15, .7, .22], [.13, .5, .17]].map((q, i) => i % 6 ? s(q) : cr(s(q))))); ink(L([s([0, .53, .18]), s([0, .9, .26])]), 6)
+    r('Y', B(each2(14, i => s([.23 * cos(i * 360 / 14), .46, .22 * sin(i * 360 / 14)])))) }, 3) }
+  chair(-.86, 2.62, 26); chair(.92, 2.52, -30)
+  // the table: foot, column, round top
+  bold(() => { const [a, yb] = v([tx, .02, tz]), [, yt] = v([tx, .74, tz]); r('G', B([cr([a - 190, yb - 4]), [a - 120, yb - 46], [a, yb - 62], [a + 120, yb - 46], cr([a + 190, yb - 4]), cr([a + 188, yb + 18]), [a + 120, yb + 52], [a, yb + 66], [a - 120, yb + 52], cr([a - 188, yb + 18])])); ink(O([[a - 190, yb - 2], [a - 120, yb + 32], [a, yb + 44], [a + 120, yb + 32], [a + 190, yb - 2]]), 5)
+    r('G', B([cr([a - 34, yt]), [a - 30, yb - 200], [a - 40, yb - 100], cr([a - 104, yb - 8]), [a, yb + 14], cr([a + 104, yb - 8]), [a + 40, yb - 100], [a + 30, yb - 200], cr([a + 34, yt])])); r('Y', RR(a - 50, yb - 150, 100, 36, 15)) 
+    r('S', wrap([...ring3(v, tx, .76, tz, .62), ...ring3(v, tx, .71, tz, .62)])); r('S', disk(tx, .76, tz, .62)); r('M', disk(tx, .76, tz, .53)) }, 5)
+  // a cup of coffee, a slice of cake, flowers in a jug
+  const spot = (x, z) => v([tx + x, .765, tz + z])
+  { const [x, y] = spot(.02, .3); at('jug', x, y, 1.0, 0, () => { for (const [a, b, c] of [[-66, -250, -20], [74, -290, 14]]) ink(O([[c * .3, -90], [mix(c, a, .6), -170], [a, b + 20]]), 6); bold(() => { r('U', B('-36,-108! -30,-84 -62,-46 -50,0 -26,14 26,14 50,0 62,-46 30,-84 36,-108!')); r('U', E(0, -108, 37, 12)) }, 3); each(2, i => daisy([-66, 74][i], [-262, -300][i], [80, 86][i], 6, 'PR'[i], 'Y')) }) }
+  { const [x, y] = spot(-.27, -.06); at('cup', x, y, 1.05, 0, () => { bold(() => { r('S', E(0, 0, 146, 62)); r('S', E(0, -4, 92, 36), 4); r('R', B('66,-96! 120,-116 148,-82 124,-44 60,-26! 62,-48! 104,-58 118,-80 104,-94 68,-76!')); r('R', B('-86,-112! -80,-50 -50,-8 -36,4! 0,14 36,4! 50,-8 80,-50 86,-112! 0,-92')) ; r('S', E(0, -112, 87, 32)); r('B', E(0, -110, 70, 23), 4) }, 3); ink(O('-22,-112 -10,-122 0,-112 10,-122 22,-112 0,-98 -22,-112'), 4) }) ; at('steam', x, y - 170, 1.05, 0, () => each(2, i => ink(O([[i * 50 - 26, 0], [i * 50 - 44, -34], [i * 50 - 12, -66], [i * 50 - 30, -104]]), 5))) }
+  { const [x, y] = spot(.27, -.08); at('cake', x, y, 1.1, 0, () => { bold(() => { r('S', E(0, 0, 162, 68)); r('S', E(0, -4, 124, 48), 4) }, 3)
+    const A = [-116, 2], C = [62, 40], D = [96, -40], h = 126, up = (p, q) => [p[0], p[1] - q]; bold(() => { each(3, i => r('YPY'[i], P([up(A, i * h / 3), up(C, i * h / 3), up(C, (i + 1) * h / 3), up(A, (i + 1) * h / 3)]))); r('P', B([cr(up(C, 0)), cr(up(D, 0)), cr(up(D, h)), cr(up(C, h))])); r('S', B([cr(up(A, h)), cr(up(C, h)), cr(up(D, h))])); r('S', BUMP([[36, -128], [50, -156], [78, -166], [106, -150], [112, -122], [76, -108]], .4)) }, 3)
+    bold(() => { r('R', B('76,-150! 42,-184 36,-218 58,-236 76,-230 96,-236 116,-218 110,-184')); r('G', P('76,-226 44,-232 54,-248 40,-268 66,-260 76,-284 88,-260 114,-268 100,-248 110,-232')) }, 3); for (const [a, b] of [[58, -208], [78, -212], [96, -206], [68, -188], [88, -186], [78, -168]]) dot(a, b, 3, 4.5) }) }
+  // a pot of geraniums in front
+  bold(() => { at('pot', 1310, 1510, 1.15, 0, () => { r('O', P('-96,-130 96,-130 70,20 -70,20')); r('O', RR(-112, -176, 224, 50, 12)) }) }, 4); each(5, i => leaf(1310 + (i - 2) * 30, 1316 - i % 2 * 16, -160 + i * 35, [150, 160, 130, 160, 150][i], 74, i % 2 ? 'G' : 'M', true))
+  each(3, i => at('geranium', [1215, 1325, 1430][i], [1150, 1096, 1170][i], [.8, .95, .8][i], 0, () => { r('R', BUMP('-70,30 -80,-30 -36,-72 26,-74 74,-36 72,28 26,64 -30,64', .4)); ink(BUMP('-34,18 -36,-20 0,-40 36,-18 34,20 0,36', .4, false), 4) }))
 }),
 scene('mediterranean', 'Hillside Fishing Village', () => {
-  bg('Y'); sun(230, 200, 90, 'O', 0); r('G', B('-20,1010! 200,560 560,230 900,170 1260,330 1520,520! 1520,1010!')); const cols = 'ROPYSMKLOPRYSKORPYSM'; let q = 0; [[520, 370, 3], [430, 530, 5], [280, 700, 7], [170, 880, 8]].forEach(([x, y, n], j) => each(n, i => { const c = cols[q++ % 20], h = 190 - (i * 37 % 50), X = x + i * 156 + (i * 13 % 20); r(c, Q(X, y - h + 60, 156, h + 40)); r('B', P([[X - 8, y - h + 64], [X + 30, y - h + 20], [X + 134, y - h + 20], [X + 164, y - h + 64]])); r('U', Q(X + 26, y - h + 90, 36, 50)); r('U', Q(X + 94, y - h + 90, 36, 50)) })); r('E', Q(-10, 980, 1520, 70)); r('U', Q(-10, 1050, 1520, 470)); each(4, i => glint('K', [230, 1240, 700, 1010][i], [1120, 1150, 1240, 1430][i], 190, 20)); each(3, i => at('skiff', [330, 1130, 720][i], [1210, 1300, 1400][i], 1, 0, () => { r('RSO'[i], B('-160,-40! 0,-10 170,-50! 120,50 -110,50')); r('B', Q(-60, -40, 120, 26)) }))
+  bg('K'); pen(4, () => { r('Y', E(200, 170, 84)); puff('S', 1290, 190, 360, [.12, .28, .34, .18]) })
+  bold(() => land('G', '-10,760 120,640 260,470 430,300 620,190 820,150 1020,210 1200,340 1360,500 1510,600', 1160), 2)
+  // houses in the slanting light: a front, a shaded side to the right, a roof of its own
+  const win = (x, y, c = 'U', sh = 1) => { r(c, Q(x - 15, y - 21, 30, 42), 5); ink(L([[x - 22, y + 27], [x + 22, y + 27]]), 5); if (sh) { ink(L([[x - 24, y - 21], [x - 24, y + 21]]), 5); ink(L([[x + 24, y - 21], [x + 24, y + 21]]), 5) } }
+  const h = (x, y, w, q, c, roof, o = {}) => at('house', x, y, 1, 0, () => { const s = w * .3, k = s * .42, tp = o.top ?? 'gable'
+    r(o.side || 'S', P([[w, 0], [w, -q], [w + s, -q - k], [w + s, -k]]), 5); r(c, Q(0, -q, w, q), 5)
+    if (tp === 'gable') { r(roof, P([[w * .5, -q - w * .42], [w * .5 + s, -q - w * .42 - k], [w + s + 14, -q - k + 8], [w + 14, -q + 12]]), 5); r(c, P([[0, 0], [0, -q], [w / 2, -q - w * .4], [w, -q], [w, 0]]), 5); ink(L([[-16, -q + 12], [w * .5, -q - w * .42], [w + 14, -q + 12]]), 10) }
+    if (tp === 'tile') { r(roof, P([[-12, -q + 6], [w + 10, -q + 6], [w + s + 8, -q - k], [w + s - 14, -q - k - 44], [s * .6, -q - k - 44]]), 5); ink(L([[w + 10, -q + 6], [w + s - 14, -q - k - 44]]), 5); each(Math.round(w / 34), i => ink(L([[14 + i * 34, -q - 2], [s * .6 + 14 + i * 31, -q - k - 34]]), 4)) }
+    if (tp === 'flat') { r('S', P([[-8, -q - 16], [w + 6, -q - 16], [w + s + 6, -q - k - 16], [s, -q - k - 16]]), 5); r(roof, Q(-8, -q - 16, w + 14, 30), 5) }
+    if (o.door) r(o.door, ARCH(w * (o.dx ?? .3), -74, 42, 74), 5); for (const [a, b] of o.win || []) win(w * a, -q * b); if (o.arch) each(o.arch, i => r('L', ARCH(w * (i + .16) / o.arch, -q * .5, w * .7 / o.arch, q * .5), 5)) })
+  const tree = (x, y, k) => { ink(L([[x, y], [x, y - 40 * k]]), 8); r('G', B([cr([x, y - 210 * k]), [x + 34 * k, y - 130 * k], [x + 30 * k, y - 50 * k], [x, y - 24 * k], [x - 30 * k, y - 50 * k], [x - 34 * k, y - 130 * k]]), 5) }
+  // the church on the top
+  // terraces with cypresses and olive bushes
+  for (const q of ['400,372 470,352 560,346 680,352', '270,520 350,486 440,470 560,476', '150,680 230,640 300,622', '930,330 1020,336 1110,366', '1040,440 1130,446 1230,486', '1230,580 1310,600 1390,650']) { ink(O(q), 6); const p = pp(q); for (let k = 0; k < 5; k++) { const { p: a } = along(p, .1 + k * .2); ink(L([[a[0], a[1] + 8], [a[0] + 2, a[1] + 26]]), 4) } }
+  tree(500, 366, .95); tree(600, 362, .75); tree(1034, 352, .8); tree(1150, 462, .85); for (const [x, y, k] of [[330, 498, 1], [410, 480, .8], [1210, 484, .9], [1320, 612, 1], [230, 648, .9]]) r('M', BUMP([[x - 40 * k, y], [x - 34 * k, y - 34 * k], [x, y - 50 * k], [x + 34 * k, y - 34 * k], [x + 40 * k, y]], .36), 5)
+  at('church', 700, 456, 1.06, 0, () => { r('S', P('180,0 180,-150 238,-174 238,-24'), 5); r('R', P('90,-230 148,-254 256,-168 196,-140'), 5); r('S', P('0,0 0,-150 90,-222 180,-150 180,0'), 5); ink(L('-12,-140 90,-226 194,-140'), 10); r('U', E(90, -150, 26), 5); r('B', ARCH(60, -92, 60, 92), 5); r('S', Q(-88, -256, 88, 256), 5); r('Y', Q(-98, -276, 108, 32), 5); r('U', ARCH(-66, -214, 44, 74), 5); r('O', B('-88,-276! -92,-326 -44,-366 4,-326 0,-276!'), 5); ink(L('-44,-364 -44,-406'), 6); ink(L('-58,-390 -30,-390'), 6) })
+  // four terraces of houses, the farthest first
+  h(330, 660, 170, 160, 'P', 'R', { win: [[.28, .7], [.72, .7]], door: 'B', dx: .38 }); h(545, 640, 180, 170, 'Y', 'O', { top: 'tile', win: [[.26, .7], [.74, .7]], door: 'U', dx: .38 }); h(800, 650, 160, 200, 'S', 'R', { win: [[.5, .76]], arch: 1, side: 'L' }); h(1010, 670, 180, 150, 'O', 'S', { top: 'flat', win: [[.26, .62], [.74, .62]], door: 'G', dx: .4 })
+  tree(300, 800, 1.1); tree(1270, 770, 1.1)
+  h(120, 880, 190, 170, 'O', 'R', { top: 'tile', win: [[.26, .7], [.74, .7]], door: 'G', dx: .4 }); h(380, 890, 180, 220, 'S', 'R', { win: [[.28, .78], [.72, .78], [.28, .4]], door: 'U', dx: .56, side: 'L' }); h(880, 880, 190, 210, 'P', 'R', { win: [[.26, .8], [.72, .8], [.74, .38]], door: 'B', dx: .16 }); h(1140, 900, 190, 160, 'Y', 'O', { top: 'tile', win: [[.26, .66], [.74, .66]], door: 'R', dx: .38 })
+  // steps climb between the walls
+  each(6, i => r(i % 2 ? 'S' : 'E', P([[622 + i * 9, 900 - i * 42], [872 - i * 5, 900 - i * 42], [866 - i * 5, 858 - i * 42], [630 + i * 9, 858 - i * 42]]), 5))
+  h(-60, 1120, 200, 190, 'S', 'O', { top: 'flat', win: [[.72, .7]], door: 'B', dx: .5 }); h(215, 1120, 230, 210, 'Y', 'R', { top: 'tile', win: [[.2, .78], [.5, .78], [.8, .78]], arch: 2 }); h(530, 1120, 190, 230, 'P', 'R', { win: [[.28, .82], [.72, .82], [.72, .4]], door: 'G', dx: .14, side: 'L' }); h(800, 1120, 250, 190, 'S', 'O', { top: 'flat', win: [[.18, .76], [.5, .76], [.82, .76]], arch: 3 }); h(1140, 1120, 190, 220, 'O', 'R', { win: [[.28, .8], [.72, .8], [.28, .4]], door: 'U', dx: .56 }); h(1400, 1120, 170, 180, 'Y', 'R', { top: 'tile', win: [[.3, .7]], side: 'L' })
+  // the quay and the boats
+  r('S', Q(-10, 1120, 1520, 44)); r('E', Q(-10, 1160, 1520, 60)); each(8, i => ink(L([[90 + i * 190, 1172], [90 + i * 190, 1208]]), 4)); r('U', Q(-10, 1220, 1520, 300)); pen(4, () => rips('90,1290,50 1440,1470,40 150,1470,60'))
+  const v = cam(0, 4, 0, 0, 14, 1560, 750, 1190), boat = (x, z, a, cs) => { const b = put3(v, x, 0, z, a), H = hull(b, { L: 3.6, B: .72, tb: .72, H: .55, up: .4, back: .1, rake: .34, w: .06 }), n = cos(a) > 0 ? -1 : 1
+    bold(() => { r(cs[0], H.strip(0, 1, -n)); r('B', H.deck()); within(H.deck(.08), () => { r('Y', H.strip(.3, 1, -n)); ink(H.line(.74, 1, .02, .96, .03), 5); H.seat('S', 'O', .05, .15, .74, .06, 0); H.seat('S', 'O', .42, .12, .74, .06, 0) }); r(cs[0], H.strip(.62, 1, n)); r(cs[1], H.strip(0, .62, n)); r(cs[1], H.transom()); r('S', H.rail(n, .07)) }, 3); return b }
+  boat(-2.35, 9.7, 22, 'RS'); boat(2.35, 9.6, 160, 'US'); boat(.3, 9.05, 9, 'OS')
 }),
 scene('seacaves', 'Through the Sea Arch', () => {
-  bg('P'); r('O', E(760, 560, 190)); land('U', '-10,760 1510,750'); r('B', B('-20,1130! -20,60! 260,120 560,60 900,130 1200,50 1520,110! 1520,1130! 1230,1120 1130,900 1080,560 900,360 700,340 520,440 430,700 440,960 330,1130')); each(3, i => r(['O', 'S', 'O'][i], B(`-20,${260 + i * 260}! 200,${300 + i * 260} ${430 - i * 30},${260 + i * 270}! ${420 - i * 20},${340 + i * 270}! 200,${380 + i * 260} -20,${340 + i * 260}!`))); each(3, i => r(['S', 'O', 'S'][i], B(`1520,${260 + i * 260}! 1340,${300 + i * 260} ${1080 + i * 30},${270 + i * 270}! ${1086 + i * 30},${350 + i * 270}! 1340,${380 + i * 260} 1520,${340 + i * 260}!`))); r('K', B('-20,1110! 300,1140 800,1060 1230,1130 1520,1110! 1520,1520! -20,1520!')); each(4, i => glint('U', [260, 1230, 420, 1050][i], [1200, 1220, 1400, 1410][i], 160, 20)); at('kayak', 750, 1210, 1.35, 0, () => { r('Y', B('-280,-10! 0,-50 280,-10! 0,40')); r('R', B('-54,-34! -60,-140 60,-140 54,-34!')); r('S', E(0, -176, 42)); r('B', B('-46,-184! -30,-236 30,-236 46,-184!')); ink(L('-190,-170 180,20'), 12); r('R', PET(-180, -164, 208, -20, 90, 54)); r('R', PET(170, 14, 27, -20, 90, 54)) }); birds(690, 480, .9)
+  // a free arch of layered rock with a cap of turf; a small gaff-rigged boat sails through
+  bg('K'); pen(4, () => { puff('S', 1340, 210, 340, [.12, .3, .36, .2]); r('Y', E(1416, 420, 62)); land('L', '340,880 520,820 700,856 860,800 1140,898', 940) }); r('U', Q(-10, 900, 1520, 700))
+  // the boat lies beyond the arch, the sea cuts her hull along one level line and gives back her sails
+  { const v = cam(0, 1.3, 0, 0, 0, 1700, 700, 880), b = put3(v, .09, 0, 15.4, 164, 3), h = hull(b, { L: 4.5, B: .9, tb: .6, H: .8, up: .5, back: .12, rake: .4, w: -.3, vee: .9 })
+    bold(() => { ink(L3(b, [.7, .6, 0], [.7, 4.3, 0]), 11); const s = P3(b, [.62, 1.05, .02], [.62, 3.1, .02], [-1.1, 4.0, .3], [-1.95, 1.1, .5]); r('O', s); within(s, () => r('Y', P3(b, [.7, 1.0, 0], [.7, 1.75, 0], [-2.1, 1.85, .5], [-2.1, 1.0, .5]))); ink(s); r('S', P3(b, [.8, 3.7, 0], [2.6, 1.15, 0], [.95, 1.1, .3])) }, 4)
+    ink(L3(b, [-1.2, 4.06, .32], [.64, 3.14, .02]), 9); bold(() => { r('B', h.strip(0, .72, 1)); r('S', h.strip(.72, 1, 1)) }, 4)
+    lap('U', h.edge(.16, 1), 74, 14, 10, 0)
+    at('glass', -24, 0, 1, 0, () => { r('O', SO('520,1086! 600,1074 720,1084 840,1072 930,1084! 896,1098 916,1114 850,1128 872,1148 800,1160 812,1182 730,1196! 668,1180 682,1160 604,1148 622,1128 548,1114 566,1098 520,1086!').concat([['Z']]), 5); ink(SO('640,1108 720,1116 800,1106'), 4); ink(SO('680,1142 740,1148 780,1140'), 4) }) }
+  // the rock: a heavy pier on the left, a lean one on the right, the span between them; its inner side shows on the right
+  const hole = '392,1070 420,980 396,890 412,800 380,740 404,640 446,590 470,500 540,440 612,402 690,382 760,392 850,410 930,470 962,560 1010,630 1026,740 1010,830 1048,930 1060,1064', rim = pp(hole), rock = P([[-20, 1084], [-20, 180], [140, 190], [390, 170], [650, 150], [900, 166], [1100, 208], [1196, 252], [1222, 330], [1290, 392], [1284, 470], [1330, 516], [1372, 566], [1350, 660], [1412, 752], [1386, 850], [1440, 930], [1456, 1072], [1240, 1096], ...[...rim].reverse(), [200, 1104]])
+  // it lies in beds, thick and thin, that dip and swell; a bed is a wandering line from side to side
+  const beds = ['-30,376 130,364 270,392 430,372 520,384 700,350 880,366 1010,392 1140,410 1300,392 1500,400', '-30,520 90,506 200,530 330,512 480,520 760,520 1010,540 1130,556 1240,532 1500,546',
+    '-30,640 110,652 230,630 350,644 480,634 1000,650 1130,668 1250,690 1380,660 1500,668', '-30,694 90,706 220,684 340,700 460,690 1000,712 1150,724 1270,744 1400,722 1500,730', '-30,850 120,836 240,862 330,846 480,856 1000,850 1130,872 1250,850 1400,866 1500,860', '-30,980 100,994 220,970 340,990 480,976 1000,980 1180,1000 1300,978 1500,990']
+  bold(() => r('S', rock), 5)
+  within(rock, () => {
+    const lines = beds.map(t => SO(t)); r('O', P('-30,100 1500,100 1500,500 -30,500')); lines.forEach((l, j) => r('BSOYSB'[j], [...l, ['L', 1500, 1200], ['L', -30, 1200], ['Z']], 6))
+    // clefts part a thick bed into great blocks, few and never in line
+    for (const t of ['96,372 112,430 88,474 100,508', '330,382 318,430 340,470 326,512', '1176,408 1160,462 1184,506 1172,548', '236,532 252,570 232,600 240,632', '1290,540 1270,590 1296,640 1284,680', '110,704 92,760 118,800 104,840', '300,694 316,750 296,800 312,850', '1240,740 1262,790 1240,820 1252,850', '200,866 184,910 206,940 196,974', '1330,856 1316,900 1340,940 1330,980', '90,992 108,1040 96,1100', '316,986 300,1030 312,1100', '1236,990 1252,1040 1240,1100']) ink(L(t), 5)
+    // the inner side of the arch, turned to us: in shadow, so it is hatched along its far edge
+    const far = [[1110, 448], [1142, 560], [1156, 640], [1166, 730], [1138, 820], [1146, 960], [1206, 1120]], face = P([[850, 410], [930, 470], [962, 560], [1010, 630], [1026, 740], [1010, 830], [1048, 930], [1060, 1120], ...[...far].reverse(), [1030, 436], [940, 440]]); r('E', face)
+    within(face, () => { for (const t of ['940,500 1040,508 1140,500', '1000,634 1080,650 1170,640', '1010,716 1090,730 1180,722', '1000,846 1080,862 1160,850', '1040,972 1100,988 1180,976']) ink(SO(t), 6)
+      for (let y = 452; y < 1100; y += 27) { const x = along(far, Math.max(0, Math.min(1, (y - 448) / 672))).p[0]; if ([506, 645, 726, 856, 982].some(q => Math.abs(q - y) < 15)) continue; ink(L([[x + 30, y - 8], [x - 34 - 22 * ((y / 27 | 0) % 3), y + 6]]), 4) } }); ink(face, 7)
+    // short strokes along the beds: worn ledges
+    for (const t of ['96,350 130,344 170,350', '408,330 440,322 476,328', '560,312 590,300 620,302', '830,310 870,318 910,320', '170,440 210,434 260,440', '400,446 430,440 456,446', '1210,452 1240,446 1272,450', '20,584 60,578 110,586', '300,574 340,568 380,574', '1180,606 1220,602 1254,608', '180,762 220,756 260,762', '340,790 366,784 392,788', '1290,792 1330,786 1370,790', '40,910 84,904 130,910', '260,914 310,906 360,912', '1180,924 1220,918 1270,924', '180,1040 220,1032 260,1038']) ink(O(t), 4) }); ink(rock, 13)
+  // the turf: a thick mat with a ragged lip; clumps of long grass, each its own, bend over the edge
+  { const top = '-30,150 110,140 260,130 400,118 540,108 680,106 820,118 950,142 1070,178 1150,214 1214,266 1240,326', ly = x => 222 - 26 * sin((x + 30) * .13) + Math.max(0, x - 760) ** 2 * .00046 + 7 * sin(x * 1.7) + 5 * sin(x * 3.1 + 50)
+    // long grass hangs over the lip in clumps, each its own: where it starts, then its blades [width, how far the tip swings, how long]
+    const clumps = [[12, [[34, -26, 62], [36, -6, 118], [30, 24, 74]]], [168, [[30, -18, 50], [34, 20, 96]]], [300, [[32, -30, 70], [36, 4, 132], [32, 14, 92], [28, 34, 52]]], [500, [[30, -14, 44], [34, 8, 86]]], [628, [[30, -28, 58], [34, -10, 104], [36, 18, 108], [28, 32, 60]]], [812, [[34, -16, 88], [30, 16, 54]]], [926, [[32, -26, 72], [36, 2, 126], [32, 26, 80]]], [1080, [[30, -16, 60], [32, 10, 96], [26, 26, 50]]]]
+    const lipP = [], mid = []; let x = -30; const run = to => { for (; x < to; x += 9) lipP.push([x, ly(x)]) }, bow = (a, c, z, n) => each2(n, i => { const t = i / n, q = 1 - t; return [q * q * a[0] + 2 * q * t * c[0] + t * t * z[0], q * q * a[1] + 2 * q * t * c[1] + t * t * z[1]] })
+    for (const [x0, bl] of clumps) { run(x0); x = x0; for (const [w, dx, l] of bl) { const p = [x, ly(x)], z = [x + w, ly(x + w)], tip = [x + w / 2 + dx, p[1] + l]; lipP.push(...bow(p, [x + dx * .1 - 2, p[1] + l * .5], tip, 10), ...bow(tip, [x + w + dx * .1 + 4, p[1] + l * .5], z, 10)); if (l > 65) mid.push([[x + w / 2 - dx * .1, p[1] - 14], [x + w / 2 + dx * .05, p[1] + l * .3], [x + w / 2 + dx * .5, p[1] + l * .66]]); x += w } } run(1206); lipP.push([1240, 326])
+    bold(() => r('G', SO(top).concat(lipP.reverse().map(q => ['L', ...q]), [['Z']])), 2); for (const t of mid) ink(O(t), 4) }
+  at('grassA', 0, 0, 1, 0, () => { for (const [x, y, k] of [[120, 172, 1], [420, 150, 1], [580, 136, .8], [724, 138, 1], [870, 158, .8], [1020, 196, .9]]) { ink(L([[x - 18 * k, y - 16 * k], [x - 5 * k, y + 6]]), 4); ink(L([[x, y - 24 * k], [x, y + 6]]), 4); ink(L([[x + 19 * k, y - 14 * k], [x + 5 * k, y + 6]]), 4) } })
+  // one gull looks out over the sea, another comes in to land
+  at('sit', 226, 136, 1, 0, () => gullA(0, 0, .4, 1)); gull(1040, 90, .7, 10)
+  wash('-20,1084 100,1094 220,1100 330,1084 400,1060', 44, 'S', 66, 26); wash('1056,1066 1150,1088 1250,1098 1360,1086 1466,1064', 44, 'S', 60, 26)
+  chop('U', 1270, crests(6, 30), 1510, 26); chop('K', 1370, crests(5, 44, .4), 1510, 34); pen(4, () => rips('470,1190,40 960,1190,40 1130,1220,60'))
+  // two boulders in front, worn, each with a lit top and a dark side
+  const boulder = (body, top, lines) => { bold(() => { r('B', P(body)); within(P(body), () => r('S', P(top))); ink(P(body)) }, 4); for (const l of lines) ink(O(l), 4) }
+  boulder('1040,1530 1076,1420 1150,1372 1200,1290 1300,1236 1400,1246 1530,1200 1530,1530', '1000,1450 1076,1420 1150,1372 1200,1290 1300,1236 1400,1246 1530,1180 1530,1296 1420,1330 1330,1340 1270,1400 1180,1450 1100,1500', ['1420,1330 1440,1400 1420,1460', '1270,1400 1286,1450 1270,1500', '1240,1310 1290,1286 1340,1290'])
+  boulder('-30,1320 60,1290 140,1326 186,1400 270,1440 310,1530 -30,1530', '-30,1280 60,1270 160,1300 210,1390 150,1420 90,1390 40,1396 -30,1420', ['150,1420 160,1466 150,1510', '40,1396 50,1440 36,1480', '20,1346 60,1334 94,1348'])
 }),
 scene('shellwindow', 'Shells on the Sill', () => {
-  bg('M'); r('S', Q(160, 60, 1180, 960)); r('K', Q(210, 110, 1080, 860)); r('U', Q(210, 520, 1080, 450)); sun(960, 330, 90, 'Y', 0); each(4, i => glint('K', [400, 1060, 680, 980][i], [620, 680, 780, 880][i], [120, 140, 170, 160][i], 18)); boat(470, 560, .6, 'O', 'S', 'P'); ink(L('750,110 750,970'), 20); ink(L('210,540 1290,540'), 20); curtain(0, 0, 330, 1100, 'P', 'S', 1, 3); curtain(1500, 0, 330, 1100, 'P', 'S', -1, 3); r('S', Q(-10, 1040, 1520, 100)); r('Y', Q(-10, 1140, 1520, 380)); at('jar', 420, 1040, 1, 0, () => { r('K', RR(-110, -270, 220, 270, 40)); each(6, i => r('OPSYRL'[i], E(-60 + i % 3 * 60, -50 - (i > 2 ? 64 : 0), 36, 32))); r('B', RR(-90, -310, 180, 50, 16)) }); at('conch', 760, 990, 1.3, 0, () => { r('O', B('-160,10! -90,-90 40,-110 140,-40 170,40! 80,50 -60,60')); r('P', B('-90,30! 0,-30 110,0! 60,46 -30,52')); each(3, i => r('S', P([[-100 + i * 60, -64 - i * 14], [-70 + i * 60, -130 - i * 6], [-40 + i * 60, -86 - i * 6]]))) }); star(1090, 960, 100, 'R'); seashell(1080, 1290, 1.2, 0, 'P', 'O'); seashell(400, 1300, 1.2, 0, 'L', 'P'); seashell(740, 1330, 1.2, 0, 'O', 'R');
+  // the window with the bay in it
+  bg('Y'); r('S', Q(110, -20, 1280, 1160)); const view = Q(180, -20, 1140, 1120); r('K', view)
+  within(view, () => pen(4, () => { r('O', E(1110, 190, 92)); r('U', Q(170, 470, 1160, 660)); r('G', B('170,472! 170,360 300,318 420,372 560,404 680,472!')); rips('360,560,60 1100,540,60 1180,650,60 620,560,50') })); farSail(905, 482, .82, 'R', 'S', 'B')
+  r('S', Q(722, -20, 56, 1120)); r('S', Q(180, 300, 1140, 50))
+  // the curtains, tied back
+  bold(() => { for (const s of [1, -1]) at('drape', s > 0 ? 0 : 1500, 0, [s, 1], 0, () => { const x = [-20, 70, 160, 250, 340]; each(4, i => { const a = x[i], b = x[i + 1], k = u => 20 + u * .34, n = u => 24 + u * .56; r(i % 2 ? 'S' : 'R', B([cr([a, -20]), cr([b, -20]), [b, 240], [n(b), 470], cr([k(b), 640]), cr([k(a), 650]), [n(a), 470], [a, 240]])) }); each(3, i => { const a = -20 + i * 70, b = a + 70; r(i % 2 ? 'S' : 'R', B([cr([20 + i * 38, 690]), cr([58 + i * 38, 686]), [b * .9 + 24, 850], cr([b + 6, 1062 - i * 14]), [(a + b) / 2, 1080 - i * 14], cr([a, 1066 - i * 14]), [a * .8 + 20, 860]])) }); r('Y', B('0,636! 70,650 142,630! 146,686! 70,706 0,694!')) }) }, 3)
+  // the sill
+  bold(() => { r('S', P('60,1080 1440,1080 1520,1230 -20,1230')); r('S', Q(-20, 1230, 1540, 74)) }, 3); each(9, i => ink(L([[90 + i * 170, 1330], [90 + i * 170, 1520]]), 5))
+  // a jar full of small finds
+  bold(() => at('jar', 250, 1180, 1.06, 0, () => { const j = B('-96,-300! -132,-262 -136,-200 -134,-40 -118,-4! 0,14 118,-4! 134,-40 136,-200 132,-262 96,-300! 0,-288'); r('M', j); r('B', B('-84,-372! 0,-386 84,-372! 88,-306! 0,-292 -88,-306!')); ink(E(0, -372, 80, 12), 4)
+    r('Y', B('-131,-80! -60,-96 20,-78 90,-94 131,-82! 130,-40 116,-6! 0,10 -116,-6! -130,-40')); r('P', E(30, -140, 46, 36)); ink(ARC(30, -140, 24, 40, 280), 4); scallop(-58, -134, .5, -14, 'P', 'P', 3); at('w', 30, -222, 1, 70, () => { r('L', B('-46,-10! -20,-34 18,-34 40,-10! 44,14 24,34 -6,34 -34,20')); ink(O('-20,-28 -26,0 -12,28'), 4); ink(O('8,-34 0,0 12,34'), 4) }); ink(O('-112,-250 -118,-180 -114,-140'), 4) }), 4)
+  // the empty house of a sea urchin
+  bold(() => at('urchin', 1330, 1130, 1.1, 0, () => { const s = B('-104,14! -100,-50 -56,-92 0,-102 56,-92 100,-50 104,14! 60,34 0,40 -60,34'); r('L', s); within(s, () => { for (const [a, b, c] of [[-30, -70, -64], [30, 70, 64]]) r('P', B([cr([a * .1, -104]), [a * .9, -60], cr([a * 1.3, 60]), cr([b * 1.2, 60]), [b, -50], cr([a * .4, -104])])) }); ink(s); for (const [x, k] of [[0, 1], [-82, .8], [82, .8]]) each(4, i => dot(x * (.55 + i * .15), -72 + i * 26, 5 * k)); ink(E(0, -94, 13, 6), 5) }), 4)
+  // the conch: whorls with knobs wind up to the point at the left, the last one opens in a wide rolled lip
+  bold(() => at('conch', 812, 980, 1.0, 0, () => { const xs = [-90, -170, -234, -284, -322], hs = [160, 112, 74, 44, 22], cy = 26
+    r('Y', B([cr([xs[4], cy - hs[4]]), [xs[4] - 26, cy - 10], [xs[4] - 34, cy + 2], [xs[4] - 26, cy + 12], cr([xs[4], cy + hs[4]]), [xs[4] - 10, cy]]))
+    for (let k = 3; k >= 0; k--) { const x = xs[k], q = xs[k + 1], h = hs[k], g = hs[k + 1]; r(k % 2 ? 'Y' : 'O', B([cr([x, cy - h]), [mix(x, q, .3), cy - h - 6], [mix(x, q, .52), cy - (h + g) / 2 - 22 - h * .1], [mix(x, q, .76), cy - g - 10], cr([q, cy - g]), [q - 14 - g * .12, cy], cr([q, cy + g]), [(x + q) / 2, cy + (h + g) / 2 + 10], cr([x, cy + h]), [x - 14 - h * .1, cy]])) }
+    const body = B('-90,-134! -52,-182 -14,-214! 20,-184 62,-196 100,-210! 124,-170 166,-160 206,-158! 236,-112 300,-64 372,-34 440,-30! 380,120 240,210 60,224 -90,186! -122,26'); r('O', body)
+    within(body, () => { for (const q of ['-60,-190 -86,-60 -92,60 -70,210', '30,-200 -20,-80 -34,50 -10,226', '110,-200 50,-90 26,30 50,226', '210,-160 130,-70 96,30 110,220']) ink(O(q), 5); for (const [q, z] of [['-10,-206 14,-150 8,-110', 0], ['100,-200 116,-150 104,-116', 0], ['204,-150 200,-116 180,-90', 0]]) ink(O(q), 4) })
+    // the lip rolls outward round a deep opening
+    r('P', B('440,-30! 470,20 462,96 420,166 350,222 262,256 170,262 90,246 40,214! 76,170 100,120 150,56 226,2 320,-28'))
+    r('B', B('404,14! 420,60 396,116 340,164 262,198 176,212 116,204! 142,150 190,96 256,46 330,16')); ink(O('150,196 196,136 262,84 344,46'), 4); ink(O('200,204 252,152 320,106 388,76'), 4); ink(O('452,60 424,140 352,200 262,234 168,240 100,228'), 5) }), 5)
+  bold(() => starfish(1350, 1236, 88, 10, 'R'), 3); bold(() => scallop(540, 1240, .8, -8, 'P', 'S'), 3)
 }),
 scene('buoybells', 'Channel Buoys', () => {
-  bg('S'); each(3, i => glint('P', [320, 1100, 760][i], [150, 270, 390][i], 280, 30)); land('L', '-10,640 500,600 1510,630'); land('U', '-10,690 1510,680'); const bu = (x, y, k, a, c, kind) => at('buoy', x, y, k, a, () => { r(c, B('-190,0! 190,0! 150,110 -150,110')); r(c, P('-130,0 -70,-330 70,-330 130,0')); r('S', P('-108,-120 -88,-226 88,-226 108,-120')); r('E', Q(-80, -350, 160, 30)); if (kind === 0) { ink(L('-50,-350 -50,-480'), 9); ink(L('50,-350 50,-480'), 9); r('Y', B('-40,-370! -30,-440 30,-440 40,-370!')); r(c, P('-90,-476 0,-570 90,-476')) } if (kind === 1) { r('Y', RR(-46, -440, 92, 92, 26)); r(c, P('-70,-436 0,-520 70,-436')) } if (kind === 2) r(c, E(0, -420, 70)) }); bu(410, 1010, 1.25, -10, 'R', 0); bu(1090, 950, 1, 8, 'G', 1); bu(870, 1290, .7, -6, 'O', 2); waves('K', 1130, 24, 140); waves('U', 1290, 24, 140, -120); waves('K', 1420, 20, 140); each(2, i => birdie(1080 + i * 100, 330 + i * 0, 0.01)); at('gull', 390, 270, 1, 0, () => { r('S', B('0,0! -110,-80 -210,-50! -90,20 0,50!')); r('S', B('0,0! 110,-80 210,-50! 90,20 0,50!')) })
+  bg('K'); pen(4, () => { puff('S', 1240, 330, 400, [.1, .24, .34, .2]); puff('S', 190, 250, 330, [.14, .3, .24]); land('G', '540,750 700,690 860,636 1010,616 1160,644 1290,680 1400,668 1520,636', 760) }); r('U', Q(-10, 740, 1520, 770))
+  // two more marks lead up the channel
+  const mark = (x, y, k, rot, c) => at('mark', x, y, k, rot, () => { r(c, P('-66,0 -30,-190 30,-190 66,0')); r('S', P('-52,-74 -41,-132 41,-132 52,-74')); ink(L('0,-190 0,-222'), 9); r('Y', E(0, -246, 28)); r(c, SB('-118,0! 0,26 118,0! 112,60! 0,86 -112,60!')); r('S', E(0, 0, 118, 26)); r(c, P('-66,0 -30,-190 30,-190 66,0')); r('S', P('-52,-74 -41,-132 41,-132 52,-74')) })
+  pen(4, () => { mark(1240, 776, .56, 6, 'R'); chop('U', 812, crests(8, 18), 1510, 24, 4) })
+  pen(5, () => mark(168, 940, .86, -7, 'G'))
+  chop('U', 1030, [[-60, 30], [150, 46], [330, 20], [620, 40], [900, 30], [1250, 14], [1420, 30], [1600, 40]], 1510, 34, 5)
+  // the float: a round steel drum. Every ring on it is the same ellipse, let down
+  const X = 540, Y = 128, A = (y, n = 24, a = 180, b = 0) => each2(n + 1, i => [X * cos(mix(a, b, i / n)), y + Y * sin(mix(a, b, i / n))]), belt3 = (y0, y1) => { const u = A(y0), l = A(y1).reverse(); return SO([cr(u[0]), ...u.slice(1, -1), cr(u[24]), cr(l[0]), ...l.slice(1, -1), cr(l[24])]).concat([['Z']]) }
+  at('bell', 742, 1050, .98, 0, () => {
+    bold(() => { r('R', belt3(0, 420)); r('Y', belt3(112, 340)); r('S', belt3(0, 44)); r('E', E(0, 0, X, Y)) }, 5)
+    ink(SO(A(78)), 5); for (const a of [150, 122, 58, 30]) ink(L([[X * cos(a), 112 + Y * sin(a)], [X * cos(a), 330 + Y * sin(a)]]), 4); each(15, i => { const a = 168 - i * 156 / 14; dot(X * cos(a), 61 + Y * sin(a), 6) })
+    { const f = sh => sh.map(([o, ...q]) => { const l = [o]; for (let i = 0; i < q.length; i += 2) { const a = 90 - q[i] / X * 57.3; l.push(X * cos(a), q[i + 1] + Y * sin(a)) } return l }); words('N4', -80, 128, 80, 11, f, .98) }
+    // the tower: four legs on foot plates, braced, and a beam ring that carries bell and lamp
+    const C = -176, top = -640, ft = [[-226, 56], [226, 56], [-140, -56], [140, -56]], hd = [[-122, top + 12], [122, top + 12], [-64, top - 14], [64, top - 14]], q = [24, 24, 20, 20]
+    const plate = i => { const [a, b] = ft[i], w = q[i] * 2.5; ink(E(C + a, b + 4, w, w * .32), 9); for (const s of [-1, 1]) dot(C + a + s * w * .68, b + 4, 5, 4) }
+    const leg = i => { const [a, b] = ft[i], [c, e] = hd[i], w = q[i]; r('R', SB([cr([C + a - w, b]), [C + a, b + w * .24], cr([C + a + w, b]), cr([C + c + w * .72, e]), cr([C + c - w * .72, e])])) }, pt = (i, u) => [C + mix(ft[i][0], hd[i][0], u), mix(ft[i][1], hd[i][1], u)]
+    const bar = (i, j, u, h) => { const a = pt(i, u), b = pt(j, u); r('S', P([[a[0], a[1] - h], [b[0], b[1] - h], [b[0], b[1] + h], [a[0], a[1] + h]])) }
+    bold(() => { bar(2, 3, .25, 19); plate(2); plate(3); leg(2); leg(3) }, 4)
+    // the bell on its shackle, the clapper below its mouth
+    ink(L([[C, top], [C, top + 44]]), 14); ink(E(C, top + 62, 22, 25), 10)
+    bold(() => { r('O', SB([cr([C - 13, -262]), cr([C + 13, -262]), [C + 13, -212], [C + 30, -184], [C, -160], [C - 30, -184], [C - 13, -212]])); r('Y', SB([cr([C - 40, top + 96]), [C, top + 80], cr([C + 40, top + 96]), [C + 64, top + 142], [C + 78, top + 260], cr([C + 122, -276]), [C + 88, -250], [C, -236], [C - 88, -250], cr([C - 122, -276]), [C - 78, top + 260], [C - 64, top + 142]])) }, 4)
+    ink(O([[C - 112, -284], [C, -258], [C + 112, -284]]), 5); ink(O([[C - 80, -372], [C, -354], [C + 80, -372]]), 5); ink(O([[C - 65, -496], [C, -480], [C + 65, -496]]), 5)
+    bold(() => { bar(0, 1, .2, 20); plate(0); plate(1); leg(0); leg(1)
+      r('S', SB([cr([C - 166, top - 22]), [C, top - 6], cr([C + 166, top - 22]), cr([C + 166, top + 22]), [C, top + 40], cr([C - 166, top + 22])])); r('E', E(C, top - 22, 166, 30))
+      r('Y', SB([cr([C - 58, top - 30]), cr([C - 58, top - 140]), [C, top - 152], cr([C + 58, top - 140]), cr([C + 58, top - 30]), [C, top - 18]])); r('R', SB([cr([C - 80, top - 136]), [C - 50, top - 194], [C, top - 216], [C + 50, top - 194], cr([C + 80, top - 136]), [C, top - 120]])) }, 4)
+    ink(L([[C, top - 216], [C, top - 262]]), 9); for (const x of [-20, 20]) ink(L([[C + x, top - 122], [C + x, top - 22]]), 5)
+    // a seal hauled out: head up, chest on her fore flippers, the tail lifted clear of the rim
+    at('seal', 312, 62, 1.12, 0, () => { bold(() => {
+        r('S', SB('150,-30! 190,-70 214,-120 246,-140! 256,-104 246,-84! 276,-96 304,-86! 282,-46 236,-22 176,-4!'))
+        r('E', SB('-140,-250 -128,-276 -102,-298 -66,-300 -34,-280 -14,-234 16,-176 70,-128 130,-90 178,-56 196,-20! 170,4 90,14 -40,14! -76,-8 -92,-66 -90,-130 -98,-190 -110,-212 -134,-218 -146,-232'))
+        r('S', SB('-24,-92 8,-104 36,-84 38,-44 14,-8 -34,18 -92,30 -138,28 -148,14 -128,0 -86,-14 -54,-46')) }, 4)
+      ink(SO('-122,14 -100,10 -84,2'), 4); ink(SO('-96,22 -76,17 -60,8'), 4); ink(SO('86,-84 124,-60 150,-34'), 4); ink(SO('214,-34 236,-66 248,-104'), 4); dot(-82, -258, 9); ink(E(-137, -243, 13, 10, -20), 2, true); ink(SO('-134,-222 -112,-216 -96,-222 -88,-234'), 5); for (const t of ['-122,-234 -164,-246 -208,-242', '-122,-228 -162,-230 -204,-214', '-120,-214 -152,-206 -184,-182']) ink(SO(t), 4) }) })
+  // the sea closes round the drum along the same ellipse
+  lap('U', A(0, 12).map(([x, y]) => [742 + x * .98, 1366 + y * .5]), 140, 26, 16, 0); chop('K', 1498, [[-60, 30], [260, 40], [620, 14], [930, 44], [1260, 30], [1600, 60]], 1510, 30)
+  pen(4, () => rips('70,1190,50 1430,1170,50 1420,1290,40 70,1300,40')); gull(1010, 170, .95, -6)
 }),
 scene('netmender', 'Boathouse Wall', () => {
-  bg('R'); each(9, i => ink(L([[0, 120 + i * 130], [1500, 120 + i * 130]]), 6)); r('S', Q(90, 170, 520, 620)); pane(130, 210, 440, 540, 2, 3, 'K', 'M'); r('O', RR(690, 130, 130, 760, 50)); r('Y', PET(755, 890, 90, -30, 360, 150)); r('O', RR(870, 130, 110, 700, 50)); r('U', PET(925, 830, 90, -30, 340, 140)); at('ring', 1240, 400, 1, 0, () => { each(8, i => r(i % 2 ? 'S' : 'O', SEC(0, 0, 110, 210, i * 45 + 10, i * 45 + 55))) }); each(4, i => { const x = 1080 + i * 110; ink(L([[x, 700], [x, 800]]), 7); r('YUOG'[i], E(x, 870, 46, 74)) }); ink(L('1030,700 1470,700'), 14); land('B', '-10,1240 1510,1240'); each(3, i => ink(L([[0, 1320 + i * 70], [1500, 1320 + i * 70]]), 6)); at('barrel', 230, 1300, 1, 0, () => { r('B', B('-120,-320! 120,-320! 150,-160 120,0! -120,0! -150,-160')); r('E', B('-128,-270! 128,-270! 136,-230! -136,-230!')); r('E', B('-136,-90! 136,-90! 128,-50! -128,-50!')); fish(-20, -350, .8, -70, 'K', 'M', 2); fish(60, -340, .7, -100, 'K', 'M', 2) }); at('lantern', 1330, 1300, 1, 0, () => { ink(O('-60,-240 0,-330 60,-240'), 10); r('E', P('-70,-220 70,-220 50,-260 -50,-260')); r('Y', RR(-56, -220, 112, 160, 26)); r('E', Q(-76, -60, 152, 60)) }); at('boots', 620, 1380, 1, 0, () => each(2, i => r('Y', B(`${-90 + i * 130},-240! ${0 + i * 130},-240! ${0 + i * 130},-70 ${70 + i * 130},-40 ${70 + i * 130},0! ${-90 + i * 130},0!`))))
+  // weathered boards, everything hangs from a peg or stands on the floor
+  each(5, i => { r(i % 2 ? 'S' : 'Y', Q(-10, i * 258 - 10, 1520, 258), 5); const x = [1000, 520, 962, 470, 1050][i]; if (i % 2 === 0) ink(L([[x, i * 258 + 30], [x, i * 258 + 210]]), 5) }); each(8, i => ink(O([[[860, 470, 1420, 40, 460, 1410, 620, 960][i], [40, 290, 860, 1100, 1190, 800, 1130, 420][i]], [[930, 550, 1480, 120, 540, 1480, 700, 1030][i], [48, 300, 860, 1112, 1200, 812, 1140, 430][i]]]), 4))
+  r('E', Q(-10, 1270, 1520, 250)); ink(L('-10,1392 1510,1392'), 5); for (const [x, y] of [[520, 1286], [1010, 1286]]) ink(L([[x, y], [x, y + 86]]), 5)
+  // the little window
+  pen(5, () => { r('B', Q(36, 56, 262, 360)); const w = Q(72, 92, 190, 288); r('K', w); within(w, () => { r('U', Q(60, 270, 320, 140)); r('G', B('60,272! 110,226 170,216 230,272!')) }); r('B', Q(152, 92, 30, 288)); r('B', Q(72, 214, 190, 30)); r('B', Q(18, 408, 298, 38)) })
+  // the net is hung up to dry over the whole wall, behind the oars
+  { const n = B('46,560! 120,650 220,664 330,600! 460,700 700,730 924,606! 912,740 944,880 934,1034! 860,1066 790,1024 720,1066 650,1022 560,1064 470,1016 390,1060 310,1014 240,1056 170,1010 110,1052 36,1024! 70,920 30,760'); bold(() => r('L', n), 3); mesh(n, 3.3, 541.7, 960, 560, 98, 4); ink(n, 7); ink(O('46,560 120,650 220,664 330,600'), 9); ink(O('330,600 460,700 700,730 924,606'), 9)
+    for (const [x, y] of [[92, 624], [172, 668], [264, 652], [862, 654]]) r('O', E(x, y, 31, 24, -10)); for (const [x, y] of [[46, 552], [330, 592], [926, 596]]) r('B', E(x, y, 21)) }
+  // the rail with its pegs; two oars crossed before it, their blades painted in bands
+  r('B', RR(1040, 62, 380, 54, 10)); for (const x of [1100, 1230, 1360]) r('Y', E(x, 89, 21))
+  const oar = (rot, c, c2) => at('oar', 600, 610, 1.05, rot, () => bold(() => { r('B', P('-16,-470 16,-470 18,250 -18,250')); r('S', RR(-22, -560, 44, 104, 16)); const b = SB('-18,216! 18,216! 62,320 72,450 60,560! 0,580 -60,560! -72,450 -62,320'); r('B', b); within(b, () => { r(c, P('-90,330 90,330 90,384 -90,384')); r(c2, P('-90,384 90,384 90,438 -90,438')); r(c, P('-90,438 90,438 90,492 -90,492')) }); ink(b); ink(SO('-4,238 -8,270 -4,312'), 4); ink(SO('14,256 18,280 14,312'), 4); ink(SO('-26,510 -22,530 -28,548'), 4); ink(SO('16,508 22,528 16,552'), 4); ink(SO('-4,-420 2,-340 -4,-260'), 4) }, 4))
+  oar(25, 'R', 'S'); oar(-25, 'U', 'S')
+  // the life ring where they cross: one sees the oars through it; it hangs from a peg
+  r('Y', E(600, 512, 24)); bold(() => at('ring', 600, 610, 1.16, 12, () => { each(4, i => { r('R', SEC(0, 0, 106, 180, i * 90 + 24, i * 90 + 66)); r('S', SEC(0, 0, 106, 180, i * 90 + 66, i * 90 + 114)) }); ink(E(0, 0, 180)); ink(E(0, 0, 106)) }), 4)
+  // the oilskin on its peg: the hood falls forward over a broad collar, the empty sleeves hang bent, with turned cuffs
+  ink(SO('1215,156 1213,106 1230,78 1247,106 1245,156'), 8)
+  at('coat', 1230, 166, .98, 0, () => { bold(() => {
+      const sleeve = SB('74,76! 128,96 164,170 186,270 194,350 222,470! 168,506 118,500! 102,400 88,300 70,200!'), cuff = SB('214,428! 170,462 108,456! 116,516! 178,524 236,488!')
+      for (const f of [q => q, F]) { r('Y', f(sleeve)); r('O', f(cuff)) }
+      const body = SB('-96,60! -120,160 -118,300 -132,440 -156,606! -110,630 -60,616 0,634 60,616 110,630 156,606! 132,440 118,300 120,160 96,60! 0,110'); r('Y', body)
+      r('O', SB('-8,66! -110,34! -138,92 -128,150! -70,166 -8,126!')); r('O', F(SB('-8,66! -110,34! -138,92 -128,150! -70,166 -8,126!')))
+      r('Y', SB('-104,62! -112,4 -76,-34 0,-46 76,-34 112,4 104,62! 62,96 0,108 -62,96')) ; r('B', SB('-66,52! -72,6 -40,-14 0,-18 40,-14 72,6 66,52! 34,74 0,80 -34,74')) }, 4)
+    // folds from the shoulders and the elbows, the seam with its buttons, two pockets with flaps
+    for (const s of [-1, 1]) { ink(SO([[s * 96, 176], [s * 82, 240], [s * 90, 300]]), 5); ink(SO([[s * 64, 182], [s * 58, 220], [s * 62, 252]]), 4); ink(SO([[s * 176, 250], [s * 150, 268], [s * 128, 262]]), 4); ink(SO([[s * 184, 296], [s * 160, 318], [s * 134, 314]]), 4); ink(SO([[s * 84, 606], [s * 76, 560], [s * 84, 520]]), 5); r('O', SB([cr([s * 40, 384]), cr([s * 112, 376]), cr([s * 118, 424]), [s * 80, 442], cr([s * 42, 432])])) }
+    ink(L('0,128 0,618'), 5); for (const y of [190, 280, 480, 560]) r('S', E(0, y, 21)); ink(SO('-60,24 -34,38 -14,62'), 4); ink(SO('60,24 34,38 14,62'), 4) })
+  // barrel and lantern
+  bold(() => at('barrel', 1290, 1440, 1, 0, () => { const s = SB('-140,-380! -176,-190 -140,0! 0,40 140,0! 176,-190 140,-380! 0,-344'); r('O', s); within(s, () => { for (const x of [-48, 48]) ink(O([[x * .94, -390], [x * 1.22, -190], [x * .94, 50]]), 5); r('E', B('-190,-310! 0,-268 190,-310! 190,-262! 0,-220 -190,-262!')); r('E', B('-190,-90! 0,-48 190,-90! 190,-42! 0,0 -190,-42!')) }); ink(s); r('B', E(0, -380, 140, 36)) }), 4)
+  bold(() => at('lamp', 1290, 1072, .92, 0, () => { ink(SO('-76,-20 -96,-150 -56,-244 0,-266 56,-244 96,-150 76,-20'), 9); r('R', SB('-84,0! -84,-34! 0,-20 84,-34! 84,0! 0,16')); r('Y', SB('-84,-34! -60,-60 -40,-78! 40,-78! 60,-60 84,-34! 0,-18')); r('K', SB('-44,-76! -66,-130 -44,-184! 44,-184! 66,-130 44,-76! 0,-68')); r('O', SB('0,-168! 26,-122 14,-88 0,-82 -14,-88 -26,-122')); r('R', P('-50,-184 50,-184 34,-222 -34,-222')); r('R', RR(-22, -250, 44, 30, 8)) }), 3)
+  // sea boots
+  bold(() => { for (const [x, y] of [[236, 1424], [104, 1462]]) at('boot', x, y, .82, 0, () => { r('U', SB('-72,-330! -66,-160 -72,-30! -72,0! 60,4 150,2! 158,-40 120,-78 50,-100! 48,-200 58,-330!')); r('S', SB('-74,-334! -8,-318 60,-334! 56,-276! -8,-262 -70,-276!')); r('B', P('-78,-16 158,-14 154,26 -78,24')) }) }, 4)
+  // a fish box with net floats stands on the floor between them
+  bold(() => { r('B', P('470,1290 1000,1290 1000,1250 470,1250')); [[740, 1252, 60, 'U'], [892, 1256, 60, 'G'], [578, 1240, 82, 'G']].forEach(([x, y, q, c]) => { const s = E(x, y, q); r(c, s); within(s, () => { ink(O([[x + q * .1, y - q], [x - q * .38, y - q * .3], [x - q * .3, y + q]]), 5); ink(O([[x + q * .1, y - q], [x + q * .56, y - q * .3], [x + q * .5, y + q]]), 5); ink(O([[x - q, y - q * .3], [x, y - q * .08], [x + q, y - q * .3]]), 5) }); ink(s) })
+    for (const [i, y] of [[0, 1272], [1, 1346]]) r('OY'[i], Q(456, y, 558, 74)); for (const x of [456, 956]) r('B', Q(x, 1262, 58, 170)) }, 4)
+  for (const [x, y] of [[485, 1308], [485, 1384], [985, 1308], [985, 1384]]) dot(x, y, 6); for (const t of ['560,1306 640,1300 720,1308', '760,1322 830,1316 900,1324', '600,1384 690,1378 760,1386']) ink(O(t), 4)
 }),
 scene('beachkites', 'Kites over the Beach', () => {
-  bg('K'); each(3, i => at('kite', [330, 820, 1230][i], [330, 230, 480][i], [1.2, 1, 1.1][i], [-20, 10, 24][i], () => { const c = ['RY', 'LO', 'GP'][i]; r(c[0], P('0,-180 -120,-20 0,-20')); r(c[1], P('0,-180 120,-20 0,-20')); r(c[1], P('-120,-20 0,170 0,-20')); r(c[0], P('120,-20 0,170 0,-20')); ink(O('0,170 50,260 -30,350 40,440'), 7); each(3, k => { r(c[k % 2], P([[10 + k % 2 * 10, 250 + k * 84], [-46, 220 + k * 84], [-46, 280 + k * 84]])); r(c[(k + 1) % 2], P([[10, 250 + k * 84], [64, 220 + k * 84], [64, 280 + k * 84]])) }) })); cloud(1080, 130, .6, 'S'); cloud(140, 700, .7, 'S'); land('U', '-10,970 1510,960'); waves('M', 1090, 16, 120); land('S', '-10,1210 700,1170 1510,1230'); each(3, i => at('kid', [420, 800, 1150][i], [1400, 1360, 1420][i], 1, 0, () => { r('ROG'[i], B('-50,0! -46,-120 46,-120 50,0!')); r('S', E(0, -160, 44)); r('B', B('-48,-164! -36,-220 36,-220 48,-164! 0,-190')); ink(L('40,-100 90,-170'), 12); ink(L('-24,0 -24,70'), 13); ink(L('24,0 24,70'), 13) })); star(180, 1410, 60, 'O')
+  bg('K'); pen(4, () => puff('S', 1275, 236, 340, [.12, .28, .34, .18]))
+  r('U', Q(-10, 1010, 1520, 200)); farSail(1280, 1040, .74, 'R', 'Y', 'L'); pen(4, () => rips('1060,1060,40'))
+  r('M', B('-20,1096! 300,1084 700,1108 1100,1080 1520,1096! 1520,1300! -20,1300!'), 5); r('S', B('-20,1126! 300,1114 700,1140 1100,1110 1520,1130! 1520,1520! -20,1520!'))
+  // two kites, each whole and clear against the sky, and the child who flies them, seen from behind
+  const kid = [742, 1424], hand = KIDB.map(([x, y]) => [kid[0] + x, kid[1] + y - 44])
+  // the diamond: a border of four colors, a sun on the cross of its spars, a tail of bows
+  const K = [366, 404], tail = [[424, 712], [396, 790], [316, 850], [214, 896], [170, 990], [226, 1080], [330, 1112]]
+  ink(SO(tail), 7); for (const [u, a, k, c, c2] of [[.3, -24, 1, 'R', 'Y'], [.6, 100, 1, 'U', 'O'], [.97, 20, .9, 'Y', 'R']]) { const { p } = along(tail, u); at('bow', p[0], p[1], k, a, () => { r(c, SB('0,0! -40,-46 -86,-44! -72,0 -86,44! -40,46')); r(c2, SB('0,0! 40,-46 86,-44! 72,0 86,44! 40,46')); r('S', E(0, 0, 20, 24)) }) }
+  at('diamond', K[0], K[1], .96, -11, () => { const V = [[0, -340], [262, -70], [0, 326], [-262, -70]], q = k => V.map(([x, y]) => [x * k, -70 + (y + 70) * k]), o = q(1), n = q(.74)
+    bold(() => { each(4, i => r('RYUO'[i], P([o[i], o[(i + 1) % 4], n[(i + 1) % 4], n[i]]))); each(4, i => r('YSYS'[i], P([n[i], n[(i + 1) % 4], [0, -70]]))) }, 5)
+    each(8, i => r(i % 2 ? 'O' : 'R', PET(0, -70, i * 45 + 22, 44, 122, 62, .5))); r('Y', E(0, -70, 58)) })
+  // the delta: both wings alike about the spine, the keel hangs below it
+  const D = [1078, 318]
+  at('delta', D[0], D[1], .98, 12, () => {
+    for (const s of [-1, 1]) { const x = s * 192, y = 92, l = [320, 0, 270][s + 1]; r('R', SB([cr([x - 28, y - 20]), [x - 28 + s * 26, y + l * .28], [x - 28 - s * 18, y + l * .58], cr([x - 28 + s * 14, y + l]), [x + s * 14, y + l - 28], cr([x + 28 + s * 14, y + l]), [x + 28 - s * 18, y + l * .58], [x + 28 + s * 26, y + l * .28], cr([x + 28, y - 20])])) }
+    const w = SB('0,-240! -356,96! -270,82 -190,112! -96,96 0,136!')
+    bold(() => { for (const f of [q => q, F]) { r('Y', f(w)); within(f(w), () => { r('L', f(P('0,-240 -400,138 -330,190 0,-124'))); r('U', f(P('0,-124 -104,96 -104,180 0,180'))) }); ink(f(w)) } }, 5)
+    r('R', SB('0,-44! 38,24 48,66! 26,100 0,136! -26,100 -48,66! -38,24')); ink(L('0,-124 0,136'), 5) })
+  const turnP = (o, k, a, x, y) => [o[0] + k * (x * cos(a) - y * sin(a)), o[1] + k * (x * sin(a) + y * cos(a))], T1 = turnP(K, .96, -11, 0, 60), T2 = turnP(D, .98, 12, 0, 128)
+  ink(SO([T1, [mix(T1[0], hand[0][0], .45) - 14, mix(T1[1], hand[0][1], .5)], hand[0]]), 6); dot(...T1, 8); ink(SO([T2, [mix(T2[0], hand[1][0], .5) + 22, mix(T2[1], hand[1][1], .5)], hand[1]]), 6)
+  // the dune with its grass
+  bold(() => r('S', SB('-20,1520! -20,1330! 160,1296 400,1330 620,1372 820,1348 1040,1300 1280,1286 1520,1330! 1520,1520!')), 2)
+  bold(() => kidB(...kid, 1), 5)
+  // what the flyers left at the foot of the dune
+  bold(() => { pail(1130, 1455, .9, 6, 'R', 'Y') }, 3); bold(() => { dune(130, 1525, .9, '-150,220 -80,290 0,320 80,260,.2 140,190', 'G', 'M', 42); dune(1430, 1525, .84, '-150,200 -70,300 10,340 80,250', 'M', 'G', 42) }, 2)
+  starfish(470, 1414, 86, 12, 'O'); pen(4, () => { ink(SO('640,1488 700,1476 760,1486'), 4) })
 }),
 scene('lobsterboat', 'Foggy Lobster Boat', () => {
-  bg('S'); each(3, i => land(['M', 'K', 'S'][i], [[-10, 380 + i * 110], [400, 330 + i * 110], [900, 400 + i * 100], [1510, 340 + i * 110]])); each(7, i => fir(70 + i * 230, 700 - i % 2 * 26, 220 + i % 3 * 50, 'G')); r('E', B('-20,720! 300,660 800,700 1300,650 1520,700! 1520,800! -20,800!')); r('K', Q(-10, 790, 1520, 730)); at('boat', 740, 1080, 1.4, 0, () => { r('U', B('-420,-90! -100,-60 200,-80 430,-170! 400,10 330,110! -390,110! -430,20')); r('S', B('-424,-40! -100,-10 200,-30 420,-110! 410,-60! 200,30 -100,40 -426,10!')); r('S', P('-20,-80 0,-290 230,-290 250,-90')); each(2, i => r('K', P([[30 + i * 100, -250], [104 + i * 100, -250], [110 + i * 100, -160], [22 + i * 104, -160]]))); r('R', P('-50,-280 260,-280 240,-330 -20,-330')); ink(L('120,-330 120,-470'), 11); r('Y', E(120, -480, 24)); each(3, i => { r('Y', B(`${-370 + i * 110},-70! ${-370 + i * 110},-140 ${-320 + i * 110},-164 ${-270 + i * 110},-140 ${-270 + i * 110},-70!`)); ink(L([[-320 + i * 110, -160], [-320 + i * 110, -72]]), 6) }); r('O', E(-330, 40, 34, 40)) }); waves('U', 1260, 20, 130); waves('K', 1400, 18, 130, -90); each(3, i => r('ROY'[i], E([180, 1290, 1080][i], [1230, 1210, 1390][i], 40, 56)))
+  // almost broadside, eye 2.6 m above the water: the waterline lies level, a little lower at the near bow
+  const v = cam(0, 2.6, 0, 0, 0, 2130, 750, 520), b = put3(v, .24, 0, 13.4, 198, 0, 0), h = hull(b, { L: 7.3, B: 1.4, tb: .84, H: 1.1, up: .85, back: .06, rake: .75, tr: .05, lift: .2, w: -.2, full: 2.4, vee: .9 })
+  const N = 1, near = (x, y, z = .85) => on(b, [x, y, z], [-1, 0, 0])
+  // a bank of fog: bands h high with round ends, one on the other, in one outline; each row is [from, to]
+  const fog = (x, y, rows, h = 46) => { const q = h / 2, k = q * 1.33, out = [['M', x + rows[0][0] + q, y], ['L', x + rows[0][1] - q, y]]; rows.forEach(([a, b], i) => { const v = y + i * h, n = rows[i + 1]; out.push(['C', x + b - q + k, v, x + b - q + k, v + h, x + b - q, v + h]); if (n) out.push(['L', x + n[1] - q, v + h]) })
+    for (let i = rows.length - 1; i >= 0; i--) { const [a] = rows[i], v = y + i * h, n = rows[i - 1]; out.push(['L', x + a + q, v + h], ['C', x + a + q - k, v + h, x + a + q - k, v, x + a + q, v]); if (n) out.push(['L', x + n[0] + q, v]) } r('S', [...out, ['Z']], 5) }
+  bg('S'); pen(4, () => { r('Y', E(560, 172, 96))
+    // two wooded points: the firs stand on the ridge, its ground covers their feet; the fog drifts before them in closed bands
+    for (const [x, y, q] of [[300, 420, 200], [60, 356, 300], [190, 372, 250]]) fir(x, y, q, 'G', 'G'); for (const [x, y, q] of [[1000, 420, 190], [1300, 330, 290], [1130, 372, 240], [1450, 336, 240]]) fir(x, y, q, 'G', 'G')
+    r('M', SO('-40,322! 60,318 130,332 210,340 300,384 380,420 440,480 470,560!').concat([['L', -40, 560], ['Z']]), 5); r('M', SO('1540,300! 1440,304 1340,296 1220,322 1110,338 1010,384 900,420 820,480 790,560!').concat([['L', 1540, 560], ['Z']]), 5)
+    r('U', Q(-10, 520, 1520, 1000)); fog(-80, 384, [[0, 350], [10, 540], [0, 420]]); fog(1010, 396, [[190, 560], [0, 540], [120, 600]]); fog(560, 196, [[60, 330], [-60, 250]]) })
+  pen(4, () => rips('70,600,40 1430,640,50'))
+  // far rail, deck, then what stands on the deck from the back to the front
+  bold(() => { r('R', h.strip(0, 1, -1)); r('S', h.deck()) }, 5)
+  const pot = (x, y, z, q, H, d, c = 'O') => { const n = 16, sec = each2(n + 1, i => { const a = 180 - i * 180 / n; return [x - q / 2 * cos(a) * -1, y + H * (.42 + .58 * sin(a))] }), A = [[x - q / 2, y], ...sec, [x + q / 2, y]], F = A.map(([m, k]) => b([m, k, z])), G = A.map(([m, k]) => b([m, k, z - d])); void G; const f = P(F)
+    r('Y', wrap([...F, ...G])); r('S', f); const g = near(x + q / 2, y, z); within(f, () => { for (let i = -6; i < 12; i++) { ink(g(L([[i * .3, .1], [i * .3 + .9, -1.1]])), 4); ink(g(L([[i * .3, .1], [i * .3 - .9, -1.1]])), 4) } }); r('O', g(E(q / 2, -H * .46, .15, .15))); ink(f, 9) }
+  bold(() => { pot(-3.02, .95, .75, .94, .76, 1.0); pot(-2.02, .95, .75, .94, .76, 1.0); pot(-2.52, 1.73, .75, .94, .76, 1.0) }, 3)
+  // the wheelhouse and the low cabin before it
+  bold(() => { const z = .85
+    r('S', P3(b, [2.0, .9, -z], [2.0, 1.94, -z], [2.0, 1.94, z], [2.0, .9, z])); r('O', P3(b, [1.4, 1.94, -z], [2.9, 1.88, -z * .7], [2.9, 1.88, z * .7], [1.4, 1.94, z])); r('S', P3(b, [2.9, .9, -z * .7], [2.9, 1.88, -z * .7], [2.9, 1.88, z * .7], [2.9, .9, z * .7])); r('S', P3(b, [1.4, .9, z], [1.4, 1.94, z], [2.9, 1.88, z * .7], [2.9, .9, z * .7]))
+    r('S', P3(b, [1.75, 1.92, -z], [1.45, 2.75, -z], [1.45, 2.75, z], [1.75, 1.92, z])); r('K', P3(b, [1.66, 2.0, -.72], [1.49, 2.6, -.72], [1.49, 2.6, -.06], [1.66, 2.0, -.06])); r('K', P3(b, [1.66, 2.0, .08], [1.49, 2.6, .08], [1.49, 2.6, .74], [1.66, 2.0, .74]))
+    r('S', P3(b, [-.3, .9, z], [-.3, 2.75, z], [1.45, 2.75, z], [1.75, 1.92, z], [1.75, .9, z]))
+    r('K', P3(b, [.92, 1.8, z], [.92, 2.55, z], [1.36, 2.55, z], [1.57, 1.8, z])); r('K', P3(b, [.4, 1.8, z], [.4, 2.55, z], [.78, 2.55, z], [.78, 1.8, z])); r('O', P3(b, [-.18, .9, z], [-.18, 2.55, z], [.26, 2.55, z], [.26, .9, z]))
+    box(b, ['R', 'R', 'S'], -.62, 2.75, -1.05, 2.4, .17, 2.1) }, 5)
+  { const [x, y] = b([2.2, 1.62, .78]); ink(E(x, y, 17, 20), 8); const [p, q] = b([.02, 1.8, .85]); dot(p, q, 6) }
+  // mast with radar, and a gull that rides along
+  { const [x, y] = b([.56, 2.92, 0]); ink(L([[x, y], [x, y - 210]]), 10); ink(L([[x - 48, y - 130], [x + 48, y - 130]]), 7); r('Y', E(x, y - 226, 20)); const [p, q] = b([-.06, 2.92, 0]); r('S', RR(p - 62, q - 64, 124, 48, 20)); ink(L([[p, q - 16], [p, q]]), 12); const [m, n] = b([1.45, 2.92, 0]); gullA(m, n + 2, .64) }
+  // the near side of the hull
+  bold(() => { for (const [a, e, c] of [[0, .42, 'U'], [.42, .84, 'R'], [.84, 1, 'S']]) r(c, h.strip(a, e, N)) }, 5)
+  { const p = h.S(.83, .74, N), q = h.S(.62, .74, N), l = Math.hypot(q[0] - p[0], q[2] - p[2]); words('ROSIE', 0, 0, .28, 9, on(b, [p[0], p[1], p[2] + .04], [(q[0] - p[0]) / l, -.06, (q[2] - p[2]) / l], [0, -1, 0]), 1) }
+  // the sea along the hull: one level line
+  lap('U', h.edge(.12, N), 140, 22, 16, 14); pen(4, () => rips('1400,1090,60 330,1080,60 520,1160,46'))
+  // the davit stands on the gunwale; the pot comes up on its line, streaming
+  const XD = -.6, ft = b([XD, 1.1, 1.24]), up = b([XD, 2.95, 1.24]), hk = b([XD - .26, 2.98, 1.7])
+  bold(() => { r('B', SB([cr([ft[0] - 17, ft[1] + 6]), cr([up[0] - 17, up[1] + 40]), [up[0] - 8, up[1] + 6], [up[0] + 26, up[1] - 12], cr([hk[0] + 6, hk[1] - 14]), cr([hk[0] + 6, hk[1] + 22]), [up[0] + 34, up[1] + 26], cr([up[0] + 18, up[1] + 50]), cr([ft[0] + 17, ft[1] + 6])])); r('S', P([[ft[0] - 40, ft[1] - 8], [ft[0] + 40, ft[1] - 8], [ft[0] + 40, ft[1] + 28], [ft[0] - 40, ft[1] + 28]])) }, 4)
+  { const x = hk[0], y = hk[1] + 48, ty = 960; bold(() => r('Y', E(x, y, 32, 36)), 3); dot(x, y, 8); ink(L([[x, y + 38], [x, ty - 110]]), 8); ink(L([[x - 96, ty], [x, ty - 112], [x + 96, ty]]), 6)
+    const s = SB([cr([x - 130, ty + 150]), cr([x - 130, ty + 60]), [x - 92, ty + 2], [x, ty - 18], [x + 92, ty + 2], cr([x + 130, ty + 60]), cr([x + 130, ty + 150])]); bold(() => { r('S', s); within(s, () => { for (let i = -4; i < 9; i++) { ink(L([[x - 130 + i * 76, ty + 160], [x + 50 + i * 76, ty - 30]]), 4); ink(L([[x - 130 + i * 76, ty + 160], [x - 310 + i * 76, ty - 30]]), 4) } }); r('O', E(x, ty + 76, 40, 40)); }, 4); ink(s, 8)
+    for (const [dx, dy] of [[-96, 186], [-40, 200], [22, 184], [84, 204], [-68, 226], [54, 232]]) ink(SO([[x + dx, ty + dy - 14], [x + dx - 5, ty + dy], [x + dx, ty + dy + 5], [x + dx + 5, ty + dy], [x + dx, ty + dy - 14]]), 4)
+    ink(E(x, ty + 270, 90, 17), 5); ink(E(x, ty + 272, 160, 34), 4) }
+  chop('K', 1330, [[-60, 40], [260, 60], [560, 30], [860, 50], [1180, 26], [1580, 50]], 1510, 40); chop('U', 1462, crests(5, 36), 1510, 34)
+  bob(230, 1336, 1.05, -12, 'R', 'Y'); bob(660, 1326, .8, 9, 'O', 'S')
 }),
 ]

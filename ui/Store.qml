@@ -1,12 +1,13 @@
 import QtQuick
 import QtCore
 import "Catalog.js" as Catalog
+import "Geo.js" as Geo
 import "Library.js" as Library
 import "Logic.js" as Logic
 
 // Everything on disk. Beside the main file, <folder>/inkbloom.ini, which holds the people, each person has
-//   profiles/<id>/index.ini           how far each drawing is, favorites, what was opened last
-//   profiles/<id>/<drawing>.ini       the colors and the history of one drawing, both modes
+//   artists/<id>/index.ini            how far each drawing is, favorites, what was opened last
+//   artists/<id>/<drawing>.ini        the colors and the history of one drawing, both modes
 // so a tap writes one small file, a start reads one index and the drawing colored last, and nobody's work can reach anybody else's.
 // Drawings themselves are read one at a time from the package; the last few are kept.
 QtObject {
@@ -19,7 +20,7 @@ QtObject {
 
     property Component ini: Component { Settings {} }
     function open(url) { return ini.createObject(store, { location: url }) }
-    function place(who, what) { return folder + "profiles/" + who + "/" + what + ".ini" }
+    function place(who, what) { return folder + "artists/" + who + "/" + what + ".ini" }
 
     // ---- drawings
     readonly property int most: 12
@@ -27,7 +28,7 @@ QtObject {
     property var order: []
     function art(id) {
         if (!kept[id]) {
-            const s = open(Qt.resolvedUrl("art/" + id + ".ini")), a = JSON.parse(s.value("a/t", "null")); s.destroy()
+            const s = open(Qt.resolvedUrl("art/" + id + ".ini")), a = Geo.unpack(JSON.parse(s.value("a/t", "null"))); s.destroy()
             a.title = Catalog.byId[id].title
             kept[id] = a
             if (order.length >= most) delete kept[order.shift()]
@@ -41,9 +42,9 @@ QtObject {
         const main = open(file)
         const known = Library.parsePeople(main.value("profiles/list", ""), main.value("profiles/next", 0), main.value("profiles/active", ""))
         people = known || Library.firstPeople()
-        if (!known) { adopt(main); savePeople(main) }
+        if (!known) savePeople(main)
         main.destroy()
-        load(!!known)
+        load(true)      // also when the list is lost: the first person's work may still be there
     }
     function savePeople(open) {
         const main = open || store.open(file)
@@ -53,7 +54,7 @@ QtObject {
     function load(existed) {
         const s = open(place(people.active, "index")), x = Library.parseIndex(s.value("state", ""), Catalog.byId); s.destroy()
         index = x ? caughtUp(x) : existed ? rebuilt() : Library.freshIndex()
-        if (!x) saveIndex()
+        if (!x) { if (existed) before(people.active).reverse().forEach(id => index = Library.withFavorite(index, id, true)); saveIndex() }
     }
     // The index is written when a drawing is put away. Should the app have been killed before that, the file of the
     // drawing opened last knows better.
@@ -73,27 +74,11 @@ QtObject {
         })
         return x
     }
-    // What 1.0–1.2 saved belongs to the first person. It is copied; the old entries stay as they are. Only what this
-    // person does not have yet is taken, so an adoption that was cut short is finished, and one that is done again
-    // because the list of people was lost never overwrites newer work.
-    function adopt(main) {
-        const mine = open(place("p1", "index")), done = Library.parseIndex(mine.value("state", ""), Catalog.byId) !== null; mine.destroy()
-        if (done) return
-        const numbers = []
-        Catalog.DRAWINGS.forEach(d => {
-            const texts = ["free", "numbers"].map(mode => String(main.value(Logic.saveKey(d.id, mode), "") || ""))
-            if (!texts[0] && !texts[1]) return
-            const to = open(place("p1", d.id)), a = art(d.id)
-            texts.forEach((text, i) => {
-                const mode = i ? "numbers" : "free"
-                if (text && String(to.value(mode + "-count", "")) === "") { to.setValue(mode, text); to.setValue(mode + "-count", Logic.filled(a, mode, text)) }
-            })
-            to.sync(); to.destroy()
-            if (main.value("last/" + d.id, "free") === "numbers") numbers.push(d.id)
-        })
-        let x = rebuilt()
-        numbers.forEach(id => x = Library.withOpened(x, id, "numbers"))
-        index = x; saveIndex()
+    // 1.4 drew every picture again, so colors saved by 1.0 to 1.3 fit no area any more: progress starts anew, in a folder of
+    // its own. The people stay, and so do their favorites. The old files are left as they are.
+    function before(who) {
+        const s = open(folder + "profiles/" + who + "/index.ini"), x = Library.parseIndex(s.value("state", ""), Catalog.byId); s.destroy()
+        return x ? x.favorites : []
     }
     function select(id) {
         if (id === people.active || !Library.person(people, id)) return

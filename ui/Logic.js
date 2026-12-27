@@ -78,7 +78,6 @@ function left(art, state, n) {
 }
 function done(art, state) { return count(art, state) === art.regions.length }
 
-function saveKey(drawing, mode) { return "save/" + drawing + "-" + mode }
 function text(state) { return JSON.stringify({ v: 3, fills: state.fills, undo: state.undo, redo: state.redo }) }
 
 // Reads a save. What this version does not know (a region, a colour, a broken step) is left out, never shown.
@@ -86,8 +85,7 @@ function text(state) { return JSON.stringify({ v: 3, fills: state.fills, undo: s
 function parse(art, mode, saved, fillsOnly) {
     var o = null
     try { o = JSON.parse(saved) } catch (e) { }
-    if (!o || (o.v !== 1 && o.v !== 2 && o.v !== 3)) return fresh()
-    var split = o.v === 1 && art.id === "lighthouse"
+    if (!o || o.v !== 3) return fresh()
     var byId = {}
     art.regions.forEach(function (r) { byId[r.id] = r })
     function ok(id, c) {
@@ -108,23 +106,6 @@ function parse(art, mode, saved, fillsOnly) {
         out.undo = steps(o.undo)
         out.redo = steps(o.redo)
     }
-    if (split) {
-        if (out.fills.lamp) out.fills["lamp-left"] = out.fills["lamp-right"] = out.fills.lamp
-        // Keep each pre-split edit a single undoable action.
-        out.undo.concat(out.redo).forEach(function (step) {
-            step.slice().forEach(function (c) {
-                if (c[0] === "lamp") step.push(["lamp-left", c[1], c[2]], ["lamp-right", c[1], c[2]])
-            })
-        })
-    }
-    // Before version 3 all parts of an area had one color: give the new parts theirs, in the same undo steps.
-    if (o.v < 3) art.regions.forEach(function (r) {
-        if (!r.of) return
-        if (at(out.fills, r.of)) out.fills[r.id] = out.fills[r.of]
-        out.undo.concat(out.redo).forEach(function (step) {
-            step.slice().forEach(function (c) { if (c[0] === r.of) step.push([r.id, c[1], c[2]]) })
-        })
-    })
     return out
 }
 function filled(art, mode, saved) { return count(art, parse(art, mode, saved, true)) }

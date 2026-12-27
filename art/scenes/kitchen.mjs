@@ -1,88 +1,1037 @@
-import { B, E, L, NG, O, P, PET, Q, RR, SEC, STAR, T, at, belt, bg, blades, bunting, checks, cup, daisy, dot, each, eye, flutter, ink, land, lantern, leaf, pair, palm, pol, r, rose, scene, sprig, star, steam } from '../kit.mjs'
-const plate = (x, y, w, h, c = 'S', c2 = 'K') => { r(c2, E(x, y, w, h)); r(c, E(x, y, w * .8, h * .76)) }
-const cherry = (x, y, q = 34, c = 'R') => { ink(O([[x, y - q], [x + q * .5, y - q * 2], [x + q * 1.3, y - q * 2.6]]), 6); r(c, E(x, y, q)) }
-const berry = (x, y, q, a = 0) => at('berry', x, y, q / 100, a, () => { r('R', B('0,-70 80,-50 70,40 0,110! -70,40 -80,-50')); each(3, i => r('G', PET(0, -60, -150 + i * 60, 0, 80, 40))); each(4, i => dot([-30, 30, 0, 0][i], [-10, -10, 30, 66][i], 9)) })
-const frost = (c, x, y, w, h, n) => r(c, [['M', x, y], ['L', x + w, y], ['L', x + w, y + h * .4], ...Array.from({ length: n }, (_, i) => { const a = x + w - i * w / n, b = a - w / n, d = h * (i % 2 ? 1.25 : .9); return ['C', a, y + d, b, y + d, b, y + h * .4] }), ['Z']])
-const checkBg = (c, c2, n = 6) => { const q = 1500 / n; each(n, j => each(n, i => r((i + j) % 2 ? c2 : c, Q(i * q, j * q, q, q)))) }
+import { B, E, FUR, L, NG, O, P, PET, Q, RR, STAR, T, along, at, bg, bold, bunting, cloud, dot, each, eye, fir, ink, land, pair, pen, pol, r, rnd, scene, tree, within } from '../kit.mjs'
+// ---- the kitchen's own tools
+// Points of an ellipse from angle a to b (90 is the side towards us).
+const ea = (x, y, rx, ry, a, b, n = Math.max(3, Math.ceil(Math.abs(b - a) / 15))) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * Math.PI / 180; return [x + rx * Math.cos(t), y + ry * Math.sin(t)] })
+const pt = g => typeof g === 'string' ? g.trim().split(/\s+/).map(q => { const p = q.replace('!', '').split(',').map(Number); if (q.endsWith('!')) p.corner = true; return p }) : g
+// One outline of soft stretches that meet at corners.
+const way = segs => { const out = []; for (const g of segs) pt(g).forEach((p, i, l) => { const q = [p[0], p[1]]; if (p.corner || i === 0 || i === l.length - 1) q.corner = true; const e = out.at(-1); if (!e || Math.hypot(e[0] - q[0], e[1] - q[1]) > .5) out.push(q) }); return out }
+const shp = (...segs) => { const p = way(segs); if (Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < .5) p.pop(); return B(p) }
+const arcs = (x, y, rx, ry, a, b) => O(ea(x, y, rx, ry, a, b))
+// The wall of a round thing between two ellipses; and a round vessel from its right side 'radius,y ...' (k: how open its ellipses are).
+const cyl = (x, y0, rx0, ry0, y1, rx1 = rx0, ry1 = ry0, a = 0, b = 180) => shp(ea(x, y0, rx0, ry0, b, a), ea(x, y1, rx1, ry1, a, b))
+const vessel = (x, side, k = .2, back = false) => { const p = pt(side), l = p.map(q => { const v = [x - q[0], q[1]]; if (q.corner) v.corner = true; return v }).reverse(), R = p.map(q => { const v = [x + q[0], q[1]]; if (q.corner) v.corner = true; return v }), [a, b] = [p[0], p.at(-1)]; return shp(ea(x, a[1], a[0], a[0] * k, 180, back ? 360 : 0), R, ea(x, b[1], b[0], b[0] * k, 0, 180), l) }
+// A lumpy round outline.
+const lump = (x, y, rx, ry = rx, n = 12, amp = .05, rot = 0) => B(Array.from({ length: n }, (_, i) => { const a = i * 2 * Math.PI / n, q = 1 + (i % 2 ? -amp : amp) * rnd(.4, 1.3), c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180), u = rx * q * Math.cos(a), v = ry * q * Math.sin(a); return [x + u * c - v * s, y + u * s + v * c] }))
+// ---- fruit and leaves (q: about half the width)
+const berry = (x, y, q, a = 0, c = 'R', v = 0) => at('berry', x, y, q / 100, a, () => {
+  r(c, B('0,-86 62,-92 98,-40 78,40 34,104 0,124 -34,104 -78,40 -98,-40 -62,-92'))
+  for (const [u, w] of q < 56 ? [[-62, 0], [58, 4], [-26, 78], [30, 74]] : [[-62, -14], [-22, -8], [24, -12], [64, -10], [-42, 34], [2, 30], [44, 34], [-20, 74], [22, 76]]) ink(O(`${u},${w - 9} ${u + 2},${w + 9}`), 7)
+  r('G', v ? B('0,-88! -40,-60 -84,-66! -58,-92 -66,-122! -30,-112 0,-140! 22,-112 60,-126! 54,-94 88,-72! 40,-60') : B('0,-34! -26,-52 -34,-66 -62,-46 -98,-52! -84,-78 -76,-94 -90,-124! -40,-124 0,-136 40,-124 90,-124! 76,-94 84,-78 98,-52! 62,-46 34,-66 26,-52'))
+  ink(O('0,-128 4,-150 20,-168'), q < 56 ? 8 : 11)
+})
+const cherry = (x, y, q, stem = '4,-90 30,-170 90,-220', c = 'R') => at('cherry', x, y, q / 100, 0, () => { r(c, B('0,-76 48,-94 92,-56 100,12 68,76 0,102 -68,76 -100,12 -92,-56 -48,-94')); ink(O('-46,-70 0,-58 46,-70'), 5); ink(O('-66,-6 -60,-34 -42,-52'), 5); ink(O('0,-62 ' + stem), 9) })
+const blue = (x, y, q, a = 0, c = 'U') => at('blue', x, y, q / 100, a, () => { r(c, E(0, 0, 100, 96)); q > 36 ? ink(STAR(0, -34, 40, 5, .5), 5) : ink(arcs(0, 0, 62, 60, 200, 290), 4) })
+// A leaf with veins; toothed for mint and strawberry.
+const foil = (x, y, l, a, c = 'G', wide = .5, teeth = false) => at('leaf', x, y, l / 200, a, () => {
+  const h = 200 * wide / 2, top = [[0, 0], [30, -h * .62], [76, -h], [126, -h * .84], [168, -h * .4], [200, 0]], up = teeth ? top.slice(0, -1).flatMap((p, i) => { const q = top[i + 1], m = [(p[0] + q[0]) / 2 + 6, (p[1] + q[1]) / 2 - 9]; const e = [...p]; e.corner = true; return i ? [e, m] : [e] }) : top, dn = up.slice(1).map(p => { const e = [p[0], -p[1]]; if (p.corner) e.corner = true; return e }).reverse()
+  const s0 = [0, 0], tip = [200, 0]; s0.corner = tip.corner = true
+  r(c, B([s0, ...up.slice(1).filter(p => p[0] < 199), tip, ...dn.filter(p => p[0] < 199)])); ink(O('6,0 90,-3 176,0'), 5); for (const u of l < 170 ? [] : l < 250 ? [60, 110] : [44, 82, 120]) { ink(O([[u, 0], [u + 20, -h * .34], [u + 30, -h * .62]]), 4); ink(O([[u, 0], [u + 20, h * .34], [u + 30, h * .62]]), 4) }
+})
+// A cut lemon, lime or orange: rind, pith, n segments.
+const slice = (x, y, q, c = 'Y', c2 = c, n = 8, k = 1, rot = 0, seg = true) => at('slice', x, y, [q / 100, q / 100 * k], rot, () => { r(c, E(0, 0, 100)); if (!seg) ink(E(0, 0, 85), 5); each(n, i => { const a = i * 360 / n, m = 180 / n; seg ? r(c2, B([Object.assign(pol(0, 0, 13, a), { corner: true }), pol(0, 0, 56, a - m * .76), pol(0, 0, 78, a - m * .62), pol(0, 0, 83, a), pol(0, 0, 78, a + m * .62), pol(0, 0, 56, a + m * .76)])) : ink(L([pol(0, 0, 14, a), pol(0, 0, 70, a)]), 5) }) })
+// The hanging edge of a round plate or cloth: n scallops, `h` deep, between angles b and a.
+const lace = (c, x, y, rx, ry, h, n, drop = 30, a = 0, b = 180) => { const e = i => ea(x, y + h, rx, ry, a + (b - a) * i / n, a + (b - a) * i / n)[0]; r(c, shp(ea(x, y, rx, ry, b, a), ...Array.from({ length: n }, (_, i) => { const p = e(i), q = e(i + 1), d = drop * (.35 + .65 * Math.sin(Math.PI * (i + .5) / n)); return [p, [p[0] + (q[0] - p[0]) * .15, p[1] + (q[1] - p[1]) * .15 + d * .75], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + d], [p[0] + (q[0] - p[0]) * .85, p[1] + (q[1] - p[1]) * .85 + d * .75], q] }))) }
+// Checked cloth seen flat on a table that runs away from us.
+const cloth = (c, c2, y, n = 8, rows = 3, vx = 750, bottom = 1510, near = 2600, far = 1500) => { const f = j => y + (bottom - y) * (j / rows) ** 1.45, w = v => far + (near - far) * (v - y) / (bottom - y); each(rows, j => each(n, i => { const a = f(j), b = f(j + 1), e = (k, q) => vx + (k / n - .5) * w(q); r((i + j) % 2 ? c2 : c, P([[e(i, a), a], [e(i + 1, a), a], [e(i + 1, b), b], [e(i, b), b]])) })) }
+// A blossom of n round petals.
+const bloom = (x, y, q, n = 8, c = 'S', heart = 'Y', rot = 0) => at('bloom', x, y, q / 100, rot, () => { const w = Math.min(46, 100 * Math.sin(Math.PI / n) * 1.12); each(n, i => at('petal', 0, 0, 1, i * 360 / n - 90, () => { r(c, B([[14, 0], [46, -w * .72], [80, -w * .92], [102, -w * .4], [104, w * .3], [84, w * .88], [48, w * .74]].map((p, i) => i ? p : Object.assign(p, { corner: true })))); ink(L('46,0 74,0'), 4) })); r(heart, E(0, 0, 30)) })
+// A knife, blade up, about 570 long.
+const knife = (x, y, k, a, c = 'E', c2 = c) => at('knife', x, y, k, a, () => { bold(() => { r(c, B('-20,10! -22,-160 -14,-290! 16,-270 30,-160 24,10!')); r(c2, B('-18,10! -22,180 -18,260 0,274 18,260 22,180 20,10!')) }, 3); ink(O('12,-20 16,-140 6,-240'), 4) })
+// The points of a shape's first ring; and `without(shape, draw)`: what it draws is left out inside `shape` (lies under it).
+const fl = sh => { const out = []; for (const [o, ...v] of sh) { if (o === 'M' && out.length) break; if (o === 'M' || o === 'L') out.push(v); else if (o === 'C') { const [x, y] = out.at(-1); for (let k = 1; k <= 10; k++) { const t = k / 10, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t; out.push([a * x + b * v[0] + c * v[2] + e * v[4], a * y + b * v[1] + c * v[3] + e * v[5]]) } } } return out }
+const turn = p => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - u * y }, 0)
+const without = (sh, draw) => { let p = fl(sh); if (turn(p) > 0) p = p.reverse(); const k = p.reduce((m, q, i) => q[1] > p[m][1] ? i : m, 0), a = p[k], z = 4000; within(P([[a[0], z], [-z, z], [-z, -z], [z, -z], [z, z], [a[0] + .05, z], [a[0] + .05, a[1]], ...p.slice(k + 1), ...p.slice(0, k), a]), draw) }
+// An edge of round bumps along the points, one about every `step` units and `h` high: curly leaves, foam, bushes. Open edges give points for shp().
+const bumps = (t, step, h, vary = .3, shut = true) => {
+  const p0 = pt(t), q = shut ? [...p0, p0[0]] : p0, m = q.length * 20, w = Array.from({ length: m + 1 }, (_, i) => along(q, i / m).p), len = [0]; for (let i = 1; i <= m; i++) len.push(len[i - 1] + Math.hypot(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1]))
+  const n = Math.max(2, Math.round(len[m] / step)), g = Array.from({ length: n }, () => 1 + rnd(-vary, vary)), sum = g.reduce((a, b) => a + b, 0), f = u => { let k = 1; while (k < m && len[k] < u) k++; const e = (u - len[k - 1]) / (len[k] - len[k - 1] || 1); return [w[k - 1][0] + (w[k][0] - w[k - 1][0]) * e, w[k - 1][1] + (w[k][1] - w[k - 1][1]) * e] }, side = shut && turn(w) < 0 ? -1 : 1, out = []; let u = 0
+  g.forEach(z => { const a = f(u), b = f(u += z / sum * len[m]), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, e = h * (1 + rnd(-vary, vary)) * side, at = (s, k) => [a[0] + dx * s + dy / l * e * k, a[1] + dy * s - dx / l * e * k]; out.push(Object.assign([...a], { corner: true }), at(.06, .62), at(.3, .98), at(.7, .98), at(.94, .62)) })
+  if (shut) return B(out); out.push(Object.assign([...w[m]], { corner: true })); return out
+}
+// Half of a rounded box seen from the side: like ea(), but fuller at the corners.
+const sea = (x, y, rx, ry, a, b, k = .55, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [x + rx * Math.sign(c) * Math.abs(c) ** k, y + ry * Math.sign(s) * Math.abs(s) ** k] })
+const cube = (x, y, q, a = 0, c = 'S', c2 = 'K') => at('cube', x, y, q / 100, a, () => { r(c, B('0,-92! 80,-52! 0,-10! -80,-52!')); r(c2, B('-80,-52! 0,-10! 0,86! -76,40!')); r(c, B('80,-52! 0,-10! 0,86! 76,40!')) })
+// A camera over the table: x to the right, y up, z away from us, all in the units of the page; `tilt` is how far it looks down, `far` its distance.
+const camB = (cx, cy, tilt = 30, far = 3600) => { const c = Math.cos(tilt * Math.PI / 180), s = Math.sin(tilt * Math.PI / 180); return (x, y, z) => { const k = far / (far + z * c - y * s); return [cx + x * k, cy - (y * c + z * s) * k] } }
+const hullB = p => { p = p.map(q => [q[0], q[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = l => { const o = []; for (const q of l) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (q[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (q[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(q) } return o.slice(0, -1) }; return [...half(p), ...half(p.reverse())] }
 export default [
 scene('cupcaketower', 'Cupcake Tower', () => {
-  bg('M'); r('S', E(750, 760, 690)); each(3, j => { const y = 1330 - j * 400, w = 620 - j * 170; r('E', Q(735, y - 360, 30, 380)); r('P', E(750, y, w, 50)); const n = 5 - j * 1 - (j === 2 ? 1 : 0); each(n, i => at('cup', 750 + (i - (n - 1) / 2) * 220, y - 10, 1.15, 0, () => { const c = 'RYLKO'[(i + j) % 5]; r('B', P('-70,-100 70,-100 52,0 -52,0')); each(2, k => ink(L([[-30 + k * 60, -96], [-22 + k * 44, -4]]), 6)); r(c, B('-86,-96! -90,-140 -40,-160 40,-160 90,-140 86,-96! 0,-80')); r(c === 'P' ? 'S' : 'P', B('-60,-150! -60,-190 0,-215 60,-190 60,-150! 0,-140')); r('R', E(0, -224, 24)) })) }); r('Y', E(750, 130, 0.1)); bunting(-10, 60, 1510, 60, 11, 70, 'RYGUO')
+  pen(4, () => { each(9, i => r(i % 2 ? 'M' : 'S', Q(-15 + i * 170, -10, 170, 1300))) })
+  pen(4, () => { bunting(-20, 10, 1520, 10, 9, 200, 'PYKLR') })
+  r('K', Q(-10, 1262, 1520, 260), 5); each(9, i => r(i % 2 ? 'P' : 'S', shp(ea(-15 + i * 170 + 85, 1420, 85, 58, 180, 0)), 5)); ink(L('-10,1420 1510,1420'), 5)
+  const cake = (x, y, k, v, c, c2, top) => at('cup', x, y, k, 0, () => {
+    const paper = shp('-88,-122 -62,-8', ea(0, -8, 62, 15, 180, 0), '62,-8 88,-122', '88,-122 0,-100 -88,-122')
+    bold(() => {
+      r(c2, paper); within(paper, () => each(5, i => { const u = -56 + i * 28; ink(L([[u * 1.24, -126], [u * .84, 12]]), 4) }))
+      if (v === 0) { r(c, B('-104,-116 -92,-148 0,-166 92,-158 106,-126 84,-98 0,-88 -84,-92')); r(c, B('-78,-160 -64,-188 0,-204 66,-196 78,-168 58,-144 0,-134 -60,-138')); r(c, B('-52,-200 -40,-226 -4,-240 18,-272! 40,-246 54,-212 40,-184 0,-176 -40,-182')); for (const [y0, w] of [[-124, 84], [-168, 58]]) each(3, i => ink(O([[-w * .7 + i * w * .62, y0 + 22], [-w * .34 + i * w * .62, y0 + 2], [-w * .2 + i * w * .62, y0 - 20]]), 4)); ink(O('-16,-186 10,-204 22,-232'), 4) }
+      if (v === 1) { r(c, B('-98,-112! -108,-158 -72,-210 0,-232 72,-210 108,-158 98,-112! 80,-84 58,-104 34,-78 10,-104 -16,-82 -40,-106 -70,-82')); for (const [u, w, t] of [[-62, -146, 30], [-32, -190, -40], [18, -152, 70], [50, -192, 10], [76, -142, -50], [-22, -128, -10]]) ink(L([pol(u, w, 9, t), pol(u, w, 9, t + 180)]), 9) }
+      if (v === 2) { const drop = (u, w, q) => { r(c, B([[u - 34 * q, w + 18 * q], [u - 30 * q, w - 16 * q], [u - 8 * q, w - 32 * q], Object.assign([u + 5 * q, w - 54 * q], { corner: true }), [u + 14 * q, w - 28 * q], [u + 32 * q, w - 12 * q], [u + 33 * q, w + 20 * q], [u, w + 32 * q]])); ink(O([[u + 12 * q, w + 14 * q], [u + 15 * q, w - 4 * q], [u + 6 * q, w - 26 * q]]), 4) }; r(c, B('-60,-120 -40,-190 40,-190 60,-120')); for (const [u, w] of [[-37, -170], [37, -170], [-72, -120], [72, -120], [0, -118]]) drop(u, w, 1.14); drop(0, -204, 1.25) }
+      if (v === 3) { r(c, B('-98,-108! -110,-150 -72,-208 0,-230 72,-208 110,-150 98,-108! 60,-96 0,-90 -60,-96')); r('B', B('-90,-160 -58,-212 0,-230 58,-212 90,-160 92,-130 76,-122 64,-150 44,-154 34,-120 16,-112 2,-126 -4,-152 -26,-152 -34,-130 -52,-122 -62,-148 -78,-140')); ink(O('-54,-176 -36,-200 -8,-212'), 5) }
+      if (v === 4) { [[-112, 104, 4], [-156, 80, 3], [-196, 56, 2]].forEach(([y0, w, n]) => { r(c, shp([[-w, y0], [-w * .82, y0 - 40], [0, y0 - 54], [w * .82, y0 - 40], [w, y0]], ...Array.from({ length: n }, (_, i) => ea(w - (i + .5) * 2 * w / n, y0, w / n, 24, 0, 180)))); each(n - 1, i => { const u = w - (i + 1) * 2 * w / n; ink(L([[u, y0], [u * .8, y0 - 24]]), 4) }) }) }
+      const t = [-240, -236, -258, -228, -246][v]
+      if (top === 'cherry') cherry(0, t - 18, 34, '0,-90 16,-140 50,-180')
+      if (top === 'berry') berry(0, t - 26, 50, 8, 'R')
+      if (top === 'star') r('Y', STAR(0, t - 56, 50, 5, .55))
+      if (top === 'heart') r('R', B(`0,${t + 8}! -44,${t - 30} -36,${t - 62} -10,${t - 60} 0,${t - 44}! 10,${t - 60} 36,${t - 62} 44,${t - 30}`))
+      if (top === 'blue') { blue(-25, t + 2, 27); blue(27, t + 2, 27, 20); blue(0, t - 34, 28, -10) }
+      if (top === 'mint') { foil(6, t + 12, 100, -148, 'G', .6); foil(-6, t + 12, 100, -32, 'G', .6) }
+    }, 3)
+  })
+  const plate = (x, y, w, h, c, c2) => { bold(() => { r(c2, cyl(x, y, w, h, y + 30)); r(c, E(x, y, w, h)) }, 4); ink(arcs(x, y, w - 34, h - 14, -10, 190), 4) }
+  // a turned column from under one plate down to the middle of the next
+  const post = (y0, y1) => { const h = y1 - y0, y = u => y0 + h * u; bold(() => { r('L', vessel(750, `46,${y(.86)} 60,${y(.92)} 100,${y(1)}`, .2)); r('Y', vessel(750, `30,${y(.12)} 38,${y(.36)} 58,${y(.6)} 44,${y(.76)} 26,${y(.86)}`, .18)); r('S', RR(690, y(0) - 40, 120, 84, 14)); r('S', RR(696, y(.84), 108, 30, 14)) }, 3); ink(O([[728, y(.44)], [718, y(.6)], [728, y(.74)]]), 4) }
+  bold(() => { r('S', vessel(750, '60,1290 74,1350 200,1424', .24)) }, 4)
+  plate(750, 1262, 690, 112, 'S', 'L'); post(948, 1262)
+  cake(412, 1238, .98, 3, 'S', 'L', ''); cake(1086, 1238, .98, 0, 'K', 'R', '')
+  cake(224, 1312, 1.08, 1, 'P', 'K', 'heart'); cake(572, 1348, 1.12, 4, 'Y', 'G', 'cherry'); cake(928, 1348, 1.12, 2, 'L', 'P', ''); cake(1276, 1312, 1.08, 3, 'K', 'R', 'mint')
+  plate(750, 838, 480, 82, 'S', 'L'); post(528, 838)
+  cake(396, 846, 1, 2, 'S', 'L', ''); cake(1104, 846, 1, 4, 'P', 'K', '')
+  cake(572, 896, 1.06, 0, 'Y', 'R', ''); cake(928, 896, 1.06, 1, 'K', 'G', 'blue')
+  plate(750, 446, 280, 52, 'S', 'L')
+  cake(750, 472, 1.24, 0, 'P', 'R', 'star')
 }),
 scene('layercake', 'Strawberry Layer Cake', () => {
-  checkBg('P', 'S', 6); r('U', E(750, 1290, 660, 130)); r('K', E(750, 1270, 560, 96)); at('cake', 750, 1250, 1.2, 0, () => { each(3, i => { const y = -150 - i * 170; r('O', Q(-340, y, 680, 150)); r('S', Q(-350, y - 24, 700, 44)); each(6, k => r('R', E(-280 + k * 112, y - 2, 36, 27))) }); frost('S', -360, -600, 720, 130, 9); r('S', E(0, -600, 360, 70)); each(5, i => berry(-230 + i * 115, -640 - (i % 2) * 26 - (i === 2 ? 30 : 0), 74)) }); each(2, i => at('fork', i ? 1410 : 90, 1240, 1, 0, () => { r('E', RR(-14, -40, 28, 260, 14)); r('E', B('-44,-240! -44,-100 0,-30 44,-100 44,-240! 20,-240! 20,-140! -20,-140! -20,-240!')) }))
+  const X = 750, RX = 440, RY = 138, a0 = 50, a1 = 120
+  pen(4, () => { bg('M'); each(5, j => each(6, i => r((i + j) % 2 ? 'M' : 'K', P([[i * 300 + (j % 2) * 150 - 150, j * 200 - 200], [i * 300 + (j % 2) * 150, j * 200], [i * 300 + (j % 2) * 150 - 150, j * 200 + 200], [i * 300 + (j % 2) * 150 - 300, j * 200]])))); each(5, j => each(6, i => { const x = i * 300 + (j % 2) * 150 - 150, y = j * 200; if ((x < 250 || x > 1250 || y < 100) && x > 40 && x < 1460 && y > 40) for (const t of [45, 135, 225, 315]) ink(PET(x, y, t, 8, 36, 18, .5), 4) })) })
+  pen(5, () => cloth('S', 'P', 1120, 9, 3)); ink(L('-10,1120 1510,1120'), 6)
+  bold(() => { r('E', vessel(X, '90,1080 74,1180 100,1270 270,1370', .22)); lace('E', X, 1040, 630, 170, 14, 17, 44); r('S', E(X, 1040, 630, 170)) }, 5)
+  ink(arcs(X, 1040, 590, 150, -20, 200), 4)
+  const band = (y0, y1) => [shp(ea(X, y0, RX, RY, 180, a1), ea(X, y1, RX, RY, a1, 180)), shp(ea(X, y0, RX, RY, a0, 0), ea(X, y1, RX, RY, 0, a0))]
+  const pa = ea(0, 0, RX, RY, a0, a0)[0], pb = ea(0, 0, RX, RY, a1, a1)[0]
+  const face = (p, y0, y1) => P([[X, y0], [X + p[0], y0 + p[1]], [X + p[0], y1 + p[1]], [X, y1]])
+  bold(() => {
+    for (const [c, y0, y1] of [['O', 596, 690], ['S', 690, 764], ['O', 764, 858], ['S', 858, 932], ['O', 932, 1030]]) { for (const s of band(y0, y1)) r(c, s); r(c === 'O' ? 'Y' : c, face(pa, y0, y1)); r(c === 'O' ? 'Y' : c, face(pb, y0, y1)) }
+    for (const y of [727, 895]) {
+      const cut = (x, yy, w, t = 0) => at('cut', x, yy, 1, t, () => { r('R', B([Object.assign([0, 33], { corner: true }), [-w * .74, 10], [-w, -14], [-w * .62, -31], [0, -34], [w * .62, -31], [w, -14], [w * .74, 10]])); if (w > 34) ink(L([[0, -14], [0, 12]]), 5) })
+      within(band(y - 37, y + 37)[0], () => { for (const a of [152, 133]) { const [x, yy] = ea(X, y, RX, RY, a, a)[0]; cut(x, yy, 44 * Math.sin(a * Math.PI / 180), -90 + a) } })
+      within(band(y - 37, y + 37)[1], () => { const [x, yy] = ea(X, y, RX, RY, 32, 32)[0]; cut(x, yy, 28, -14) })
+      for (const t of [.27, .74]) { cut(X + pb[0] * t, y + pb[1] * t, 36, -14); cut(X + pa[0] * t, y + pa[1] * t, 42, 12) }
+    }
+    for (const y of [645, 811, 980]) { for (const [t, o] of [[.2, -14], [.45, 16], [.7, -10], [.88, 14]]) { ink(E(X + pa[0] * t, y + pa[1] * t + o, 5, 4), 4); if (t !== .45) ink(E(X + pb[0] * t, y + pb[1] * t - o, 5, 4), 4) } }
+    r('P', shp(ea(X, 556, RX + 10, RY + 4, a1, a0 + 360), [[X + pa[0], 556 + pa[1]], [X, 556]], [[X, 556], [X + pb[0], 556 + pb[1]]]))
+    const drip = (a, b, n) => { const e = i => ea(X, 556, RX + 10, RY + 4, a + (b - a) * i / n, a + (b - a) * i / n)[0]; return shp(ea(X, 556, RX + 10, RY + 4, b, a), [e(0), [e(0)[0], e(0)[1] + 44]], ...Array.from({ length: n }, (_, i) => { const p = e(i), q = e(i + 1), h = [74, 104, 66, 90][i % 4]; return [[p[0], p[1] + 44], [p[0] + (q[0] - p[0]) * .18, p[1] + h * .8], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + h], [p[0] + (q[0] - p[0]) * .82, q[1] + h * .8], [q[0], q[1] + 44]] })) }
+    r('P', drip(180, a1, 2)); r('P', drip(a0, 0, 2)); r('P', face(pa, 556, 600)); r('P', face(pb, 556, 600))
+    const puff = (x, y, q) => at('puff', x, y, q, 0, () => { r('S', B('-60,28 -74,2 -58,-22 -54,-48 -26,-66 -16,-92 6,-124! 22,-90 32,-66 56,-46 58,-20 74,2 60,28 0,46')); for (const t of ['-46,34 -52,-4 -30,-44 0,-100', '-14,42 -24,2 -8,-46 6,-98', '22,40 18,-2 18,-46 10,-94', '50,32 48,-6 34,-46 16,-86']) ink(O(t), 4) })
+    for (const a of [222, 318]) puff(...ea(X, 540, RX - 40, RY - 24, a, a)[0], 1.12)
+    puff(...ea(X, 545, RX - 54, RY - 26, 172, 172)[0], 1.2); puff(...ea(X, 545, RX - 54, RY - 26, 8, 8)[0], 1.2); puff(...ea(X, 545, RX - 60, RY - 26, 143, 143)[0], 1.25); puff(...ea(X, 545, RX - 60, RY - 26, 33, 33)[0], 1.25)
+  }, 5)
+  bold(() => { berry(590, 470, 76, 42); berry(918, 474, 76, -44); berry(750, 318, 86, 6); berry(672, 446, 84, -14); berry(830, 450, 84, 18) }, 2)
+  bold(() => { berry(300, 1360, 100, 66); berry(150, 1420, 82, -28, 'R') }, 2)
+  at('server', 1160, 1390, 1, -14, () => { bold(() => { r('E', B('-250,14! -130,-52 40,-40! 60,0 40,40! -130,58')); r('B', B('40,-16! 90,-24 250,-34 290,0 250,34 90,24 40,16!')) }, 4); ink(L('-190,10 10,2'), 4); dot(110, 0, 8); dot(210, 0, 8) })
 }),
 scene('sundae', 'Banana Split Sundae', () => {
-  bg('Y'); each(10, i => r(i % 2 ? 'Y' : 'O', SEC(750, 800, 0, 1200, i * 36, i * 36 + 36))); at('sundae', 750, 1200, 1.25, 0, () => { r('S', B('-480,-300! -300,-160 300,-160 480,-300! 400,-380 200,-260 -200,-260 -400,-380')); [['P', -200], ['B', 200], ['S', 0]].forEach(([c, x], i) => { r(c, E(x, -390 - (i === 2 ? 80 : 0), 150)); r(['B', 'Y', 'R'][i], B(`${x - 130},${-440 - (i === 2 ? 80 : 0)}! ${x - 90},${-540 - (i === 2 ? 80 : 0)} ${x + 90},${-540 - (i === 2 ? 80 : 0)} ${x + 130},${-440 - (i === 2 ? 80 : 0)}! ${x + 80},${-370 - (i === 2 ? 80 : 0)} ${x + 40},${-430 - (i === 2 ? 80 : 0)} ${x},${-360 - (i === 2 ? 80 : 0)} ${x - 50},${-430 - (i === 2 ? 80 : 0)} ${x - 90},${-380 - (i === 2 ? 80 : 0)}`)) }); r('K', B('-430,-260! 0,-220 430,-260! 260,-60 120,0! -120,0! -260,-60')); each(5, i => ink(O([[-300 + i * 150, -232 + Math.abs(i - 2) * -6], [-180 + i * 90, -110], [-90 + i * 45, -10]]), 6)); r('K', P('-60,0 60,0 180,90 -180,90')); cherry(0, -640, 44); each(2, i => r(i ? 'O' : 'G', P([[-300 + i * 520, -540], [-240 + i * 520, -560], [-190 + i * 500, -400], [-240 + i * 500, -390]]))) }); each(8, i => r('RUGL'[i % 4], RR([160, 330, 1130, 1290, 90, 1390, 420, 1080][i], [330, 190, 210, 380, 640, 700, 420, 460][i], 70, 28, 13)))
+  pen(4, () => { each(4, j => each(5, i => r((i + j) % 2 ? 'M' : 'K', Q(i * 300 - 6, j * 250 - 10, i > 3 ? 330 : 300, 250)))) })
+  r('P', Q(-10, 990, 1520, 530), 5); ink(L('-10,1020 1510,1020'), 4)
+  const nap = P('250,1130 1130,1096 1470,1440 110,1490'); bold(() => r('S', nap), 3); ink(P('286,1160 1112,1128 1396,1412 180,1456'), 5);
+  bold(() => { r('K', E(750, 850, 496, 60)) }, 4)
+  const banana = (sx, x, y, a) => at('banana', x, y, [sx, 1], a, () => {
+    bold(() => r('Y', T('40,40 -160,-50 -290,-220 -320,-440 -282,-560', [84, 88, 82, 60, 30])), 5)
+    r('S', T('80,-6 -112,-104 -232,-250 -262,-440 -250,-520', [44, 50, 46, 34, 16])); ink(O('30,-30 -120,-112 -232,-256 -258,-420'), 4)
+    for (const [u, w] of [[-70, -100], [-128, -90], [-168, -190], [-196, -160], [-232, -310], [-262, -330]]) dot(u, w, 5, 7, 40)
+    ink(O('-150,14 -290,-110 -350,-270'), 4)
+  })
+  // a ball of ice cream: round, the sauce runs down over it, and below the scoop has left a ragged skirt
+  const round = E(0, 0, 192, 188), ball = (x, y, q, c, draw, sauce) => at('scoop', x, y, q, 0, () => {
+    bold(() => { r(c, shp(ea(0, 0, 192, 188, 148, 392), '163,100 90,130 0,138 -90,130 -163,100')); r(c, shp('-184,52 -140,96 -92,88 -44,112 6,98 58,112 104,90 146,96 184,52', bumps('184,52 206,104 140,138 70,154 -20,158 -100,150 -166,130 -206,100 -184,52', 70, 22, .35, false))) }, 5)
+    if (sauce) within(round, () => { r(sauce[0], B(sauce[1])); ink(O(sauce[1]), 6) })
+    draw()
+  })
+  bold(() => at('roll', 1000, 640, 1.06, 8, () => { r('O', RR(-38, -330, 76, 420, 20)); r('S', E(0, -326, 38, 17)); each(5, i => ink(O([[-38, -220 + i * 66], [0, -240 + i * 66], [38, -270 + i * 66]]), 5)) }), 4)
+  bold(() => at('fan', 598, 480, 1, -18, () => { r('Y', shp('0,130 -112,-190', ea(0, -190, 112, 66, 180, 360), '112,-190 0,130')); for (const t of ['-46,-206 -8,60', '0,-236 0,60', '46,-206 8,60', '-88,-130 0,-150 88,-130', '-58,-40 0,-54 58,-40']) ink(O(t), 4) }), 4)
+  banana(1, 556, 906, 0); banana(-1, 944, 912, -7)
+  ball(574, 836, 1, 'S', () => ink(O('-128,-74 -100,-114 -64,-140'), 5), ['R', '-240,-260 240,-260 240,-20! 170,-16 140,30 112,-8 84,-14 62,46 32,48 14,-6 -14,-10 -34,30 -66,28 -82,-20 -108,-20 -124,36 -152,34 -170,-14 -240,-20!'])
+  bold(() => berry(488, 652, 74, -24), 4)
+  ball(930, 840, 1, 'G', () => { for (const [u, w, t] of [[-20, -130, -40], [90, -112, 70], [128, -40, 10], [-30, -40, 0], [46, -10, 50]]) ink(P([pol(u, w, 22, t), pol(u, w, 20, t + 80), pol(u, w, 23, t + 170), pol(u, w, 18, t + 260)]), 5) })
+  ball(752, 616, 1, 'P', () => { ink(O('-132,-60 -106,-102 -72,-128'), 5); for (const [u, w, t] of [[-30, -60, 20], [50, -90, 80], [108, -50, 150], [40, -24, 40], [-92, -30, 100]]) ink(PET(u, w, t, 0, 36, 22, .45), 5) },
+    ['B', '-240,-260 240,-260 240,-10! 180,0 160,44 132,44 114,-2 86,0 72,66 38,70 22,6 -8,4 -24,48 -56,48 -74,0 -104,4 -118,52 -148,48 -170,-4 -240,-10!'])
+  at('cream', 752, 430, 1, 0, () => { bold(() => { r('S', bumps('-118,30 -96,-12 0,-26 96,-12 118,30 60,52 0,58 -60,52', 62, 16, .15)); r('S', bumps('-78,-24 -58,-60 0,-70 58,-60 78,-24 0,-4', 52, 14, .15)); r('S', B('-46,-66 -40,-104 -8,-118 14,-154! 38,-120 48,-86 34,-58 -20,-54')) }, 4); for (const t of ['-70,34 -56,4 -30,-14', '-6,40 4,8 26,-12', '54,34 62,6 74,-6', '-30,-26 -14,-48 6,-60']) ink(O(t), 4) })
+  bold(() => cherry(752, 266, 52, '4,-90 20,-150 70,-190'), 4)
+  bold(() => {
+    r('K', vessel(750, '96,1206 66,1240 84,1290 204,1350', .2))
+    r('K', shp(ea(750, 890, 478, 64, 180, 0), '1228,890 1190,1060 1060,1170 850,1222', '850,1222 650,1222', '650,1222 440,1170 310,1060 272,890'))
+    r('S', shp([[248, 900], [236, 876], [244, 856], ...ea(750, 850, 494, 64, 168, 12), [1256, 856], [1264, 876], [1252, 900]], bumps(ea(750, 900, 502, 64, 0, 180), 124, 30, 0, false)))
+  }, 5)
+  { const e = bumps(ea(750, 900, 502, 64, 0, 180), 124, 30, 0, false).filter(p => p.corner).slice(1, -1); for (const [x, y] of e) ink(O([[x, y], [750 + (x - 750) * .93, y + 80], [750 + (x - 750) * .6, y + 176], [750 + (x - 750) * .2, 1210]]), 5) }
+  ink(arcs(750, 1348, 160, 22, 110, 170), 4)
+  bold(() => { cherry(250, 1366, 60, '10,-90 60,-150 120,-180'); cherry(386, 1392, 58, '-20,-100 -50,-180 -110,-231') }, 3)
+  at('spoon', 1212, 1290, .9, -38, () => { bold(() => { r('E', T('-50,0 80,-8 250,-10', [11, 11, 20])); r('E', E(-120, 6, 96, 42)) }, 3); ink(arcs(-120, 6, 66, 24, 190, 280), 4) })
 }),
 scene('pizza', 'Pizza Night', () => {
-  checkBg('R', 'S', 6); r('B', E(750, 750, 700)); r('O', E(750, 750, 640)); each(8, i => { const a = i * 45; r(i === 0 ? 'S' : 'Y', SEC(750, 750, 0, 560, a, a + 45)) }); each(8, i => { if (!i) return; const a = i * 45 + 22; r('R', E(...pol(750, 750, 410, a - 7), 66)); r('G', E(...pol(750, 750, 470, a + 12), 34, 24, a)); const [x, y] = pol(750, 750, 270, a); if (i % 2) r('R', E(x, y, 60)); else r('S', B([[x - 50, y + 10], [x - 50, y - 40], [x + 50, y - 40], [x + 50, y + 10], [x + 18, y + 10], [x + 18, y + 54], [x - 18, y + 54], [x - 18, y + 10]].map(p => p))) }); each(4, i => leaf(...pol(750, 750, 150, i * 90 + 70), i * 60, 90, 50, 'G', true)); at('slice', 750, 750, 1, 0, () => 0)
+  const X = 716, Y = 730, S0 = 14, D = 60
+  pen(5, () => each(5, i => { r(i % 2 ? 'S' : 'E', Q(-10, i * 310 - 20, 1520, 310)) })); for (const [x, y] of [[90, 70], [1240, 1330]]) ink(O([[x, y], [x + 80, y - 10], [x + 170, y + 4]]), 4)
+  bold(() => r('B', B([...ea(X, Y, 676, 676, -30, 296, 26).map((p, i, l) => i && i < l.length - 1 ? p : Object.assign(p, { corner: true })), Object.assign([1160, -30], { corner: true }), Object.assign([1410, -30], { corner: true })])), 4)
+  ink(O('1100,140 1186,56 1230,-20'), 4); ink(O('1230,230 1290,110 1330,-20'), 4); for (const q of [644, 660]) ink(arcs(X, Y, q, q, 96, 166), 4)
+  // the bare board in the gap: grain and crumbs
+  for (const [a, b] of [[250, 600], [180, 640], [330, 590]]) ink(O([pol(X, Y, a, S0 + 30 + (a % 7) * 3 - 9), pol(X, Y, (a + b) / 2, S0 + 28 + (a % 7) * 3 - 9), pol(X, Y, b, S0 + 30 + (a % 7) * 3 - 9)]), 4)
+  const edge = (q0, a, b, n, h) => Array.from({ length: n * 2 + 1 }, (_, i) => pol(0, 0, q0 + (i % 2 ? h : -h * .3) * rnd(.6, 1.2), a + (b - a) * i / (n * 2)))
+  const topping = (kind, x, y, k, t) => at('top', x, y, k, t, () => {
+    if (kind === 'p') { r('R', lump(0, 0, 74, 72, 12, .02)); ink(arcs(0, 0, 58, 56, 190, 330), 4); for (const [u, w] of [[-24, 20], [22, 26], [14, -18], [-22, -20]]) ink(E(u, w, 7, 5, 30), 4) }
+    if (kind === 'm') { r('S', B('-66,8! -78,-36 -42,-72 0,-80 42,-72 78,-36 66,8! 40,16 22,0! 18,34 28,64 0,74 -28,64 -18,34 -22,0! -40,16')); ink(O('-52,-10 -28,-36 0,-42 28,-36 52,-10'), 4); ink(L('0,-6 0,50'), 4) }
+    if (kind === 'h') { r('S', B('-70,10! -60,-46 -10,-70 44,-56 74,-6! 40,16 8,10! 14,44 -4,66 -30,56 -26,14! -48,20')); ink(O('-44,-10 -10,-38 40,-20'), 4) }
+    if (kind === 'o') { r('L', E(0, 0, 46, 44)); ink(E(3, 2, 18, 16), 6) }
+    if (kind === 'b') { foil(-14, 8, 150, 24, 'G', .7); foil(14, 0, 140, 196, 'G', .7) }
+    if (kind === 'g') { r('G', T('-62,22 -40,-24 8,-36 50,-16 66,30', [14, 18, 19, 18, 14])); ink(O('-40,-6 4,-26 46,-4'), 4) }
+  })
+  const pie = (a, b, n, list, puddles) => {
+    const wedge = shp([[0, 0], pol(0, 0, 600, a)], edge(598, a, b, n, 16), [pol(0, 0, 600, b), [0, 0]])
+    bold(() => r('O', wedge), 5)
+    within(wedge, () => {
+      const inn = edge(492, a, b, n, 26); r('Y', shp([[0, 0], inn[0]], inn, [inn.at(-1), [0, 0]]))
+      for (const [q, t, rx, ry, z] of puddles) { const [x, y] = pol(0, 0, q, t); r('S', lump(x, y, rx, ry, 9, .12, z)) }
+      
+      for (const [kind, q, t, z = 0, k = 1] of list) topping(kind, ...pol(0, 0, q, t), k, z)
+    })
+    for (let t = a + 7; t < b - 4; t += 13.5) { const [x, y] = pol(0, 0, 554, t); ink(arcs(x, y, 24, 15, t + 30, t + 190), 4) }
+  }
+  at('pie', X, Y, 1, 0, () => {
+    const lay = [
+      [['o', 176, 0, 20, .94], ['p', 292, -14, 0, .9], ['m', 296, 15, 330, .86], ['m', 418, -18, 100, .9], ['p', 424, 1, 40, .8], ['b', 414, 19, 60, .68]],
+      [['p', 182, 1, 0, .74], ['m', 292, -13, 200, .84], ['o', 290, 15, 20, 1.02], ['p', 420, -18, 60, .96], ['b', 424, 2, 100, .68], ['h', 416, 19, 10, .9]],
+      [['h', 184, 0, 0, .74], ['b', 286, -13, 150, .62], ['p', 300, 14, 60, .86], ['g', 424, -17, 220, .92], ['p', 424, 1, 0, .86], ['m', 414, 19, 10, .84]],
+      [['o', 176, 0, 300, .94], ['p', 292, -14, 0, .88], ['m', 294, 14, 330, .84], ['b', 420, -18, 190, .7], ['p', 420, 2, 30, .94], ['o', 416, 20, 0, 1]],
+      [['p', 180, 0, 0, .72], ['g', 290, -14, 0, .96], ['h', 298, 14, 10, .86], ['p', 420, -18, 20, .92], ['m', 422, 1, 20, .88], ['b', 414, 19, 300, .68]]]
+    pie(S0 + D, S0 + 360, 23, lay.flatMap((l, k) => l.map(([c, q, a, z, s]) => [c, q, S0 + D * (k + 1.5) + a, z, s])), [])
+    each(4, i => ink(L([[0, 0], pol(0, 0, 606, S0 + D * (i + 2))]), 7))
+    // melted cheese still holds the slice
+    const [dx, dy] = pol(0, 0, 200, S0 + D / 2)
+    for (const [a, q, w, e] of [[S0, 330, 40, 1], [S0, 460, 26, 1], [S0 + D, 300, 28, -1], [S0 + D, 420, 42, -1]]) {
+      const s = pol(0, 0, q - w, a), t = pol(0, 0, q + w, a), g = q - 173, u = [dx, dy], v = pol(0, 0, g - w * .9, a), z = pol(0, 0, g + w * .9, a), A = [u[0] + v[0], u[1] + v[1]], Z = [u[0] + z[0], u[1] + z[1]], mid = (p, o, k) => [(p[0] + o[0]) / 2 + k * (t[0] - s[0]) / (2 * w), (p[1] + o[1]) / 2 + k * (t[1] - s[1]) / (2 * w)], k = w - 15
+      r('Y', shp([s, mid(s, A, k), A], [A, Z], [Z, mid(t, Z, -k), t], [t, s]))
+    }
+    at('slice', dx, dy, 1, 0, () => pie(S0, S0 + D, 4, [['o', 176, S0 + 30, 0, .92], ['p', 292, S0 + 16, 0, .9], ['m', 296, S0 + 45, 40, .84], ['b', 420, S0 + 12, 200, .68], ['p', 424, S0 + 31, 30, .94], ['h', 414, S0 + 49, 20, .84]], []))
+  })
+  bold(() => { foil(150, 1330, 200, -64, 'G', .6); foil(150, 1340, 210, -8, 'G', .6) }, 3)
+  bold(() => { for (const [x, y] of [[60, 1400], [190, 1430]]) { r('R', E(x, y, 86, 82)); } }, 4); for (const [x, y] of [[60, 1400], [190, 1430]]) { ink(arcs(x, y, 60, 58, 190, 260), 5); for (const t of [200, 270, 340, 60]) ink(O([[x + 6, y - 40], pol(x + 6, y - 40, 24, t + 14), pol(x + 6, y - 40, 40, t)]), 7) }
 }),
 scene('sushi', 'Sushi Board', () => {
-  bg('K'); each(5, i => each(5, j => r((i + j) % 2 ? 'K' : 'U', SEC(150 + i * 300, 300 + j * 300, 0, 150, 180, 360)))); r('B', RR(120, 330, 1260, 900, 40)); each(3, i => ink(L([[150, 560 + i * 220], [1350, 560 + i * 220]]), 6)); each(3, i => at('nigiri', 330 + i * 270, 560, 1, 0, () => { r('S', RR(-105, -60, 210, 110, 40)); r('ORP'[i], B('-120,-40! -100,-120 100,-120 124,-30! 60,-50 -60,-50')); each(3, k => ink(L([[-60 + k * 50, -110], [-40 + k * 50, -60]]), 6)); r('G', Q(-24, -122, 48, 172)) })); each(4, i => at('roll', 300 + i * 220, 810, 1, 0, () => { r('G', E(0, 0, 100)); r('S', E(0, 0, 80)); r('OYRG'[i], E(-18, -8, 30)); r('RGYO'[i], E(22, 14, 24)) })); each(3, i => at('gunkan', 280 + i * 210, 1080, 1, 0, () => { r('G', RR(-84, -56, 168, 110, 30)); each(5, k => r('O', E(-56 + k * 28, -70 - (k % 2) * 24, 24))) })); at('ginger', 940, 1060, 1, 0, () => { each(5, i => r(i % 2 ? 'S' : 'P', PET(0, 40, -150 + i * 30, 0, 110, 66))) }); r('M', B('1100,1100! 1110,1030 1150,1000 1190,1030 1200,1100!')); at('sticks', 750, 1360, 1, -4, () => { r('R', P('-560,-24 560,-36 560,-14 -560,8')); r('R', P('-560,30 560,18 560,40 -560,62')) }); at('sauce', 1190, 720, 1, 0, () => { r('M', E(0, 0, 110, 90)); r('B', E(0, 0, 80, 62)) }); cup(170, 260, 170, 'M', 'S', 'G')
+  bg('K'); pen(4, () => { each(3, j => each(4, i => { const x = (i - (j % 2 ? .5 : 0)) * 500, y = 60 + j * 150; r((i + j) % 2 ? 'K' : 'M', E(x, y, 250, 220)); ink(E(x, y, 168, 146), 4) })) })
+  r('S', Q(-10, 340, 1520, 1180), 5); ink(L('-10,366 1510,366'), 4)
+  bold(() => { r('B', P('190,1176 380,1176 360,1240 212,1240')); r('B', P('1120,1176 1310,1176 1288,1240 1140,1240')); r('B', P('50,1110 1450,1110 1444,1184 56,1184')); r('O', P('190,430 1310,430 1450,1110 50,1110')) }, 5)
+  for (const t of ['700,466 780,458 860,464', '90,1066 300,1058 520,1070', '900,1076 1140,1066 1400,1074', '130,820 180,814 230,822', '760,1130 1000,1140 1240,1132', '120,1154 300,1146 480,1156']) ink(O(t), 4)
+  const grains = l => { for (const [u, w, t] of l) ink(L([pol(u, w, 9, t), pol(u, w, 9, t + 180)]), 6) }
+  // standing rolls, and one tipped over to show its face
+  const maki = (x, y, k, v) => at('maki', x, y, k, 0, () => { bold(() => { r('G', shp(ea(0, 0, 118, 72, 180, 360), ea(0, 86, 116, 70, 0, 180))) }, 4); ink(arcs(0, 0, 118, 72, 0, 180), 5); r('S', E(0, 0, 100, 57))
+    if (v) { r('O', B('-46,-8 -30,-30 8,-34 24,-14 10,8 -26,12')); r('M', B('30,-14 54,-8 56,16 32,24 14,12')) } else { r('R', B('-50,-6 -30,-28 30,-28 50,-6 40,22 0,30 -40,22')); ink(O('-30,0 0,-12 30,0'), 4) }
+    grains([[-78, 2, 60], [78, -8, 110], [-56, 32, 140], [60, 34, 40], [0, 46, 0], [44, -40, 20], [-48, -38, 160]]) })
+  maki(336, 556, 1.24, 0); maki(612, 552, 1.24, 1)
+  at('tipped', 480, 716, 1.2, 0, () => { bold(() => { r('G', shp('-40,-102 70,-94', ea(70, 4, 50, 98, -90, 90), '70,102 -40,114', '-40,114 -40,-102')); r('G', E(-40, 6, 104, 108)) }, 4); r('S', E(-40, 6, 72, 76)); r('Y', B('-78,-14 -52,-40 -16,-34 -8,-8 -30,14 -66,12')); r('G', B('-26,18 4,8 16,30 0,54 -28,48')); grains([[-94, 26, 100], [-84, -36, 50], [-10, -52, 20], [18, 0, 90], [-62, 60, 30], [-42, -56, 170]]) })
+  // salmon roe heaped in a nori boat: the front wall stands before the eggs
+  at('gunkan', 1136, 586, 1.16, 0, () => {
+    const wall = shp(ea(0, 0, 156, 54, 180, 0), ea(0, 104, 150, 54, 0, 180)), open = E(0, 0, 156, 54)
+    bold(() => { without(shp(ea(0, 0, 156, 54, 180, 0), '156,0 156,400 -156,400 -156,0'), () => { r('S', open); for (const [u, w] of [[92, -34], [-58, -58], [-4, -74], [52, -64], [-28, -38], [34, -36], [-114, -4], [114, -4], [-68, 0], [-8, 4], [56, 2], [-34, 34], [26, 36], [-90, 30], [86, 30]]) { r('O', E(u, w, 36)); ink(arcs(u, w, 21, 21, 195, 265), 4) } })
+    r('G', wall) }, 4); ink(O('-120,84 -60,104 10,108'), 4); ink(O('60,136 100,126 130,108'), 4)
+  })
+  // nigiri: a rice block with a slice draped over it
+  const rice = () => { r('S', B('-172,4! -184,60 -176,104 -150,128 0,138 150,128 176,104 184,60 172,4!')); grains([[-140, 78, 30], [-112, 110, 170], [-66, 84, 80], [-20, 112, 10], [34, 84, 140], [78, 114, 20], [120, 82, 60], [150, 108, 120]]) }
+  const nig = (x, y, k, a, v) => at('nig', x, y, k, a, () => {
+    if (v === 'ebi') bold(() => { r('R', B('168,-14! 196,-70 256,-116 292,-104! 290,-60 246,-22!')); r('R', B('176,-10! 236,-22 300,-26 314,2! 280,32 200,26!')); ink(O('196,-34 230,-64 266,-88'), 4); ink(O('200,2 240,-2 288,-6'), 4) }, 4)
+    bold(rice, 4)
+    if (v === 'egg') { bold(() => { r('Y', P('-190,-8 -146,-74 156,-74 196,-8')); r('Y', P('-190,-8 196,-8 194,40 -188,40')); r('G', P('-46,-74 44,-74 52,-8 52,136 -52,136 -52,-8')) }, 4); ink(L('-52,-8 52,-8'), 5); ink(O('-20,30 -18,70 -22,108'), 4); return }
+    const top = B('-214,52! -210,2 -166,-54 -80,-84 20,-88 120,-74 186,-34 212,14 210,54! 140,34 60,26 -20,24 -110,32')
+    bold(() => r(v === 'ebi' ? 'P' : 'O', top), 4)
+    within(top, () => { if (v === 'ebi') { each(5, i => ink(O([[-142 + i * 66, -100], [-116 + i * 66, -40], [-138 + i * 66, 50]]), 5)); ink(O('-214,16 -120,-30 0,-44 120,-34 214,10'), 5) } else { each(4, i => r('S', T(`${-120 + i * 94},-120 ${-96 + i * 94},-50 ${-134 + i * 94},0 ${-150 + i * 94},80`, [19, 20, 20, 18], 0, 1, false))); 0 } }); ink(top, 5)
+  })
+  // a soft mound of wasabi and a fan of pickled ginger
+  at('ginger', 830, 764, 1, 0, () => {
+    const s = (a, l) => at('slice', 0, 0, l / 200, a, () => { r('P', B('-20,10 -52,-50 -64,-120 -52,-172 -14,-200 34,-190 62,-150 58,-84 44,-30 16,14')); if (a > -60) ink(O('-6,-20 -24,-84 -18,-160'), 4); if (!a) ink(O('14,-60 26,-104 20,-150'), 4) })
+    bold(() => { s(31, 156); s(-68, 166); s(-34, 190); s(0, 200) }, 3)
+  })
+  at('wasabi', 776, 752, 1.12, 0, () => {
+    bold(() => r('M', B('-78,34 -72,-2 -44,-34 -22,-60 6,-70 32,-54 46,-28 74,0 80,36 50,54 0,60 -52,54')), 4)
+    ink(O('-52,8 -26,24 14,24 50,6'), 5); ink(O('-30,-24 -8,-12 18,-14 36,-28'), 5)
+  })
+  nig(1156, 904, 1.09, -4, 'egg'); nig(350, 912, 1.09, -4, 'salmon'); nig(744, 944, 1.09, -4, 'ebi')
+  // soy sauce and chopsticks on their rest
+  { bold(() => { r('U', shp(ea(1210, 1336, 222, 60, 180, 360), [[1432, 1336], [1422, 1384], [1380, 1432], ...ea(1210, 1436, 136, 36, 30, 150), [1040, 1432], [998, 1384], [988, 1336]])) }, 4)
+    each(5, i => { const a = 132 - i * 21, [x, y] = ea(1210, 1376, 184, 58, a, a)[0], k = .55 + .45 * Math.sin(a * Math.PI / 180); r('S', E(x, y, 18 * k, 16, (i - 2) * -8)) })
+    r('U', E(1210, 1336, 222, 60)); r('B', E(1210, 1340, 188, 44)); ink(arcs(1210, 1342, 146, 28, 195, 260), 4); ink(arcs(1210, 1342, 146, 28, 20, 60), 4) }
+  bold(() => { r('M', P('726,1424 866,1424 866,1482 726,1482')); r('M', P('744,1284 848,1284 866,1424 726,1424')) }, 4); ink(E(796, 1453, 16, 11), 5)
+  bold(() => { r('R', P('46,1318 52,1360 926,1330 924,1312')); r('R', P('40,1398 48,1442 930,1396 928,1376')) }, 3); for (const t of ['120,1316 125,1357', '160,1314 165,1355', '116,1395 122,1438', '156,1393 162,1436']) ink(L(t), 5)
 }),
 scene('pancakes', 'Stack of Pancakes', () => {
-  bg('O'); each(9, i => r(i % 2 ? 'O' : 'S', Q(i * 170, -10, 170, 1100))); r('U', Q(-10, 1090, 1520, 430)); plate(750, 1230, 640, 170, 'S', 'R'); each(6, i => { const x = [0, 14, -12, 8, -8, 4][i]; r(i % 2 ? 'Y' : 'O', RR(330 + x, 1140 - i * 100, 840, 104, 50)) }); r('Y', E(752, 640, 420, 96)); r('B', B('420,630! 600,570 900,570 1090,640! 1100,760 1050,840 1010,720 940,700 910,960 850,980 830,730 700,740 660,870 610,860 590,720 500,730 470,800 430,770')); r('S', P('660,600 760,560 860,600 850,660 750,690 660,660')); each(3, i => r('U', E([560, 960, 1010][i], [610, 600, 660][i], 38))); berry(480, 580, 80, -20); at('jug', 1290, 1130, 1, 0, () => { r('S', B('90,-200! 170,-210 160,-90 86,-70!')); r('S', B('-100,-230! 90,-230! 80,-160 110,-80 80,0! -80,0! -110,-80 -80,-160')); r('B', B('-86,-130! 86,-130! 110,-80 80,0! -80,0! -110,-80')) }); at('butter', 180, 1160, 1, 0, () => { r('K', RR(-140, -30, 280, 40, 18)); r('Y', Q(-90, -110, 180, 80)) }); steam(750, 430, 1.2)
+  pen(4, () => { r('K', Q(-10, -10, 1520, 1060)); r('Y', E(960, 170, 92)); cloud(1050, 250, .62, 'S'); cloud(560, 170, .6, 'S', 2); land('M', '300,640 480,520 700,600 900,500 1210,610', 900); land('G', '300,760 520,690 800,750 1010,690 1210,740', 900)
+    r('B', Q(470, 520, 34, 190)); r('G', bumps('400,560 380,440 430,350 520,330 600,390 610,500 560,570 480,590', 76, 24)); each(2, i => ink(O([[1000 + i * 90, 640 - i * 30], [1030 + i * 90, 624 - i * 30], [1060 + i * 90, 642 - i * 30]]), 4)) })
+  pen(5, () => { r('S', Q(270, -10, 40, 900)); r('S', Q(1190, -10, 40, 900)); r('S', Q(730, -10, 40, 900)); r('S', Q(290, 350, 920, 36)); r('S', Q(-10, 860, 1520, 60)); r('M', Q(-10, 920, 1520, 200)) })
+  const drape = s => at('drape', s > 0 ? -10 : 1510, -10, [s, 1], 0, () => { const o = B('-20,-10! 330,-10! 340,240 250,470 120,620! 150,760 170,1130! -20,1130!'); bold(() => r('R', o), 2); within(o, () => { r('S', B('60,-20! 140,-20! 130,300 90,620! 20,620! 60,300')); r('S', B('220,-20! 290,-20! 270,240 110,620! 90,620! 200,300')); r('S', B('50,650! 90,650! 110,1140! 50,1140!')) }); bold(() => r('Y', B('-20,596! 124,600! 134,650! -20,660!')), 2) })
+  drape(1); drape(-1)
+  r('U', Q(-10, 1090, 1520, 430), 5); ink(L('-10,1120 1510,1120'), 4)
+  at('jug', 1222, 1130, 1.12, 0, () => { bold(() => {
+    r('S', T('118,-260 214,-292 250,-200 200,-110 124,-80', [20, 23, 24, 23, 20]))
+    r('S', shp('-160,-352 -122,-300 -104,-240 -136,-150 -138,-70 -110,-14', ea(0, -14, 110, 30, 180, 0), '110,-14 138,-70 136,-150 104,-240 108,-336', ea(0, -340, 108, 30, 0, -140), '-83,-359 -160,-352'))
+  }, 4); ink(arcs(0, -340, 108, 30, 0, 170), 5); r('U', shp(ea(0, -196, 122, 30, 180, 0), '122,-196 139,-130 138,-90', ea(0, -90, 138, 34, 0, 180), '-138,-90 -139,-130 -122,-196')); each(3, i => { const x = -78 + i * 78, y = -110 + (i === 1 ? 8 : 0); ink(E(x, y, 11), 5); for (const t of [0, 72, 144, 216, 288]) ink(E(...pol(x, y, 23, t - 90), 9, 9), 4) }) })
+  bold(() => { r('R', cyl(700, 1262, 676, 176, 1290, 650, 176)); r('S', E(700, 1262, 676, 176)) }, 5); ink(E(700, 1254, 560, 132), 4)
+  each(17, i => { const a = 172 - i * 10.2, [x, y] = ea(700, 1260, 620, 156, a, a)[0]; ink(E(x, y, 14, 9), 5) })
+  // eight pancakes from the bottom up
+  const dx = [6, -20, 16, -8, 22, -16, 10, -4], W = [440, 424, 436, 430, 420, 434, 424, 430]
+  each(8, i => { const x = 700 + dx[i], y = 1200 - i * 72, w = W[i], h = 66, o = B([...ea(x, y, w, 104, 188, 352), [x + w + 8, y + h * .36], ...ea(x, y + h * .72, w - 2, 106, 12, 168), [x - w - 8, y + h * .36]]); bold(() => r('O', o), 3)
+    within(o, () => r('Y', shp(ea(x, y + 15, w + 30, 106, 180, 0), ea(x, y + 48, w + 30, 106, 0, 180)))); ink(o, 6) })
+  const T0 = 696
+  bold(() => r('B', B('330,700 400,634 560,604 760,600 940,622 1050,672 1072,740 1056,812 1030,816 1014,762 984,766 968,820 958,900 944,960 914,960 900,900 890,824 850,806 812,816 796,866 772,886 748,864 736,814 640,816 600,816 586,870 574,1000 556,1050 526,1050 512,1000 500,860 478,796 446,786 430,824 408,846 386,824 376,768 342,744')), 2)
+  ink(O('546,900 542,960 540,1010'), 5); ink(O('928,850 930,890 930,920'), 5); ink(O('410,690 500,650 600,638'), 5); ink(O('780,640 860,644 930,660'), 4)
+  bold(() => { r('S', P('566,664 716,612 856,658 860,716 700,770 562,720')); r('Y', P('566,664 716,612 856,658 702,704')) }, 3); r('S', P('702,704 856,658 860,716 700,770')); ink(L('702,704 700,770'), 6)
+  bold(() => { berry(462, 612, 92, -32); foil(884, 636, 180, -128, 'G', .56, true); foil(890, 640, 180, -66, 'G', .56, true); blue(940, 700, 48, 10); blue(1016, 668, 46, -20); blue(954, 616, 48, 30) }, 2)
+  bold(() => { foil(1330, 1390, 160, 200, 'G', .56, true); blue(1330, 1390, 50, 10); blue(1424, 1406, 48, -20); blue(1376, 1326, 46, 30) }, 2)
 }),
 scene('croissantcoffee', 'Croissants and Coffee', () => {
-  bg('S'); each(6, i => ink(L([[0, 125 + i * 250], [1500, 125 + i * 250]]), 5)); r('K', E(960, 480, 400)); r('U', E(960, 480, 330)); r('S', E(960, 480, 230)); r('U', E(960, 480, 200)); r('B', E(960, 480, 170)); r('S', B('960,400! 1040,340 1080,430 960,580! 840,430 880,340')); r('K', B('1270,560! 1420,600 1460,700 1390,740 1310,690 1230,640!')); const cr = (x, y, k, a) => at('croissant', x, y, k, a, () => { [[-248, 46, 66, -50], [-176, -26, 92, -32], [-90, -80, 104, -14], [176, -26, 92, 32], [248, 46, 66, 50], [90, -80, 104, 14], [0, -96, 116, 0]].forEach(([a0, b, q, t], i) => r(i % 2 ? 'O' : 'Y', E(a0, b, q * .62, q, t))) }); cr(430, 1030, 1.25, -8); cr(1110, 1210, 1.1, 14); at('jam', 260, 480, 1.1, 0, () => { r('M', RR(-110, -120, 220, 230, 40)); r('R', RR(-90, -60, 180, 150, 30)); each(2, j => each(5, i => r((i + j) % 2 ? 'S' : 'R', Q(-110 + i * 44, -190 + j * 40, 44, 40)))) }); at('knife', 740, 1390, 1, -4, () => { r('B', RR(-330, -24, 260, 48, 22)); r('E', B('-70,-24! 300,-30 340,10! 300,24 -70,24!')) })
+  // a cafe window on a street
+  pen(4, () => { r('K', Q(-10, -10, 1520, 900)); r('S', E(1270, 180, 70))
+    const h = (x, w, t, c, roof, n) => { r(c, Q(x, t, w, 900 - t)); r(roof, P([[x - 14, t], [x + w * .16, t - 90], [x + w * .84, t - 90], [x + w + 14, t]])); each(2, j => each(n, i => { const a = x + (i + .5) * w / n - 24, b = t + 44 + j * 170; r('S', ARCH2(a, b, 48, 100)); })) }
+    h(120, 230, 330, 'Y', 'E', 1); h(350, 260, 250, 'M', 'R', 2); h(610, 200, 370, 'Y', 'E', 2); h(786, 104, 330, 'M', 'R', 1); h(1140, 250, 390, 'Y', 'E', 2) })
+  function ARCH2(x, y, w, h) { return shp([[x, y + h], [x, y + 22]], ea(x + w / 2, y + 22, w / 2, 22, 180, 360), [[x + w, y + 22], [x + w, y + h]], [[x + w, y + h], [x, y + h]]) }
+  pen(5, () => { r('B', Q(-10, -10, 120, 900)); r('B', Q(1390, -10, 120, 900)); r('B', Q(728, -10, 44, 900)); r('B', Q(-10, 640, 1520, 60)) })
+  pen(5, () => each(8, i => r(i % 2 ? 'S' : 'R', shp([[i * 190 - 10, -10], [i * 190 + 180, -10]], [[i * 190 + 180, -10], [i * 190 + 180, 70]], ea(i * 190 + 85, 70, 95, 56, 0, 180), [[i * 190 - 10, 70], [i * 190 - 10, -10]]))))
+  r('E', Q(-10, 700, 1520, 820), 5); ink(L('-10,730 1510,730'), 4)
+  // folded napkin with a knife
+  { const c = shp('-20,1110 400,1080 1000,1090 1520,1060', '1520,1060 1520,1426', '1520,1426 1240,1470 900,1440 560,1476 240,1446 -20,1478', '-20,1478 -20,1110'); bold(() => r('M', c), 4); ink(O('-10,1138 400,1110 1000,1120 1510,1090'), 4); ink(O('-10,1444 240,1412 560,1442 900,1406 1240,1436 1510,1392'), 4); for (const t of ['60,1150 40,1240 70,1330 56,1420', '1390,1110 1366,1180 1384,1240', '900,1390 940,1300 1010,1240']) if (!t.startsWith('900')) ink(O(t), 4) }
+  // cup and saucer
+  const X = 1010, Y = 610
+  bold(() => { r('M', cyl(X, 900, 400, 104, 926, 380, 104)); r('M', E(X, 900, 400, 104)) }, 5); r('K', E(X, 892, 290, 66))
+  each(13, i => { const a = 170 - i * 13.3, [x, y] = ea(X, 902, 346, 86, a, a)[0]; ink(E(x, y, 14, 8), 4) })
+  bold(() => { r('K', T('1230,672 1340,640 1400,700 1350,790 1190,820', [20, 24, 26, 24, 20])) }, 5)
+  const cup = shp(ea(X, Y, 268, 74, 180, 360), '1278,610 1272,700 1220,810 1130,884', ea(X, 884, 120, 26, 0, 180), '890,884 800,810 748,700 742,610')
+  bold(() => r('K', cup), 6)
+  within(cup, () => { const w = ea(X, 706, 268, 78, 0, 180), v = ea(X, 770, 250, 72, 180, 0); r('M', shp(w, [w.at(-1), v[0]], v, [v.at(-1), w[0]])) }); ink(cup, 6)
+  each(5, i => { const a = 150 - i * 30, [x, y] = ea(X, 738, 238, 74, a, a)[0]; ink(P([[x, y - 20], [x + 20, y], [x, y + 20], [x - 20, y]]), 5) })
+  r('S', E(X, Y, 268, 74)); r('B', E(X, Y + 4, 238, 60))
+  r('S', B(`${X},${Y + 52}! ${X - 90},${Y + 34} ${X - 136},${Y + 4} ${X - 110},${Y - 24} ${X - 50},${Y - 32} ${X},${Y - 14}! ${X + 50},${Y - 32} ${X + 110},${Y - 24} ${X + 136},${Y + 4} ${X + 90},${Y + 34}`)); ink(B(`${X},${Y + 32}! ${X - 54},${Y + 18} ${X - 76},${Y + 2} ${X - 60},${Y - 12} ${X - 28},${Y - 14} ${X},${Y - 2}! ${X + 28},${Y - 14} ${X + 60},${Y - 12} ${X + 76},${Y + 2} ${X + 54},${Y + 18}`), 5)
+  each(3, i => ink(O([[960, 506], [938, 452], [976, 396], [950, 340]].map(([x, y], n) => [x + i * 54, y + [0, -36, 4][i]])), 6))
+  // jam
+  at('jam', 300, 890, 1, 0, () => { bold(() => { r('K', shp(ea(0, -210, 142, 34, 180, 360), '142,-210 160,-170 160,-40', sea(0, -40, 160, 62, 0, 180), '-160,-40 -160,-170 -142,-210')); r('R', shp(ea(0, -150, 146, 32, 180, 0), '146,-150 146,-44', sea(0, -44, 146, 48, 0, 180), '-146,-44 -146,-150')) }, 5); r('R', E(0, -150, 146, 32)); ink(arcs(0, -210, 142, 34, 0, 180), 6); bold(() => r('E', T('20,-150 70,-270 130,-400', [12, 12, 26])), 3); const l = shp(ea(0, -96, 100, 14, 180, 0), '100,-96 100,-20', ea(0, -20, 100, 16, 0, 180), '-100,-20 -100,-96'); bold(() => r('S', l), 2); berry(0, -54, 36, 0) })
+  // plate with two croissants
+  bold(() => { r('S', cyl(620, 1210, 560, 200, 1240, 530, 196)); r('S', E(620, 1210, 560, 200)) }, 5); ink(E(620, 1204, 440, 146), 4)
+  const cr = (x, y, k, a) => at('croissant', x, y, k, a, () => {
+    const spine = [[-300, 130], [-330, 30], [-236, -80], [-92, -132], [92, -132], [236, -80], [330, 30], [300, 130]], w = t => { const u = 1 - Math.abs(t * 2 - 1); return 18 + 112 * Math.sin(Math.min(1, u * 1.04) * Math.PI / 2) ** 1.15 }
+    const edge = (t, s, g) => { const { p, t: d } = along(spine, Math.max(0, Math.min(1, t))); return [p[0] - d[1] * s * g, p[1] + d[0] * s * g] }
+    const seg = (a, b, wa, wb, mirror) => { const tip = a < .12 ? .12 : .045, m = t => mirror ? 1 - t : t, S = mirror ? -1 : 1, pts = []
+      for (const u of [1, .75, .5, .25, 0]) pts.push(edge(m(a + .012 + (b - a) * u), -S, (wa + (wb - wa) * u) * (1 + .05 * Math.sin(u * Math.PI))))
+      for (const v of [-.6, 0, .6]) pts.push(edge(m(a - tip * (1 - v * v) - .012 * v), S, v * wa * (a < .12 ? .8 : 1)))
+      for (const u of [0, .25, .5, .75, 1]) pts.push(edge(m(a - .012 + (b - a) * u), S, (wa + (wb - wa) * u) * (1 + .05 * Math.sin(u * Math.PI))))
+      return pts }
+    const cuts = [0, .1, .215, .335, .44]
+    bold(() => {
+      for (const i of [1, 2, 3]) for (const mir of [false, true]) { const a = cuts[i], b = cuts[i + 1] + .05, wa = w(a) + 9, wb = w(cuts[i + 1]) - 4; r(i % 2 ? 'Y' : 'O', B(seg(a, b, wa, wb, mir)))
+        for (const f of [.36, .68]) { const u = a + (cuts[i + 1] - a) * f, m = t => mir ? 1 - t : t; ink(O([-.8, -.4, 0, .4].map(v => edge(m(u - .04 * (1 - v * v)), mir ? -1 : 1, v * w(u) * .98))), 4) } }
+      const c0 = [-1, -.5, 0, .5, 1].map(v => edge(.425 - .04 * (1 - v * v), 1, v * (w(.43) + 9))), c1 = [1, .5, 0, -.5, -1].map(v => edge(.575 + .04 * (1 - v * v), 1, v * (w(.43) + 9)))
+      r('O', B([...c0, edge(.5, 1, w(.5) + 14), ...c1, edge(.5, -1, w(.5) + 14)]))
+    }, 5)
+    for (const o of [-.045, 0, .045]) ink(O([-.84, -.4, 0, .4].map(v => edge(.5 + o * (1 + .5 * (1 - v * v)), 1, v * w(.5)))), 4)
+  })
+  cr(770, 1130, .86, 16); cr(490, 1210, 1, -10)
+  bold(() => { r('S', P('1200,1330 1330,1290 1440,1330 1440,1410 1310,1456 1200,1410')); r('S', P('1200,1330 1330,1290 1440,1330 1310,1374')) }, 3); ink(L('1310,1374 1310,1456'), 6); bold(() => { r('S', P('1110,1400 1214,1374 1296,1410 1296,1478 1190,1510 1110,1470')); r('S', P('1110,1400 1214,1374 1296,1410 1190,1440')) }, 3); ink(L('1190,1440 1190,1510'), 6)
 }),
 scene('donutbox', 'Box of Donuts', () => {
-  bg('K'); r('P', RR(80, 80, 1340, 1340, 50)); r('S', RR(130, 130, 1240, 1240, 30)); each(3, j => each(3, i => at('donut', 340 + i * 410, 340 + j * 410, 1.12, i * 31 + j * 17, () => { const k = i + j * 3, c = 'PBYRLSOGK'[k]; r('O', E(0, 0, 165)); r(c, B(Array.from({ length: 14 }, (_, n) => pol(0, 0, n % 2 ? 146 : 130, n * 360 / 14)))); if (k % 3 === 0) each(9, n => r('YUG'[n % 3], RR(...pol(0, 0, 98, n * 40).map((v, q) => v - [26, 12][q]), 52, 24, 11))); if (k % 3 === 1) each(5, n => ink(L([[-116 + n * 34, -40 - n % 2 * 30], [-90 + n * 46, 70 - n % 2 * 20]]), 9)); if (k % 3 === 2) each(6, n => r('S', E(...pol(0, 0, 98, n * 60 + 20), 24))); r('O', E(0, 0, 62)); r('S', E(0, 0, 42)) })))
+  pen(4, () => each(4, i => r(i % 2 ? 'S' : 'M', Q(-10, i * 390 - 40, 1520, 390)))); for (const t of ['30,230 60,222 110,234', '1380,700 1420,692 1470,702', '30,1020 50,1012 80,1024']) ink(O(t), 4)
+  // lid with its label
+  const lid = P('214,70 1286,70 1240,500 260,500')
+  bold(() => r('P', lid), 6); within(P('250,104 1250,104 1212,470 288,470'), () => each(7, i => r(i % 2 ? 'S' : 'P', P([[250 + i * 142.9, 104], [250 + (i + 1) * 142.9, 104], [288 + (i + 1) * 132, 470], [288 + i * 132, 470]]), 4))); ink(P('250,104 1250,104 1212,470 288,470'), 5)
+  at('label', 750, 288, 1, 0, () => { bold(() => r('S', bumps('-300,0 -250,-110 0,-142 250,-110 300,0 250,110 0,142 -250,110', 74, 18, 0)), 3); ink(B('-272,0 -226,-92 0,-120 226,-92 272,0 226,92 0,120 -226,92'), 4)
+    r('O', E(0, 2, 92, 86)); r('R', bumps(ea(0, 0, 70, 66, 0, 330), 42, 9, .1)); r('S', E(0, 2, 24, 22)); for (const t of [20, 80, 140, 200, 260, 320]) ink(L([pol(0, 0, 42, t), pol(0, 0, 54, t + 14)]), 6)
+    for (const s of [-1, 1]) { ink(O([[s * 112, 40], [s * 160, 24], [s * 212, -20]]), 6); for (const [u, w, t] of [[134, 34, -80], [160, 22, 50], [184, 4, -100], [204, -12, 30]]) r('G', PET(s * u, w, s > 0 ? t : 180 - t, 0, 58, 34, .45)) } })
+  // the open box: floor, paper, walls
+  bold(() => { r('E', P('260,500 1240,500 1420,1270 80,1270')) }, 5)
+  r('S', shp(bumps('290,520 750,512 1210,520', 116, 20, .2, false), bumps('1210,520 1290,880 1370,1270', 110, 16, .2, false), '1370,1270 130,1270', bumps('130,1270 210,880 290,520', 110, 16, .2, false)))
+  for (const t of ['330,560 318,620 300,680', '1170,560 1184,630 1200,690', '560,540 566,570 560,600', '930,540 924,570 932,600']) ink(O(t), 4)
+  const RX = 178, RY = 138, H = 40
+  const don = (x, y, k, a, dough, ice, deco, hole = true) => at('donut', x, y, k, a, () => {
+    bold(() => { r(dough, shp(ea(0, 0, RX, RY, 180, 360), [[RX, 0], [RX + 5, H * .5], [RX, H]], ea(0, H, RX, RY, 0, 180), [[-RX, H], [-RX - 5, H * .5], [-RX, 0]])) }, 4)
+    ink(arcs(0, H * .55, RX, RY, 24, 156), 4)
+    const o = B(Array.from({ length: 22 }, (_, i) => { const t = i * 360 / 22, s = Math.sin(t * Math.PI / 180); return ea(0, 0, RX - 12 + (i % 2 ? 6 : -7), RY - 12 + (i % 2 ? 6 : -7), t, t)[0].map((q, n) => n ? q + (s > .2 ? (i % 2 ? 20 : -2) : 0) : q) }))
+    if (ice) { r(ice, o); within(o, deco) ; ink(o, 6) } else deco()
+    if (hole) { r('S', E(0, 2, 50, 37)); ink(arcs(0, 14, 44, 30, 192, 348), 5) }
+  })
+  const spr = list => { for (const [q, t] of list) { const [x, y] = ea(0, 0, q, q * .77, t, t)[0]; ink(L([pol(x, y, 11, t * 2.3), pol(x, y, 11, t * 2.3 + 180)]), 10) } }
+  don(430, 740, 1, 0, 'O', 'P', () => spr([[80, 10], [130, 32], [88, 62], [136, 84], [96, 118], [138, 140], [90, 170], [134, 196], [84, 226], [134, 250], [92, 284], [136, 306], [84, 336], [140, 350]]))
+  don(752, 726, 1, 0, 'O', 'B', () => { each(3, i => r('S', P([[-130 + i * 116, -150], [-84 + i * 116, -150], [-124 + i * 116, 160], [-170 + i * 116, 160]]))) })
+  don(1074, 740, 1, 0, 'O', 'K', () => { for (const [x, y, q] of [[-112, -36, 26], [-52, -84, 24], [38, -86, 27], [112, -40, 24], [120, 30, 26], [58, 82, 25], [-24, 86, 26], [-106, 38, 27]]) ink(STAR(x, y, q * 1.3, 5, .55, q * 20), 5) })
+  don(394, 1070, 1.1, 0, 'O', 'S', () => { for (const [q, t] of [[92, 20], [134, 52], [90, 84], [136, 118], [92, 150], [134, 182], [88, 214], [134, 246], [92, 280], [134, 314]]) { const [x, y] = ea(0, 0, q, q * .77, t, t)[0]; ink(B([pol(x, y, 15, t), pol(x, y, 11, t + 90), pol(x, y, 16, t + 180), pol(x, y, 10, t + 270)]), 4) } })
+  // a cruller: twisted ropes round the hole
+  at('cruller', 750, 1064, 1.1, 0, () => { bold(() => { r('Y', shp(ea(0, 0, RX, RY, 180, 360), [[RX, 0], [RX, H]], ea(0, H, RX, RY, 0, 180), [[-RX, H], [-RX, 0]])); each(10, i => { const t = -90 + i * 36, f = (q, u) => ea(0, 4 + q * 6, 48 + 138 * q, 36 + 108 * q, t + u, t + u)[0]; r(i % 2 ? 'Y' : 'O', B([Object.assign(f(0, 0), { corner: true }), f(.34, 12), f(.7, 12), f(1.02, 6), f(1.1, 24), f(1.02, 44), f(.7, 50), f(.34, 46), Object.assign(f(0, 36), { corner: true })])) }) }, 4); each(10, i => { const t = -90 + i * 36, f = (q, u) => ea(0, 4 + q * 6, 48 + 138 * q, 36 + 108 * q, t + u, t + u)[0]; ink(O([f(.24, 26), f(.6, 32), f(.9, 30)]), 4) }); r('S', E(0, 2, 48, 36)) })
+  don(1106, 1070, 1.1, 0, 'O', 'Y', () => { r('R', bumps('-70,6 -40,-38 30,-44 72,-6 40,36 -30,40', 60, 10, .2)); ink(O('-34,-8 -4,-24 30,-18'), 5); for (const [x, y] of [[-116, -30], [-100, 50], [-30, -92], [60, -86], [122, -10], [90, 66], [-10, 88]]) ink(E(x, y, 8, 6), 4) }, false)
+  // front wall
+  bold(() => r('P', P('80,1270 1420,1270 1386,1440 114,1440')), 6); within(P('80,1270 1420,1270 1386,1440 114,1440'), () => each(7, i => r(i % 2 ? 'S' : 'L', E(150 + i * 200, 1270, 100, 84)))); ink(L('80,1270 1420,1270'), 7);
 }),
 scene('cherrypie', 'Lattice Cherry Pie', () => {
-  bg('G'); checkBg('G', 'M', 5); r('E', E(750, 760, 660)); each(28, i => r(i % 2 ? 'O' : 'Y', E(...pol(750, 760, 570, i * 360 / 28), 74, 60, i * 360 / 28))); r('R', E(750, 760, 520)); const h = (o) => Math.sqrt(500 * 500 - o * o); each(5, i => { const o = -340 + i * 170; r('S', P([[750 + o - 42, 760 - h(Math.abs(o) + 20)], [750 + o + 42, 760 - h(Math.abs(o) + 20)], [750 + o + 42, 760 + h(Math.abs(o) + 20)], [750 + o - 42, 760 + h(Math.abs(o) + 20)]])) }); each(5, j => { const o = -340 + j * 170, w = h(Math.abs(o) + 20); each(6, i => { const a = i === 0 ? -w : -340 + (i - 1) * 170, b = i === 5 ? w : -340 + i * 170; if ((i + j) % 2) r('S', Q(750 + a + (i === 0 ? 0 : -42), 760 + o - 42, b - a + (i === 0 || i === 5 ? 42 : 84), 84)) }) }); each(2, i => { cherry(i ? 1390 : 90, 1360, 56); cherry(i ? 1290 : 200, 1400, 56); leaf(i ? 1340 : 150, 1280, i ? -150 : -30, 120, 60, 'M', true) })
+  const X = 750, Y = 750
+  pen(5, () => each(5, i => r(i % 2 ? 'M' : 'G', Q(i * 300 - 10, -10, 310, 1520)))); for (const [x, y] of [[60, 420], [1420, 900], [500, 30], [960, 1440]]) ink(O([[x, y], [x - 8, y + 60], [x + 5, y + 130]]), 4)
+  bold(() => r('E', E(X, Y, 690)), 5); r('B', E(X, Y, 660))
+  const pie = E(X, Y, 520), sp = 172, w = 82
+  r('R', pie)
+  bold(() => { r('O', shp(ea(X, Y, 612, 612, 0, 359.9, 40))); }, 4); r('R', pie)
+  at('fruit', X, Y, 1, 45, () => { const list = []; each(7, j => each(7, i => { const x = (i - 3) * sp, y = (j - 3) * sp; if (Math.hypot(x, y) < 500) list.push([x + rnd(-7, 7), y + rnd(-7, 7), i + j]) })); for (const [x, y, n] of list) { r(n % 3 ? 'R' : 'P', E(x, y, 46)); ink(arcs(x, y, 28, 28, 170 + n * 20, 240 + n * 20), 5) } })
+  within(pie, () => at('strips', X, Y, 1, 45, () => {
+    each(6, i => r('Y', Q((i - 2.5) * sp - w / 2, -560, w, 1120)))
+    each(6, j => each(8, i => { if ((i + j) % 2) r('O', Q((i - 4.5) * sp + w / 2, (j - 2.5) * sp - w / 2, 2 * sp - w, w)) }))
+    for (const [x, y] of [[-430, -86], [-86, -430], [258, -86], [86, 258], [-258, 258], [430, 86], [-86, 86], [86, -258], [-258, -258], [258, 258]]) { ink(L([[x - 16, y - 8], [x - 8, y - 2]]), 5); ink(L([[x + 10, y + 8], [x + 18, y + 14]]), 5); ink(L([[x + 12, y - 14], [x + 14, y - 14]]), 6) }
+  }))
+  bold(() => each(22, i => { const t = i * 360 / 22, [x, y] = pol(X, Y, 566, t); foil(x, y, 242, t + 104, i % 2 ? 'O' : 'Y', .5) }), 4)
+  bold(() => { foil(120, 1330, 230, -78, 'M'); foil(150, 1350, 230, -20, 'G'); cherry(116, 1376, 70, '20,-110 50,-160 60,-190'); cherry(264, 1400, 70, '-30,-120 -80,-190 -150,-230') }, 3)
+  bold(() => { foil(1390, 130, 220, 118, 'M'); foil(1350, 110, 210, 172, 'G'); cherry(1392, 110, 66, '-20,-100 -60,-150 -90,-190') }, 3)
+  bold(() => { foil(80, 80, 210, 8, 'G'); foil(100, 90, 200, 70, 'M'); cherry(106, 110, 64, '10,-90 30,-150 60,-190') }, 3)
+  bold(() => { cherry(1306, 1412, 66, '30,-110 60,-170 80,-210'); cherry(1398, 1322, 66, '-20,-90 -40,-130 -60,-160') }, 3)
 }),
 scene('jamjars', 'Summer Preserves', () => {
-  bg('S'); each(5, i => r(i % 2 ? 'S' : 'Y', Q(-10, i * 170, 1520, 170))); r('B', Q(-10, 840, 1520, 60)); r('B', Q(-10, 1390, 1520, 130)); const jar = (x, y, k, c, cap, cap2, f) => at('jar', x, y, k, 0, () => { r('M', B('-130,-330! 130,-330! 130,-300 160,-250 160,-40 130,0! -130,0! -160,-40 -160,-250 -130,-300')); r(c, B('-144,-240! 144,-240! 144,-46 120,-14! -120,-14! -144,-46')); r('S', RR(-90, -190, 180, 130, 20)); f(); r(cap, B('-170,-320! -150,-400 0,-420 150,-400 170,-320! 120,-350 90,-310 40,-350 0,-310 -40,-350 -90,-310 -120,-350')); each(3, i => r(cap2, E(-70 + i * 70, -376, 20))) }); jar(280, 840, 1.15, 'R', 'P', 'S', () => berry(0, -130, 44)); jar(750, 840, 1.25, 'L', 'M', 'Y', () => grapes3()); jar(1220, 840, 1.15, 'O', 'K', 'S', () => { r('O', E(0, -126, 44)); leaf(0, -166, -30, 60, 34, 'G') }); jar(480, 1390, 1.15, 'Y', 'G', 'S', () => { r('Y', E(0, -126, 56, 42)); }); jar(980, 1390, 1.15, 'U', 'R', 'Y', () => each(3, i => r('U', E(-32 + i * 32, -120 - i % 2 * 26, 24)))); each(4, i => cherry([130, 730, 760, 1330][i], [1330, 1340, 1240, 1340][i], 48)); at('spoon', 1310, 1300, 1, 80, () => 0)
-  function grapes3() { each(3, i => r('L', E(-32 + i * 32, -146, 21))); each(2, i => r('L', E(-16 + i * 32, -110, 21))) }
+  pen(4, () => { bg('K'); r('Y', E(560, 620, 150)); land('M', '-10,700 200,600 460,690 700,610 1000,690 1300,600 1510,660'); land('G', '-10,860 260,790 640,850 980,780 1510,850') })
+  pen(5, () => { r('B', T('1520,60 1290,150 1060,170 860,260', [30, 22, 16, 8])); r('B', T('1230,160 1160,260 1100,330', [14, 11, 7]))
+    for (const [x, y, l, a] of [[1400, 120, 170, 100], [1330, 130, 160, -128], [1240, 160, 170, -60], [1160, 170, 160, -140], [1040, 180, 160, -80], [980, 210, 160, 100], [870, 256, 150, 150], [880, 250, 140, -110], [1140, 280, 150, 160], [1100, 326, 150, 100]]) foil(x, y, l, a, 'G', .5)
+    for (const [x, y] of [[1290, 290], [1000, 390]]) { r('O', B([[0, -62], [44, -72], [74, -30], [66, 26], [28, 66], [-28, 66], [-66, 26], [-74, -30], [-44, -72]].map(([u, w]) => [x + u, y + w]))); ink(O([[x, y - 60], [x - 14, y - 6], [x - 4, y + 44]]), 4) } })
+  pen(6, () => { r('S', Q(-10, -10, 1520, 70)); r('S', Q(724, -10, 52, 1100)); r('S', Q(-10, -10, 60, 1100)); r('S', Q(1450, -10, 60, 1100)) })
+  r('B', Q(-10, 1060, 1520, 70)); r('S', Q(-10, 1130, 1520, 390));
+  const jar = (x, y, w, h, c, fill, cap, cap2, pat, label) => at('jar', x, y, 1, 0, () => {
+    const wallR = [[w * .41, -h + 76], [w * .5, -h + 134], [w * .52, -h + 200], [w * .52, -70]], flip = p => p.map(([a, b]) => [-a, b]).reverse()
+    const o = shp(ea(0, -h + 40, w * .4, w * .064, 180, 360), [[w * .4, -h + 40], [w * .41, -h + 76]], wallR, sea(0, -70, w * .52, 76, 0, 180), flip(wallR), [[-w * .41, -h + 76], [-w * .4, -h + 40]])
+    const inn = shp(ea(0, -h + 210, w * .47, w * .07, 180, 0), [[w * .47, -h + 210], [w * .47, -70]], sea(0, -70, w * .47, 52, 0, 180), [[-w * .47, -70], [-w * .47, -h + 210]])
+    bold(() => { r('M', o); r(c, inn); within(inn, fill); ink(inn, 6); r(c, E(0, -h + 210, w * .47, w * .07)) }, 5)
+    ink(O([[-w * .4, -h + 180], [-w * .33, -h + 140], [-w * .3, -h + 126]]), 5)
+    if (label) label()
+    const skirt = shp([[-w * .43, -h + 50], [-w * .52, -h + 96], [-w * .6, -h + 124]], ...Array.from({ length: 6 }, (_, i) => { const u = i => (-.6 + i * .2) * w, d = [14, 30, 38, 38, 30, 14][i], e = i => -h + 124 + [0, 16, 24, 26, 24, 16, 0][i]; return [[u(i), e(i)], [(u(i) + u(i + 1)) / 2, (e(i) + e(i + 1)) / 2 + d], [u(i + 1), e(i + 1)]] }), [[w * .6, -h + 124], [w * .52, -h + 96], [w * .43, -h + 50]], ea(0, -h + 50, w * .43, w * .07, 0, 180))
+    const dome = shp([[-w * .43, -h + 30], [-w * .45, -h - 20], [-w * .3, -h - 58], [0, -h - 70], [w * .3, -h - 58], [w * .45, -h - 20], [w * .43, -h + 30]], ea(0, -h + 30, w * .43, w * .07, 0, 180))
+    bold(() => { r(cap, skirt); r(cap, dome) }, 5); within(skirt, () => pat(1)); within(dome, () => pat(0)); ink(skirt, 6); ink(dome, 6)
+    bold(() => r(cap2, shp(ea(0, -h + 26, w * .43, w * .07, 180, 0), ea(0, -h + 54, w * .43, w * .07, 0, 180))), 1)
+    at('bow', w * .06, -h + 70, w / 400, 0, () => bold(() => { r(cap2, B('0,0! -50,-46 -96,-40 -92,14 -50,22')); r(cap2, B('0,0! 50,-46 96,-40 92,14 50,22')); r(cap2, B('-8,6! -44,60 -58,104! -26,96 0,46! 20,80 34,112! 58,94 20,10!')); r(cap2, E(0, 4, 20, 22)) }, 2))
+  })
+  const tag = (y, w, h, draw) => () => { const t = shp(ea(0, y - h / 2, w / 2, 16, 180, 0), ea(0, y + h / 2, w / 2, 16, 0, 180)); bold(() => r('S', t), 2); ink(shp(ea(0, y - h / 2 + 16, w / 2 - 16, 16, 180, 0), ea(0, y + h / 2 - 16, w / 2 - 16, 16, 0, 180)), 4); at('tag', 0, y + 12, 1, 0, draw) }
+  jar(330, 1180, 430, 760, 'O', () => { for (const [x, y, a] of [[-190, -330, 60], [180, -330, 20], [-105, -484, 20], [70, -490, -30], [175, -100, 100], [-150, -86, -20], [20, -76, 30]]) at('peach', x, y, 1.15, a, () => { r('Y', B('0,-66 46,-80 82,-36 78,26 40,66 0,74 -40,66 -78,26 -82,-36 -46,-80')); ink(E(0, 2, 24, 30), 5); ink(L('0,-22 0,22'), 4) }) }, 'P', 'R', k => each(6, i => ink(k ? L([[(-125 + i * 50) * 1.02, -676], [(-125 + i * 50) * 1.24, -648]]) : O([[(-125 + i * 50) * .64, -816], [(-125 + i * 50) * .86, -786], [(-125 + i * 50) * .92, -752]]), 5)), tag(-270, 270, 210, () => { r('O', B('0,-46! -40,-62 -72,-26 -58,34 -14,58 0,50 14,58 58,34 72,-26 40,-62')); ink(O('0,-46 -10,0 0,34'), 4); ink(O('0,-46 4,-66 18,-80'), 8) }))
+  jar(1160, 1200, 440, 640, 'U', () => { for (const [x, y] of [[-110, -384], [0, -392], [110, -384], [-120, -76], [0, -66], [120, -76]]) { r('L', E(x, y, 56)); ink(arcs(x, y, 36, 36, 190, 270), 4) } }, 'Y', 'U', k => { for (const [x, y] of k ? [[-160, -504], [160, -504]] : [[-90, -650], [0, -676], [90, -650]]) r('S', E(x, y, 27)) }, tag(-240, 270, 190, () => { blue(-42, 8, 38); blue(42, 8, 38) }))
+  jar(735, 1370, 500, 520, 'R', () => { for (const [x, y, a] of [[-150, -270, 20], [0, -280, -10], [150, -262, 40], [-190, -90, 60], [196, -80, -20]]) at('half', x, y, 1, a, () => { r('P', B('0,-70 56,-74 82,-30 60,36 0,96! -60,36 -82,-30 -56,-74')); ink(O('0,-36 26,-30 16,14 0,34 -16,14 -26,-30 0,-36'), 4) }) }, 'M', 'G', k => { for (const [x, y] of k ? [[-190, -410], [-110, -396], [170, -406], [100, -396]] : [[-130, -530], [-60, -570], [10, -540], [80, -570], [140, -530]]) for (const t of [0, 60, 120]) ink(L([pol(x, y, 15, t), pol(x, y, 15, t + 180)]), 5) }, tag(-190, 300, 200, () => berry(0, -6, 62, 0)))
+  bold(() => { berry(160, 1340, 86, -64); berry(334, 1376, 78, 20) }, 2)
+  bold(() => { foil(1150, 1330, 190, -18, 'G', .5); blue(1090, 1370, 50, 10); blue(1190, 1380, 52, -20); blue(1140, 1300, 46, 0) }, 2)
 }),
 scene('burger', 'Towering Burger', () => {
-  bg('K'); each(12, i => r(i % 2 ? 'K' : 'Y', SEC(750, 800, 0, 1200, i * 30, i * 30 + 30))); r('R', Q(-10, 1290, 1520, 230)); each(8, i => r('S', Q(i * 200, 1290 + i % 2 * 115, 100, 115))); at('burger', 660, 1290, 1.25, 0, () => { r('O', RR(-360, -130, 720, 120, 50)); r('B', RR(-380, -240, 760, 120, 56)); r('Y', P('-360,-250 360,-250 250,-190 160,-250 40,-170 -80,-250 -220,-180')); each(4, i => r('R', RR(-350 + i * 178, -310, 166, 62, 28))); r('G', B('-400,-320! -340,-390 -220,-350 -120,-400 0,-350 120,-400 230,-350 340,-390 400,-320! 300,-290 200,-320 90,-280 -20,-320 -130,-280 -240,-320 -330,-290')); r('B', RR(-370, -480, 740, 110, 50)); r('S', RR(-330, -530, 660, 56, 26)); r('O', B('-370,-530! -350,-690 -180,-790 180,-790 350,-690 370,-530!')); each(8, i => r('S', E([-200, -80, 50, 180, -260, -130, 120, 260][i], [-700, -740, -720, -690, -610, -640, -620, -620][i], 26, 17, i * 30))) }); at('fries', 1290, 1290, 1, 0, () => { each(6, i => r('Y', P([[-110 + i * 38, -170], [-120 + i * 42, -390 + i * 53 % 90], [-80 + i * 42, -400 + i * 53 % 90], [-76 + i * 38, -170]]))); r('R', B('-130,-250! -60,-190 60,-190 130,-250! 100,0! -100,0!')); r('Y', E(0, -100, 40)) })
+  const X = 610
+  pen(4, () => { each(6, j => each(6, i => { const x = i * 300 - (j % 2 ? 150 : 0), y = 170 + j * 154; if (x < 1500) r((i * 2 + j) % 3 ? 'S' : 'P', Q(x, y, 300, 154)) })) })
+  pen(5, () => { each(8, i => r(i % 2 ? 'S' : 'R', shp([[i * 190 - 10, -10], [i * 190 + 180, -10]], [[i * 190 + 180, -10], [i * 190 + 180, 130]], ea(i * 190 + 85, 130, 95, 62, 0, 180), [[i * 190 - 10, 130], [i * 190 - 10, -10]]))); r('M', Q(-10, 1094, 1520, 426)); ink(L('-10,1120 1510,1120'), 4) })
+  bold(() => { r('B', B([...ea(680, 1300, 640, 128, 180, 360, 14), ...ea(680, 1340, 632, 126, 6, 174, 14)])); r('O', E(680, 1300, 640, 128)) }, 5); ink(arcs(680, 1300, 596, 104, 100, 172), 4); ink(arcs(680, 1300, 560, 90, 14, 40), 4)
+  bold(() => r('S', B('130,1290! 250,1230 420,1250 620,1200 860,1240 1000,1210 1110,1290! 1040,1350 900,1390! 700,1370 560,1404! 360,1374 220,1384!')), 0); ink(O('190,1300 230,1330 240,1370'), 4); ink(O('1040,1270 1000,1310 960,1370'), 4)
+  // a round layer from its top y0 down to y1; the next one hides its upper side
+  const layer = (c, y0, y1, w, k = 34) => r(c, B([...ea(X, y0, w, k, 186, 354), [X + w + 8, (y0 + y1) / 2], ...ea(X, y1, w - 2, k, 8, 172), [X - w - 8, (y0 + y1) / 2]]))
+  const leafy = (y, w, h, step = 104, sag = 44, v = .42) => { const e = bumps([[X + w, y], [X + w * .6, y + sag * .75], [X, y + sag], [X - w * .6, y + sag * .75], [X - w, y]], step, h, v, false); r('G', shp(ea(X, y - 34, w - 6, 40, 180, 360), [[X + w - 6, y - 34], [X + w, y]], e, [[X - w, y], [X - w + 6, y - 34]])); e.forEach((p, i) => { if (p.corner && i && i < e.length - 1) ink(O([[p[0], p[1] - 2], [p[0] + (X - p[0]) * .04 - 5, p[1] - 22], [p[0] + (X - p[0]) * .06 + 3, p[1] - 44]]), 4) }) }
+  const patty = (y, v) => { layer('B', y, y + 92, 392, 38); for (const [u, w] of v ? [[-350, 62], [-256, 78], [-190, 60], [-110, 90], [50, 82], [130, 66], [214, 92], [280, 66], [346, 72]] : [[-340, 70], [-286, 40], [-220, 84], [-130, 58], [-60, 96], [30, 70], [110, 98], [180, 62], [250, 86], [326, 50], [350, 78]]) ink(O([[X + u - 14, y + w], [X + u - 2, y + w - 10], [X + u + 14, y + w + 1]]), 5) }
+  const cheese = (y, d) => r('Y', B((d === 'point' ? [[-398, 0, 1], [-398, 14, 1], [-330, 56, 1], [-250, 40], [-120, 54], [-30, 92, 1], [70, 50], [230, 44], [398, 22, 1], [398, 0, 1], [0, -36]] : [[-398, 0, 1], [-398, 20, 1], [-300, 36], [-210, 44 + d[0], 1], [-120, 48], [20, 52], [100, 50], [170, 48 + d[1], 1], [250, 42], [320, 32], [398, 18, 1], [398, 0, 1], [0, -36]]).map(([u, w, c]) => { const p = [X + u, y + w]; if (c) p.corner = true; return p })))
+  bold(() => {
+    r('O', B([[X - 388, 1196], [X - 400, 1236], [X - 370, 1284], [X - 270, 1318], [X, 1334], [X + 270, 1318], [X + 370, 1284], [X + 400, 1236], [X + 388, 1196], [X, 1170]]))
+    leafy(1196, 428, 40)
+    patty(1064); cheese(1056, [66, 50])
+    layer('R', 984, 1032, 384, 34); for (const [u, w] of [[-236, 170], [240, 170], [0, 214]]) { r('R', shp(ea(X + u, 976, w, 30, 180, 360), [[X + u + w, 976], [X + u + w, 1014]], ea(X + u, 1014, w, 40, 0, 180), [[X + u - w, 1014], [X + u - w, 976]])); ink(arcs(X + u, 994, w - 10, 38, 24, 156), 4) }
+  }, 5)
+  at('up', 0, -50, 1, 0, () => {
+  bold(() => {
+    leafy(956, 436, 25, 66, 30, .5)
+    patty(834, 1); cheese(826, 'point')
+    layer('G', 776, 806, 370, 28); for (const u of [-270, 270, -92, 92]) { r('G', shp(ea(X + u, 772, 112, 22, 180, 360), [[X + u + 112, 772], [X + u + 112, 798]], bumps(ea(X + u, 798, 112, 26, 0, 180), 36, 8, .1, false), [[X + u - 112, 798], [X + u - 112, 772]])) }
+    layer('L', 720, 752, 384, 30)
+    r('O', B([[X - 396, 706], [X - 414, 640], [X - 392, 520], [X - 296, 396], [X - 140, 328], [X, 314], [X + 140, 328], [X + 296, 396], [X + 392, 520], [X + 414, 640], [X + 396, 706], [X + 210, 742], [X, 752], [X - 210, 742]]))
+  }, 5)
+  ink(arcs(X, 736, 370, 30, 20, 160), 4)
+  ink(arcs(X, 646, 408, 62, 12, 168), 4); ink(O([[X - 330, 520], [X - 260, 436], [X - 180, 394]]), 5)
+  for (const [u, w, t] of [[-250, 520, -40], [-140, 440, -20], [-20, 400, 10], [110, 396, -10], [230, 450, 30], [310, 560, 50], [-310, 600, -60], [-170, 560, 20], [-40, 510, -30], [90, 520, 40], [200, 590, 0], [-70, 630, 10], [90, 636, -20]]) ink(PET(X + u - 20 * Math.cos(t * Math.PI / 180), w - 20 * Math.sin(t * Math.PI / 180), t, 0, 42, 25, .35), 5)
+  })
+  at('soda', 1226, 1160, 1.04, 0, () => { bold(() => { r('P', P('10,-560 80,-790 200,-800 204,-760 112,-750 52,-560')); r('S', cyl(0, -560, 128, 30, -520, 136, 32)); r('S', E(0, -560, 128, 30)); r('R', cyl(0, -512, 122, 30, 0, 92, 22)) }, 4); r('Y', cyl(0, -400, 116, 28, -240, 107, 26)); r('R', STAR(0, -292, 58, 5, .5)) })
+  at('fries', 1240, 1370, 1.06, 5, () => {
+    bold(() => {
+      for (const [x, y, t, c] of [[-94, -300, -12, 'Y'], [-40, -350, -4, 'Y'], [30, -360, 5, 'Y'], [92, -310, 13, 'Y'], [-70, -260, -7, 'O'], [0, -290, 1, 'O'], [62, -270, 8, 'O']]) at('fry', x, y, 1, t, () => { r(c, P('-24,0 20,-8 24,220 -20,220')); ink(L('-24,0 -12,14 -10,150'), 4) })
+      r('R', B('-150,-210! -80,-160 0,-146 80,-160 150,-210! 112,0! 60,14 -60,14 -112,0!'))
+    }, 5)
+    r('S', E(0, -70, 58, 52)); r('Y', B('0,-34! -34,-66 -30,-92 -8,-96 0,-80! 8,-96 30,-92 34,-66'))
+  })
 }),
 scene('ramen', 'Bowl of Ramen', () => {
-  bg('R'); each(4, j => each(5, i => { const x = 150 + i * 300, y = 100 + j * 170; ink(O([[x - 90, y], [x - 45, y - 40], [x, y], [x + 45, y - 40], [x + 90, y]]), 8) })); r('B', Q(-10, 1190, 1520, 330)); r('U', B('130,690! 230,1060 480,1270! 1020,1270! 1270,1060 1370,690!')); each(9, i => r(i % 2 ? 'S' : 'Y', NG(310 + i * 110, 1000 - Math.abs(i - 4) * 12, 52, 4))); r('S', E(750, 690, 620, 190)); r('O', E(750, 690, 550, 150)); each(5, i => ink(O([[420, 730 + i * 18], [600, 700 + i * 20], [800, 740 + i * 18], [980, 700 + i * 20]]), 9)); at('egg', 520, 640, 1, -14, () => { r('S', E(0, 0, 120, 86)); r('Y', E(0, 0, 60, 46)) }); at('naruto', 780, 600, 1, 0, () => { r('S', B(Array.from({ length: 16 }, (_, i) => pol(0, 0, i % 2 ? 92 : 78, i * 22.5)))); ink(O('40,0 0,40 -40,0 0,-34 20,0 0,14'), 11) }); at('pork', 1010, 670, 1, 10, () => { r('P', E(0, 0, 130, 90)); r('R', E(10, 0, 84, 54)); r('S', E(20, 4, 36, 23)) }); each(3, i => r('G', P([[1120 + i * 60, 640], [1090 + i * 60, 420], [1200 + i * 60, 400], [1190 + i * 60, 650]]))); each(5, i => r('G', E(640 + i * 60, 790 - i % 2 * 24, 21))); at('sticks', 320, 500, 1, 0, () => { r('B', P('-300,-240 -286,-262 430,190 420,206')); r('B', P('-330,-190 -316,-212 390,220 380,236')) }); steam(700, 420, 1.3)
+  // a wide bowl seen from a little above, on its mat; noodles lifted out of the broth
+  const X = 750, Y = 760, K = .36
+  // rad(h): the bowl's radius h below the rim; on(a, h) is the point on its wall at angle a (90 = towards us)
+  const H = 462, rad = h => 590 * (1 - .59 * Math.max(0, h / H) ** 2.5), slope = h => 590 * .59 * 2.5 / H * (h / H) ** 1.5
+  const on = (a, h) => { const q = rad(h), t = a * Math.PI / 180; return [X + q * Math.cos(t), Y + h + q * K * Math.sin(t)] }, sharp = p => p.map(q => Object.assign(q, { corner: true }))
+  // wall, shop curtain and table
+  pen(4, () => { r('S', Q(-10, -10, 1520, 400)); each(4, i => r(i % 2 ? 'S' : 'Y', Q(-10, 390 + i * 165, 1520, 165))) })
+  pen(5, () => { each(5, i => { const x = -10 + i * 304; r(i % 2 ? 'R' : 'U', B([[x + 2, 40], [x + 302, 40], [x + 296, 250], [x + 152, 262], [x + 8, 250]].map((p, j) => Object.assign(p, { corner: j !== 3 })))); r('S', E(x + 152, 152, 62)); ink(O(Array.from({ length: 18 }, (_, k) => pol(x + 152, 152, 42 - k * 2, k * 28))), 7) }); r('B', Q(-10, -10, 1520, 62)) })
+  r('B', Q(-10, 1050, 1520, 470), 5); for (const t of ['50,1110 110,1104 176,1112', '1330,1100 1400,1094 1460,1102']) ink(O(t), 4)
+  bold(() => r('M', P('176,1130 1324,1130 1464,1452 36,1452')), 4); ink(L('240,1130 122,1452'), 5); ink(L('1260,1130 1378,1452'), 5); each(5, i => { const y = 1190 + i * 50 + i * i * 2, q = (y - 1130) / 322; ink(L([[240 - 118 * q, y], [1260 + 118 * q, y]]), 4) })
+  // bowl: foot, wall with a border and lotus petals, rim
+  bold(() => {
+    r('U', shp(ea(X, Y + 460, 232, 80, 180, 0), [[982, 1220], [976, 1312]], ea(X, 1312, 226, 74, 0, 180), [[524, 1312], [518, 1220]]))
+    const edge = Array.from({ length: 24 }, (_, i) => { const h = H * i / 23, t = Math.asin(slope(h) * K) * 180 / Math.PI; return [on(t, h), on(180 - t, h), t] }), end = edge.at(-1)[2]
+    const wall = shp(ea(X, Y, 590, 590 * K, 180, 360), edge.map(e => e[0]), Array.from({ length: 13 }, (_, i) => on(end + (180 - 2 * end) * i / 12, H)), edge.map(e => e[1]).reverse()); r('K', wall)
+    within(wall, () => pen(5, () => {
+      const petal = (a, w, top) => B([on(a - w * .7, 470), on(a - w * .95, 400), on(a - w, 330), on(a - w * .74, top + 62), Object.assign(on(a, top), { corner: true }), on(a + w * .74, top + 62), on(a + w, 330), on(a + w * .95, 400), on(a + w * .7, 470)].map((p, i) => i === 0 || i === 8 ? Object.assign(p, { corner: true }) : p))
+      for (const i of [-3, -2, -1, 0, 1, 2]) { const a = 90 + (i + .5) * 27; r('U', petal(a, 12, 136)) }
+      for (const i of [-3, 3, -2, 2, -1, 1, 0]) { const a = 90 + i * 27; r('S', petal(a, 14, 150)); r('R', petal(a, 7.8, 218)) }
+      r('R', shp(Array.from({ length: 25 }, (_, i) => on(180 - i * 7.5, -20)), Array.from({ length: 25 }, (_, i) => on(i * 7.5, 112))))
+      each(11, i => { const a = 90 + (i - 5) * 15; r('Y', B(sharp([on(a, 34), on(a + 5, 64), on(a, 94), on(a - 5, 64)]))) })
+    }))
+    r('U', E(X, Y, 590, 590 * K))
+  }, 7)
+  const inner = E(X, Y + 2, 550, 190), soup = E(X, Y + 46, 524, 172); r('S', inner)
+  // a hank of noodles: a broad ribbon parted lengthwise into strands
+  const hank = (t, H, n, c) => { const p = pt(t); bold(() => r(c, T(p, p.map(() => H), 0, 1, false)), 3); each(n - 1, j => { const d = -H + 2 * H * (j + 1) / n; ink(O(Array.from({ length: 30 }, (_, k) => { const { p: q, t } = along(p, k / 29); return [q[0] - t[1] * d, q[1] + t[0] * d] })), 5) }) }
+  within(inner, () => { r('O', soup); within(soup, () => { hank(ea(X, Y + 46, 470, 134, 180, 400), 40, 3, 'Y') }) })
+  ink(arcs(X, Y + 2, 550, 190, 0, 360), 6)
+  // seaweed stands at the back
+  bold(() => { r('G', B('272,384! 320,356 372,366 430,342 500,358! 516,560 552,820! 372,820! 336,600 296,500')); r('G', B('432,318! 486,296 540,312 596,298 664,328! 632,430 640,560 640,820! 470,820! 474,560 452,430')) }, 5)
+  for (const [x, y] of [[346, 420], [392, 500], [386, 580], [500, 390], [586, 414], [530, 500], [600, 560], [520, 620], [486, 460], [600, 640], [560, 360]]) ink(O([[x - 17, y + 4], [x, y - 5], [x + 17, y + 3]]), 5)
+  // greens at the right
+  const green = (x, y, a, k) => at('green', x, y, k, a, () => bold(() => { r('M', B('-24,60! -16,-60 -8,-130! 8,-130! 16,-60 24,60!')); r('G', bumps('0,-60 -56,-74 -92,-124 -88,-196 -50,-250 0,-270 50,-250 88,-196 92,-124 56,-74', 58, 12, .25)); ink(O('0,-64 4,-140 0,-226'), 5); for (const [u, s] of [[-104, 1], [-108, -1], [-156, 1], [-160, -1]]) ink(O([[2, u], [s * 26, u - 18], [s * 48, u - 26]]), 4) }, 4))
+  green(1110, 770, 0, 1.1); green(1176, 812, 28, 1.02)
+  // the lifted noodles between the two sticks
+  const stick = (x, y, x1, y1) => { const a = Math.atan2(y1 - y, x1 - x), n = [-Math.sin(a), Math.cos(a)]; bold(() => r('R', P([[x + n[0] * 11, y + n[1] * 11], [x - n[0] * 11, y - n[1] * 11], [x1 - n[0] * 21, y1 - n[1] * 21], [x1 + n[0] * 21, y1 + n[1] * 21]])), 4) }
+  stick(736, 400, 1540, 110)
+  bold(() => each(6, i => { const u = i - 2.5; r(i % 2 ? 'S' : 'Y', T([[890 + u * 36, 330 + Math.abs(u) * 9], [886 + u * 35, 440], [874 + u * 34, 560], [884 + u * 35, 680], [880 + u * 42, 860 - Math.abs(u) * 6]], [18, 17.5, 17, 17.5, 21])) }), 5)
+  stick(730, 470, 1540, 232)
+  // noodles in the broth lie round the foot of the lifted ones
+  within(inner, () => within(soup, () => { hank('1290,760 1150,850 1010,800 880,850 740,860 640,920 560,900 420,850 330,770 260,700', 38, 3, 'S'); hank('1240,860 1100,880 960,930 820,890 690,950 560,930 430,890 300,860 220,800', 38, 3, 'Y') }))
+  ink(arcs(X, Y + 2, 550, 190, 0, 180), 6)
+  // eggs, fish cake, spring onion
+  bold(() => { for (const [x, y, a] of [[396, 742, -10], [612, 784, 6]]) at('egg', x, y, 1, a, () => { r('S', B('-140,6 -112,-62 -20,-90 84,-74 138,-6 104,62 0,86 -106,68')); r('O', E(8, -4, 70, 50)); ink(arcs(8, -4, 46, 31, 190, 270), 5); ink(arcs(0, 0, 118, 72, 110, 160), 4) }) }, 5)
+  at('naruto', 1108, 806, [1.05, .9], 8, () => { bold(() => r('S', bumps(ea(0, 0, 96, 96, 0, 340, 18), 50, 15, .05)), 5); ink(O(Array.from({ length: 20 }, (_, i) => pol(0, 0, 62 - i * 2.7, 30 + i * 25))), 12) })
+  for (const [x, y] of [[838, 846], [958, 862], [886, 902]]) { bold(() => r('G', E(x, y, 52, 38)), 3); ink(E(x + 1, y, 21, 14), 5) }
+  // a dish of soy sauce and a china spoon
+  bold(() => { r('U', cyl(236, 1318, 150, 50, 1346, 96, 40)); r('S', E(236, 1318, 150, 50)) }, 5); r('B', E(236, 1322, 116, 34)); ink(O('170,1318 206,1306 250,1304'), 4); for (const [x, y] of [[262, 1328], [300, 1318]]) ink(E(x, y, 15, 7), 4)
+  at('spoon', 1200, 1350, 1, -14, () => { bold(() => r('R', B('-150,4 -120,-48 -50,-62 20,-44 60,-22 180,-34 226,-26 230,0 180,8 60,24 10,50 -60,62 -128,48')), 5); ink(B('-126,4 -100,-34 -48,-42 6,-28 30,2 0,32 -52,42 -106,34'), 5); ink(O('60,2 120,-10 196,-12'), 4) })
+  // steam
+  for (const t of ['160,640 130,580 180,520 148,450', '236,560 206,500 252,440 222,380', '1390,560 1360,500 1406,440 1376,380']) ink(O(t), 7)
 }),
 scene('tacos', 'Taco Fiesta', () => {
-  bg('Y'); bunting(-10, 90, 1510, 90, 9, 60, 'RGUPO'); each(8, i => r(i % 2 ? 'R' : 'G', P([[i * 190, 1510], [95 + i * 190, 1330], [190 + i * 190, 1510]]))); const taco = (x, y, k, a) => at('taco', x, y, k, a, () => { r('O', B('-290,0! -270,-220 -130,-340 70,-350 230,-260 300,-60! 200,-40')); each(6, i => r(i % 2 ? 'G' : 'M', B(`${-240 + i * 80},${-180 - Math.sin(i / 5 * 3) * 130}! ${-260 + i * 84},${-250 - Math.sin(i / 5 * 3) * 140} ${-170 + i * 84},${-260 - Math.sin(i / 5 * 3) * 140} ${-150 + i * 80},${-170 - Math.sin(i / 5 * 3) * 130}!`))); each(4, i => r('R', E(-170 + i * 110, -240 - Math.sin((i + 1) / 5 * 3) * 70, 44, 38))); r('Y', B('-310,20! -300,-160 -170,-260 20,-280 190,-210 280,0! 100,30 -120,30')); each(6, i => r('O', E([-200, -110, -20, 80, 160, -60][i], [-60, -140, -60, -130, -60, -200][i], 20))) }); taco(480, 900, 1.25, -6); taco(1020, 1150, 1.2, 6); at('lime', 1190, 600, 1, 0, () => { r('G', E(0, 0, 120)); r('M', E(0, 0, 98)); each(8, i => r('Y', SEC(0, 0, 16, 84, i * 45 + 5, i * 45 + 40))) }); at('chili', 230, 1180, 1.2, 10, () => { r('R', B('-60,-90! 0,-110 60,-80! 70,20 160,100! 30,110 -50,30')); r('G', B('-70,-80! -40,-130 0,-190! 20,-180 10,-130 70,-76! 0,-100')) }); at('salsa', 420, 1290, 1, 0, () => { r('B', B('-160,-100! 160,-100! 100,0! -100,0!')); r('R', E(0, -100, 160, 44)); each(4, i => r('G', E(-80 + i * 54, -104 + i % 2 * 14, 20, 15))) })
+  pen(4, () => { bg('S'); each(5, j => r(['R', 'Y', 'M', 'O', 'P'][j], Q(-10, 1000 + j * 104, 1520, 110))) })
+  pen(5, () => { ink(L('-20,65 280,91 289,99 591,109 599,114 901,114 909,109 1211,99 1220,91 1520,65'), 8); each(5, i => at('flag', 130 + i * 310, [78, 104, 114, 104, 78][i], 1.16, [5, 2, 0, -2, -5][i], () => {
+    const f = shp([[-130, 0], [130, 0]], [[130, 0], [130, 200]], ...Array.from({ length: 4 }, (_, k) => ea(97 - k * 65, 200, 33, 34, 0, 180)), [[-130, 200], [-130, 0]]); r(['P', 'Y', 'M', 'O', 'K'][i], f)
+    if (i % 2) { r('S', B(Array.from({ length: 16 }, (_, k) => pol(0, 106, k % 2 ? 40 : 66, k * 22.5)))); r('R', E(0, 106, 22)) } else { r('S', P('0,40 56,106 0,172 -56,106')); r('R', P('0,78 24,106 0,134 -24,106')) }
+    ink(L('-100,30 -70,30'), 6); ink(L('70,30 100,30'), 6); if (i) ink(P('-104,90 -92,106 -104,122 -116,106'), 5); if (i < 4) ink(P('104,90 116,106 104,122 92,106'), 5)
+  })) })
+  bold(() => { r('U', cyl(750, 1086, 726, 278, 1122, 690, 278)); r('K', E(750, 1086, 726, 278)) }, 5); ink(E(750, 1082, 610, 222), 4)
+  // a folded shell: half a round tortilla, its fold below, both ends rounded; the back half stands (dx, dy) behind, the filling between
+  const taco = (x, y, k, a, { w = 300, h = 290, dx = 0, dy = -50, spots, list }) => at('taco', x, y, k, a, () => {
+    const arc = (s, u, a0, a1, n = 12) => ea(dx * u, dy * u, w * s, h * s, a0, a1, n), shell = (X, Y) => B([...ea(X, Y, w, h * .86, 186, 354, 12), [X + w * .985, Y + 26], [X + w * .9, Y + 50], [X + w * .6, Y + 62], [X, Y + 68], [X - w * .6, Y + 62], [X - w * .9, Y + 50], [X - w * .985, Y + 26]])
+    bold(() => {
+      r('O', shell(dx, dy))
+      r('M', shp([[0, 0], arc(1.05, .8, 200, 200)[0]], bumps(arc(1.05, .8, 200, 340), 74, 26, .4, false), [arc(1.05, .8, 340, 340)[0], [0, 0]]))
+      r('G', shp([[0, 0], arc(.96, .5, 194, 194)[0]], bumps(arc(.96, .5, 194, 346), 78, 28, .45, false), [arc(.96, .5, 346, 346)[0], [0, 0]]))
+    }, 5)
+    for (const t of [212, 234, 256, 278, 300, 322]) { const p = arc(1.03, .5, t, t)[0], q = arc(.92, .4, t + 3, t + 3)[0]; ink(O([p, [(p[0] + q[0]) / 2 + 6, (p[1] + q[1]) / 2], q]), 4) }
+    list.forEach(([c, t, z = 0, s = .86]) => { const [u, v] = arc(s, .4, t, t)[0]; at('fill', u, v, 1, z, () => {
+      if (c === 't') cube(0, 0, 80, 0, 'R', 'R')
+      if (c === 'm') { r('B', bumps('-62,12 -46,-40 10,-54 60,-30 64,24 14,48 -40,42', 54, 11, .3)); ink(O('-20,-8 0,-16 18,-8'), 4) }
+      if (c === 'c') { r('Y', T('-74,16 -26,-12 28,-10 76,18', [19, 20, 20, 19])) }
+    }) })
+    const f = shell(0, 0)
+    bold(() => r('Y', f), 5)
+    // toasted patches and a few small freckles; the fold catches the light
+    for (const [u, v, q, t] of spots) { const X = u * w, Y = v * h; const c = Math.cos(t / 57.3), s = Math.sin(t / 57.3); r('S', B([[-1.1, .1], [-.75, -.55], [-.1, -.6], [.45, -.75], [1.05, -.35], [1.1, .25], [.6, .65], [0, .5], [-.6, .7]].map(([u, v]) => [X + q * (u * c - v * s), Y + q * (u * s + v * c)]))) }
+    for (const [u, v] of [[-.72, -.1], [-.28, -.62], [.08, -.36], [.56, -.5], [.8, -.1], [-.1, .04], [.24, -.7]]) ink(E(u * w, v * h, 5, 4), 5)
+    ink(O([[-w * .9, -60], [-w * .78, -h * .42], [-w * .58, -h * .6]]), 4); ink(O([[-w * .74, 34], [-w * .3, 42], [w * .2, 44], [w * .66, 36]]), 4)
+  })
+  taco(770, 866, 1.18, 4, { spots: [[-.2, -.5, 34, -10], [.28, -.42, 40, 20]], list: [['m', 216], ['t', 240, -8], ['m', 284, 20], ['c', 262, 0], ['t', 310, 8], ['c', 334, 60]] })
+  // the right one: smaller, its two halves pressed together, the filling tucked deep into the fold
+  at('open', 1096, 1110, 1.06, 6, () => {
+    const half = (Y, h) => B([...ea(0, Y, 268, h, 188, 352, 12), [264, Y + 24], [238, Y + 48], [150, Y + 62], [0, Y + 68], [-150, Y + 62], [-238, Y + 48], [-264, Y + 24]]), heap = (y, h, s) => ea(0, y, 262 * s, h, 192, 348, 12)
+    bold(() => { r('O', half(-44, 262)); r('M', shp([[0, 0], heap(-30, 252, .99)[0]], bumps(heap(-30, 252, .99), 70, 24, .35, false), [heap(-30, 252, .99).at(-1), [0, 0]])) }, 5)
+    const meat = (x, y, a, k = 1) => at('meat', x, y, k, a, () => { r('B', bumps('-62,12 -46,-40 10,-54 60,-30 64,24 14,48 -40,42', 54, 11, .3)); ink(O('-24,-8 0,-18 22,-8'), 4) })
+    pen(6, () => { meat(-216, -80, -50, 1); cube(-138, -168, 84, -22, 'R', 'R'); meat(-46, -204, -6, 1.05); r('Y', T('10,-176 44,-232 84,-226 120,-160', [20, 21, 21, 20])); cube(150, -160, 80, 24, 'R', 'R'); meat(222, -76, 54, .95) })
+    bold(() => r('Y', half(0, 206)), 5)
+    for (const [u, v, q, t] of [[-120, -72, 38, -30], [36, -122, 34, 10], [134, -40, 32, 30]]) { const c = Math.cos(t / 57.3), s = Math.sin(t / 57.3); r('S', B([[-1.1, .1], [-.7, -.5], [0, -.62], [.8, -.5], [1.1, .1], [.5, .6], [-.4, .5]].map(([a, b]) => [u + q * (a * c - b * s), v + q * (a * s + b * c)]))) }
+    for (const [u, v] of [[-60, -140], [-190, -20], [10, -20], [60, 14], [-60, 10], [206, -30], [110, -120]]) ink(E(u, v, 5, 4), 5); ink(O('-190,40 -80,48 60,48 180,40'), 4); ink(O('222,-52 200,-104 160,-146'), 4)
+  })
+  taco(434, 1100, 1.2, -5, { spots: [[-.5, -.26, 40, -34], [-.06, -.5, 34, 6], [.46, -.3, 42, 26], [.1, -.14, 32, 0]], list: [['c', 212, -50], ['m', 232], ['t', 256, 0], ['c', 278, 6], ['m', 302, 20], ['t', 326, 14]] })
+  // tortilla chips: broad, a little bent, speckled; two lie on the plate, one is dipped into the salsa
+  const chip = (x, y, k, a) => at('chip', x, y, k, a, () => { bold(() => r('O', B('-10,-104! 0,-116 14,-104! 62,-14 116,70! 114,86 98,88! 0,96 -98,92! -116,88 -114,72! -64,-10')), 4); for (const [u, v] of [[0, -62], [-28, -14], [26, -20], [-56, 40], [-6, 26], [50, 34]]) ink(E(u, v, 6, 5), 5); ink(O('-78,68 0,74 78,66'), 4) })
+  for (const [x, y, k, a] of [[520, 1244, .92, -34], [768, 1236, .88, 40], [644, 1270, .98, 6]]) at('flat', x, y, [1, .56], 0, () => chip(0, 0, k, a))
+  chip(1196, 1210, 1.06, 12)
+  at('salsa', 1130, 1322, .98, 0, () => { bold(() => { r('B', shp(ea(0, 0, 200, 56, 180, 360), '200,0 186,76 112,130 0,142 -112,130 -186,76 -200,0')) }, 5); ink(arcs(0, 0, 200, 56, 0, 180), 6); r('R', E(0, 0, 172, 42)); for (const [u, w, t] of [[-104, 0, 20], [-44, 18, -30], [-20, -16, 20], [40, 12, 0], [96, -6, 40]]) ink(PET(u, w, t, 0, 28, 14, .5), 4); each(5, i => { const [x, y] = ea(0, 58, 156, 42, 142 - i * 26, 142 - i * 26)[0]; if (i % 2) ink(E(x, y, 8), 5); else r('Y', P([[x, y - 27], [x + 26, y], [x, y + 27], [x - 26, y]])) }) })
+  // half a slice of lime: rind, pith, segments meeting in the core
+  at('lime', 214, 1336, 1.06, -12, () => { bold(() => { r('G', shp('-150,0 150,0', ea(0, 0, 150, 132, 0, 180))); r('S', shp('-126,0 126,0', ea(0, 0, 126, 110, 0, 180))) }, 4); each(4, i => { const a = 6 + i * 43, f = (q, t) => { const [x, y] = pol(0, 0, q, t); return [x, 6 + y * .86] }; r('M', B([Object.assign(f(12, a + 19), { corner: true }), f(58, a + 4), f(98, a + 4), f(108, a + 19), f(98, a + 35), f(58, a + 35)])) }) })
+  // a chili: broad shoulders under the cap, one long curve into a fine tip
+  at('chili', 636, 1412, 1, 6, () => { bold(() => { r('R', B('-148,-30 -110,-50 -40,-46 50,-22 130,-20 200,-48 250,-100! 238,-30 190,30 110,58 10,56 -90,38 -146,14')); r('G', B('-118,-54! -150,-42 -190,-30 -238,-40! -250,-6! -200,4 -156,22 -122,30! -134,8 -112,-10 -134,-28')) }, 4); ink(O('-80,-20 0,-8 90,14 160,4'), 5) })
 }),
 scene('breadboard', "Baker's Board", () => {
-  bg('S'); each(5, i => ink(L([[i * 330 + 90, 0], [i * 330 + 60, 1500]]), 5)); r('B', RR(120, 230, 1140, 1080, 90)); r('B', RR(1220, 660, 210, 170, 60)); r('S', E(1350, 745, 34)); at('round', 470, 560, 1.15, 0, () => { r('O', E(0, 0, 250, 220)); each(3, i => r('S', PET(-110 + i * 100, 130, -78, 0, 250, 54))) }); at('bag', 960, 480, 1, 28, () => { r('Y', B('-330,0 -300,-70 0,-90 300,-70 330,0 300,70 0,90 -300,70')); each(5, i => r('S', PET(-250 + i * 110, 50, -60, 0, 110, 40))) }); at('slices', 870, 890, 1.1, 0, () => each(3, i => { r('O', B(`${-190 + i * 130},120! ${-200 + i * 130},-20 ${-220 + i * 130},-100 ${-120 + i * 130},-140 ${-20 + i * 130},-100 ${-40 + i * 130},-20 ${-50 + i * 130},120!`)); r('S', B(`${-168 + i * 130},98! ${-176 + i * 130},-20 ${-192 + i * 130},-84 ${-120 + i * 130},-114 ${-48 + i * 130},-84 ${-64 + i * 130},-20 ${-72 + i * 130},98!`)) })); at('pretzel', 380, 1040, 1.1, 0, () => { r('O', T('-60,90 -130,30 -150,-70 -60,-120 20,-40 90,60', [34, 34, 34, 34, 34, 30])); r('O', T('60,90 130,30 150,-70 60,-120 -20,-40 -90,60', [34, 34, 34, 34, 34, 30])) }); at('wheat', 760, 1180, 1, 0, () => each(4, i => at('ear', -60 + i * 90, 0, 1, 70 + i * 8, () => { ink(L('0,200 0,-40'), 7); each(3, k => { r('Y', PET(0, 40 - k * 50, -130, 0, 80, 40)); r('Y', PET(0, 40 - k * 50, -50, 0, 80, 40)) }); r('Y', PET(0, -100, -90, 0, 80, 40)) }))); at('pin', 700, 1410, 1, -3, () => { r('O', RR(-380, -46, 760, 92, 40)); r('R', RR(-490, -26, 110, 52, 24)); r('R', RR(380, -26, 110, 52, 24)) }); each(5, i => r('B', E(150 + i * 90, 130 + i % 2 * 30, 0.1)))
+  // everything on the table is built in space and seen by one camera: a loaf lying from the back left to the front right, cut open towards us
+  const at3 = camB(700, 960, 31), D = Math.PI / 180, F = 52 * D, W = 226, H = 330
+  const put3 = (u, c, y) => at3(-78 + u * Math.cos(F) + c * Math.sin(F), y, 40 - u * Math.sin(F) + c * Math.cos(F))
+  // the loaf's section: a flat foot, round shoulders, a high dome; t = 0 at the far side, 90 on top, 180 at the near side
+  const sect = t => { const c = Math.cos(t * D), s = Math.sin(t * D); return s >= 0 ? [W * Math.sign(c) * Math.abs(c) ** .92, H * (.36 + .64 * s ** .95)] : [W * Math.sign(c) * Math.abs(c) ** .5 * (1 - .1 * s * s), H * .36 * (1 - Math.abs(s) ** .55)] }
+  const ring = Array.from({ length: 72 }, (_, i) => sect(i * 5))
+  const disc = (cx, cz, q, y = 0, n = 90) => Array.from({ length: n }, (_, i) => at3(cx + q * Math.cos(i * 2 * Math.PI / n), y, cz + q * Math.sin(i * 2 * Math.PI / n)))
+  // a round, flat thing with an upright edge
+  const drum = (c, c2, cx, cz, q, y0, y1) => { r(c, P(hullB([...disc(cx, cz, q, y0), ...disc(cx, cz, q, y1)]))); r(c2, P(disc(cx, cz, q, y1))) }
+  // wall with a shelf: flour tin, bowls, a crock of wooden spoons
+  pen(4, () => { each(6, i => r(i % 2 ? 'Y' : 'S', Q(-60 + i * 284, -10, 284, 640))) })
+  pen(5, () => {
+    r('B', P('110,330 150,330 150,392 126,392')); r('B', P('730,330 770,330 754,392 730,392')); r('B', Q(40, 296, 800, 38))
+    at('tin', 190, 296, 1, 0, () => { r('U', shp('-92,-176 -92,-10', ea(0, -10, 92, 10, 180, 0), '92,-10 92,-176')); r('S', Q(-92, -128, 184, 74)); r('U', RR(-102, -206, 204, 40, 12)); r('R', RR(-26, -232, 52, 28, 12)); ink(O('0,-68 0,-116'), 5); for (const s of [-1, 1]) for (const y of [-76, -94]) ink(O([[0, y], [s * 16, y - 8], [s * 22, y - 20]]), 5) })
+    at('bowls', 440, 322, 1, 0, () => { r('R', shp('-126,-190 -118,-150 -100,-110', '100,-110 118,-150 126,-190')); r('M', shp('-116,-140 -108,-84 -84,-46 -50,-26', '50,-26 84,-46 108,-84 116,-140')); ink(O('-110,-104 0,-92 110,-104'), 5) })
+    at('crock', 690, 296, 1, 0, () => { for (const [x, a, c] of [[-34, -29, 'O'], [38, 30, 'O'], [2, 1, 'B']]) at('spoon', x, -120, 1, a, () => r(c, B('-15,30! -15,-60 -18,-72 -34,-96 -30,-134 0,-150 30,-134 34,-96 18,-72 15,-60 15,30!'))); r('R', shp('-70,-120 -78,-60 -64,0', '64,0 78,-60 70,-120')); r('S', RR(-80, -146, 160, 42, 14)); ink(O('-76,-56 0,-46 76,-56'), 5) })
+  })
+  // the table's boards
+  each(6, i => { const y = [612, 664, 746, 860, 1010, 1200, 1510]; r(i % 2 ? 'S' : 'M', Q(-10, y[i], 1520, y[i + 1] - y[i]), 5) }); ink(L('-10,612 1510,612'), 7)
+  for (const t of ['1380,664 1392,746', '64,746 40,860', '1452,860 1470,1010', '70,1200 44,1510', '1330,1200 1360,1510']) ink(L(t), 5); for (const t of ['20,1290 90,1284 150,1292', '1390,1330 1430,1326 1480,1334', '1180,1440 1250,1434 1310,1442', '180,1440 260,1434 340,1444', '1290,702 1330,698 1360,704']) ink(O(t), 4)
+  // a jug of wheat behind the board
+  at('jug', 1236, 664, 1.1, 0, () => {
+    const ear = (x, y, x1, y1, bend) => { const a = Math.atan2(y1 - y, x1 - x) * 180 / Math.PI + 90 + bend; ink(O([[x, y], [(x + x1) / 2 - bend * .3, (y + y1) / 2], [x1, y1]]), 8); at('ear', x1, y1, 1, a, () => bold(() => { for (const i of [0, 1, 2, 3]) for (const s of [-1, 1]) r(i % 2 ? 'O' : 'Y', PET(s * 6, 6 - i * 36, -90 + s * 34, 0, 62, 34, .5)); r('Y', PET(0, -134, -90, 0, 62, 34, .5)) }, 3)) }
+    bold(() => { r('U', T('80,-196 150,-190 152,-96 84,-62', [15, 16, 16, 15])); r('U', shp(ea(0, -250, 86, 24, 180, 360), '86,-250 70,-196 104,-110 88,-20 66,8', ea(0, 8, 66, 14, 0, 180), '-66,8 -88,-20 -104,-110 -70,-196 -86,-250')) }, 5)
+    ink(E(0, -250, 88, 26), 12); r('B', E(0, -250, 72, 16)); ear(-34, -238, -104, -340, -8); ear(36, -238, 84, -350, 6); ear(2, -235, 12, -368, 2); for (const [y, q, k] of [[-154, 90, 20], [-54, 97, 24]]) ink(arcs(0, y, q, k, 0, 180), 5); each(3, i => { const x = (i - 1) * 56, y = -84 - Math.abs(i - 1) * 8; r('Y', P([[x, y - 34], [x + 23, y], [x, y + 34], [x - 23, y]])) })
+  })
+  bold(() => drum('B', 'S', 30, -30, 690, -52, 0), 6)
+  within(P(disc(30, -30, 660)), () => { for (const [z, a, b] of [[-600, 230, 420], [-500, 330, 520], [-330, 430, 620], [-150, 560, 690], [-420, -560, -430], [60, -640, -560]]) ink(O([at3(a, 0, z), at3((a + b) / 2, 0, z - 14), at3(b, 0, z)]), 4) })
+  // butter on a small dish, one pat cut off
+  bold(() => drum('U', 'K', 522, 196, 126, 0, 22), 4)
+  { const f = -24 * D, q = (u, c, y) => at3(526 + u * Math.cos(f) + c * Math.sin(f), y, 196 - u * Math.sin(f) + c * Math.cos(f)), box = (c, u0, u1, v0, v1, y0, y1) => { const A = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; r(c, P(hullB(A.flatMap(([u, v]) => [q(u, v, y0), q(u, v, y1)])))); r(c, P([q(u0, v0, y0), q(u1, v0, y0), q(u1, v0, y1), q(u0, v0, y1)])); r(c, P(A.map(([u, v]) => q(u, v, y1)))) }
+    bold(() => box('Y', -92, 84, -44, 48, 22, 108), 4) }
+  const E0 = -610, size = u => u > E0 + 300 ? 1 : Math.sqrt(Math.max(0, 1 - ((E0 + 300 - u) / 315) ** 2)), skin = (u, t) => { const k = size(u), [c, y] = sect(t); return put3(u, c * k, y * (.3 + .7 * k)) }
+  const body = []; for (let i = 0; i <= 40; i++) for (let t = 0; t < 360; t += 5) body.push(skin(E0 + i * -E0 / 40, t))
+  const loaf = P(hullB(body))
+  bold(() => r('O', loaf), 7)
+  within(loaf, () => {
+    // slashes in the crust, opened in the oven
+    for (const u of [-352, -216, -80]) { const a = [], b = [], m = []; for (let i = 0; i <= 12; i++) { const q = i / 12, t = 74 + q * 92, v = u - 40 + q * 100, w = 46 * Math.sin(Math.PI * q) ** .8; a.push(skin(v - w, t)); b.unshift(skin(v + w, t)); if (i > 1 && i < 11) m.push(skin(v - 4, t)) } r('S', shp(a, b)); ink(O(m), 4) }
+  })
+  within(loaf, () => { for (const [u, t] of [[-400, 168], [-300, 172], [-180, 172], [-60, 176]]) { const [x, y] = skin(u, t); ink(E(x, y, 8, 5, 20), 4) } })
+  // slices lean back, each on the one before: foot at u, thickness th, k smaller for the crumb inside the crust
+  const th = 58, lean = (u0, a, t, k = 1) => ring.map(([c, y]) => { const Y = H * .47 + (y - H * .47) * k; return put3(u0 + t * Math.cos(a) - Y * Math.sin(a), c * k, Y * Math.cos(a) + t * Math.sin(a)) })
+  bold(() => r('O', P(lean(0, 0, 0))), 3); r('Y', P(lean(0, 0, 0, .88)))
+  let c = [0, H], U3 = 0
+  for (const a of [13, 28, 43]) { const A = a * D, u = c[0] + c[1] * Math.tan(A); bold(() => r('O', P(hullB([...lean(u, A, 0), ...lean(u, A, th)]))), 6); r('O', P(lean(u, A, th))); r('Y', P(lean(u, A, th, .87))); U3 = u; c = [u + th * Math.cos(A) - H * Math.sin(A), H * Math.cos(A) + th * Math.sin(A)] }
+  // crumb holes in the front slice, crumbs, the bread knife
+  for (const [q, t, w] of [[.5, 60, 15], [.62, 100, 12], [.5, 150, 14], [.2, 60, 16], [.55, 215, 13], [.5, 290, 15], [.3, 160, 11], [.66, 20, 12]]) { const A = 43 * D, [a, b] = sect(t), Y = H * .47 + (b - H * .47) * q, [x, y] = put3(U3 + th * Math.cos(A) - Y * Math.sin(A), a * q, Y * Math.cos(A) + th * Math.sin(A)); ink(E(x, y, w, w * .7, 30), 4) }
+  const on = p => p.map(([u, v, k]) => { const G = 39 * D, z = at3(-452 + u * Math.cos(G) + v * Math.sin(G), 6, -196 - u * Math.sin(G) + v * Math.cos(G)); return k ? Object.assign(z, { corner: true }) : z })
+  bold(() => {
+    r('E', B(on([[0, 46, 1], [10, 6], [40, -26, 1], ...Array.from({ length: 24 }, (_, i) => [52 + i * 18, i % 2 ? -36 : -27]), [494, -30, 1], [494, 46, 1]])))
+    r('B', B(on([[494, 48, 1], [640, 52], [742, 44], [764, 10], [742, -26], [640, -22], [494, -32, 1]])))
+  }, 4)
+  ink(O(on([[60, 14], [260, 18], [470, 16]])), 4); for (const u of [550, 690]) { const [x, y] = on([[u, 12]])[0]; dot(x, y, 8, 6) }
+  for (const [x, z] of [[210, -450], [300, -480], [350, -400]]) { const [a, b] = at3(x, 0, z); ink(E(a, b, 9, 6, x), 4) }
 }),
 scene('lemonade', 'Pink Lemonade', () => {
-  bg('M'); each(5, i => r(i % 2 ? 'M' : 'Y', B(`${i * 330 - 200},-20! ${i * 330 - 40},-20! ${i * 330 - 200},1520! ${i * 330 - 360},1520!`))); r('S', Q(-10, 1230, 1520, 290)); at('pitcher', 520, 1290, 1.35, 0, () => { r('K', B('200,-520! 380,-540 370,-200 190,-150! 200,-220! 310,-260 310,-460 204,-440!')); r('K', B('-230,-620! -270,-660! 200,-640! 210,-300 180,0! -180,0! -210,-300')); r('P', B('-216,-450! 0,-430 206,-450! 210,-300 180,0! -180,0! -210,-300')); each(3, i => at('slice', [-90, 90, -20][i], [-330, -260, -130][i], .8, i * 30, () => { r('Y', E(0, 0, 100)); r('S', E(0, 0, 82)); each(6, k => r('Y', SEC(0, 0, 14, 70, k * 60 + 6, k * 60 + 54))) })); each(3, i => r('K', RR(-150 + i * 110, -430 + i % 2 * 40, 70, 64, 14))) }); at('glass', 1160, 1330, 1.15, 0, () => { r('R', P('40,-420 100,-660 130,-650 76,-420')); r('K', P('-150,-460 150,-460 120,0 -120,0')); r('P', P('-140,-350 142,-350 120,0 -120,0')); r('K', RR(-80, -330, 80, 74, 14)); r('K', RR(20, -250, 74, 70, 14)); r('Y', E(-140, -450, 80)); r('S', E(-140, -450, 58)) }); each(3, i => at('lemon', [820, 960, 180][i], [1330, 1420, 1410][i], 1, i * 30 - 20, () => r('Y', B('-130,0! -90,-70 30,-80 90,-40 130,0! 90,50 20,80 -90,60')))); leaf(880, 1270, -40, 150, 70, 'G', true)
+  // one big jar with a handle on a garden table; hedge, fence and sun behind it
+  const X = 720
+  pen(4, () => { bg('K'); at('sun', 170, 172, .8, 0, () => { each(12, i => r('O', PET(0, 0, i * 30, 122, 196, 44, .4))); r('Y', E(0, 0, 104)) }); cloud(1230, 190, .95, 'S') })
+  pen(5, () => { r('G', shp([[-20, 760], [-20, 560]], bumps('-20,560 160,470 380,500 600,450 860,470 1100,440 1330,490 1520,450', 128, 34, .25, false), [[1520, 450], [1520, 760]]))
+    for (const y of [650, 860]) r('S', Q(-10, y, 1520, 56)); each(9, i => { const x = -52 + i * 184; r('S', P([[x, 1000], [x, 596], [x + 62, 530], [x + 124, 596], [x + 124, 1000]])); for (const y of [678, 888]) dot(x + 62, y, 7) }) })
+  r('B', Q(-10, 990, 1520, 530), 5); for (const y of [1080, 1196, 1340]) ink(L([[-10, y], [1510, y]]), 5); for (const t of ['1240,1140 1330,1132 1440,1142', '40,1420 130,1412 220,1424']) ink(O(t), 4)
+  // a round plaited mat
+  bold(() => { r('U', cyl(X, 1236, 540, 150, 1254, 536, 150)); r('S', E(X, 1236, 540, 150)) }, 4); ink(E(X, 1236, 478, 126), 4)
+  // the glass: rim, threaded neck, shoulder, straight wall, rounded foot
+  const S = '296,330 299,346 286,370 298,390 298,408 284,428 288,452 330,492 356,552 362,640 362,1080 354,1160 330,1212', jar = vessel(X, S, .2, true)
+  bold(() => { r('M', T([[X + 340, 610], [X + 470, 596], [X + 566, 650], [X + 584, 780], [X + 548, 910], [X + 460, 980], [X + 340, 990]], [38, 37, 36, 36, 36, 37, 40])) }, 6)
+  bold(() => r('M', jar), 7); r('K', E(X, 330, 296, 60))
+  r('M', E(X, 332, 262, 46))
+  // the drink, a finger from the glass
+  const drink = shp(ea(X, 520, 306, 50, 180, 360), [[X + 306, 520], [X + 328, 570], [X + 332, 640], [X + 332, 1080], [X + 322, 1150], [X + 304, 1184]], ea(X, 1184, 304, 56, 0, 180), [[X - 304, 1184], [X - 322, 1150], [X - 332, 1080], [X - 332, 640], [X - 328, 570], [X - 306, 520]])
+  r('P', drink); r('R', E(X, 520, 306, 50))
+  // striped straw, from the bottom of the glass out over the rim
+  const A = [X + 280, 30], Z = [X - 90, 1130], a = Math.atan2(Z[1] - A[1], Z[0] - A[0]), n = [-Math.sin(a) * 27, Math.cos(a) * 27], sp = (t, s) => [A[0] + (Z[0] - A[0]) * t + n[0] * s, A[1] + (Z[1] - A[1]) * t + n[1] * s]
+  const straw = P([sp(0, -1), sp(0, 1), sp(1, 1), sp(1, -1)]); bold(() => r('S', straw), 4); within(straw, () => pen(5, () => { each(11, i => { const t = -.03 + i * .1; r('R', P([sp(t, -1.2), sp(t + .045, 1.2), sp(t + .095, 1.2), sp(t + .05, -1.2)])) }); each(22, i => { const t = -.03 + i * .05; ink(L([sp(t, -1.2), sp(t + .045, 1.2)]), 5) }) }))
+  // front of the rim, in front of the straw
+  r('K', shp(ea(X, 330, 296, 60, 180, 0), ea(X, 332, 262, 46, 0, 180))); ink(arcs(X, 330, 296, 60, 0, 180), 8)
+  for (const y of [372, 428]) ink(arcs(X, y, 284, 58, 8, 172), 5)
+  // ice floats at the top, slices of lemon hang in the drink
+  bold(() => { cube(X - 170, 560, 116, -14, 'K', 'M'); cube(X + 178, 566, 112, 12, 'K', 'M'); cube(X - 4, 588, 118, 6, 'K', 'M') }, 3)
+  bold(() => { slice(X - 150, 862, 160, 'Y', 'S', 9, 1, 10); slice(X + 148, 996, 158, 'Y', 'S', 9, 1, -8) }, 4)
+  for (const [x, y, q] of [[X + 112, 792, 20], [X + 220, 760, 15], [X - 230, 1080, 18], [X + 20, 1150, 14], [X - 262, 690, 13], [X - 60, 700, 13]]) ink(E(x, y, q), 5)
+  ink(O([[X + 306, 600], [X + 312, 680], [X + 312, 760]]), 5)
+  // a slice on the rim
+  bold(() => slice(X - 262, 296, 136, 'Y', 'S', 8, 1, 12), 5)
+  // lemons in front: two whole ones with a leaf, and a half
+  const lemon = (x, y, k, t, n = 10) => at('lemon', x, y, k, t, () => { bold(() => r('Y', B('-196,4 -186,-24 -160,-34 -110,-92 -20,-122 80,-104 144,-46 172,-24 184,2 170,28 142,48 78,106 -20,122 -110,92 -160,40 -186,30')), 6); for (const [u, v] of [[-80, -40], [-20, -76], [50, -60], [-40, -10], [24, -20], [-70, 40], [0, 40], [90, -10], [60, 34], [10, 84]].slice(0, n)) dot(u, v, 5, 4); ink(O('-130,30 -104,66 -60,94'), 5) })
+  bold(() => { foil(180, 1194, 190, -128, 'G', .5); foil(190, 1190, 190, -70, 'G', .5) }, 3)
+  lemon(226, 1280, .98, -14, 7); lemon(452, 1352, .96, 10)
+  at('half', 1130, 1332, 1, -8, () => { bold(() => { r('Y', B('0,-128! 90,-116 168,-60 200,-22 222,0 200,24 168,62 90,116 0,128!')); }, 6); bold(() => slice(0, 0, 130, 'Y', 'S', 9, 1, 0), 5); ink(O('110,84 150,56 172,30'), 5) })
 }),
 scene('macarons', 'Macaron Pyramid', () => {
-  bg('P'); each(5, j => each(6, i => r('S', STAR(130 + i * 250 + j % 2 * 120, 90 + j * 210, 34, 4, .35)))); at('stand', 750, 1420, 1, 0, () => { r('K', B('-90,0! -40,-130 40,-130 90,0!')); r('U', E(0, -150, 600, 56)) }); each(5, j => each(5 - j, i => at('mac', 750 + (i - (4 - j) / 2) * 216, 1240 - j * 176, 1.05, 0, () => { const c = 'RYGLOKPM'[(i * 3 + j * 2) % 8]; r(c, B('-100,20! -100,70 100,70 100,20!')); r(c === 'S' ? 'B' : 'S', B('-92,-24! -60,-16 0,-22 60,-16 92,-24! 92,24! 60,16 0,22 -60,16 -92,24!')); r(c, B('-100,-20! -90,-90 -30,-104 30,-104 90,-90 100,-20!')) }))); rose(750, 330, 110, 'R', 'P'); leaf(690, 390, 170, 130, 60, 'G', true); leaf(810, 390, 10, 130, 60, 'G', true)
+  pen(4, () => { each(5, i => r(i % 2 ? 'S' : 'K', Q(i * 300 - 10, -10, 310, 1250))); each(5, i => { if (i !== 2) { ink(RR(i * 300 + 40, 90, 220, 960, 40), 4); ink(RR(i * 300 + 62, 112, 176, 916, 28), 4) } }) })
+  pen(5, () => r('L', Q(-10, 1160, 1520, 360))); ink(L('-10,1186 1510,1186'), 4)
+  bold(() => { r('E', vessel(750, '70,1290 58,1330 96,1370 250,1424', .22)); r('E', cyl(750, 1240, 640, 118, 1266)); r('E', E(750, 1240, 640, 118)); lace('S', 750, 1220, 580, 96, 6, 20, 32); r('S', E(750, 1220, 580, 96)) }, 5)
+  // seen from the side: two flat domes with ruffled feet, a band of filling between
+  const mac = (x, y, kx, k, a, c, f, deco) => at('mac', x, y, [kx * k, k], a, () => {
+    bold(() => {
+      r(f, B('-104,-30 104,-30 110,-4 104,26 0,36 -104,26 -110,-4'))
+      r(c, shp([[112, 22], [122, 38], [104, 60], [56, 74], [0, 78], [-56, 74], [-104, 60], [-122, 38], [-112, 22]], bumps([[-112, 22], [-60, 32], [0, 36], [60, 32], [112, 22]], 25, 9, .15, false)))
+      r(c, shp([[-112, -22], [-122, -38], [-108, -64], [-60, -84], [0, -88], [60, -84], [108, -64], [122, -38], [112, -22]], bumps([[112, -22], [60, -12], [0, -8], [-60, -12], [-112, -22]], 25, 9, .15, false)))
+    }, 3)
+    ink(O('-114,-36 -60,-26 0,-22 60,-26 114,-36'), 4); ink(O('-112,42 -56,52 0,55 56,52 112,42'), 4)
+    if (deco === 1) for (const [u, w] of [[-66, -52], [-36, -70], [-6, -48], [24, -68], [54, -50], [78, -60]]) ink(L([[u - 5, w], [u + 5, w + 3]]), 7)
+    if (deco === 2) ink(O('-76,-50 -50,-72 -24,-46 2,-74 28,-46 54,-72 78,-50'), 6)
+    if (deco === 3) ink(O('-86,-54 -56,-70 -20,-76'), 5)
+    if (deco === 4) ink(B('0,-36! -26,-52 -20,-68 -6,-68 0,-60! 6,-68 20,-68 26,-52'), 5)
+  })
+  const C = 'PGYLOKR', F = 'SRSPSRS'
+  bold(() => r('E', P('420,1190 720,640 780,640 1080,1190')), 0)
+  each(5, j => { const n = 5 - j; for (const i of [...Array(n).keys()].sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2) || b - a)) { const t = n > 1 ? (i / (n - 1) - .5) * 2 : 0, q = i * 3 + j * 2; mac(750 + (i - (n - 1) / 2) * 212, 1172 - j * 143 + 28 * (1 - t * t) * (n / 5), .93, 1.15, t * 3, C[q % 7], F[q % 7], [1, 3, 2, 0, 3][(i + j * 2) % 5]) } })
+  bold(() => { foil(740, 516, 210, 196, 'G', .5); foil(760, 516, 210, -16, 'G', .5); bloom(750, 412, 140, 8, 'P', 'Y') }, 3)
+  mac(176, 1400, 1, 1.02, -4, 'Y', 'P', 2); at('lean', 1330, 1390, 1, 24, () => mac(0, 0, 1, 1.02, 0, 'G', 'R', 1))
 }),
 scene('popcorn', 'Movie Night Popcorn', () => {
-  bg('U'); each(3, i => r('L', P([[200 + i * 460, -10], [330 + i * 460, -10], [560 + i * 330, 1510], [60 + i * 400, 1510]]))); at('tub', 620, 1320, 1.35, 0, () => { each(17, i => { const q = [[-230, -560], [-120, -590], [0, -600], [120, -590], [230, -560], [-180, -660], [-60, -690], [60, -690], [180, -660], [-110, -770], [0, -790], [110, -770], [-290, -640], [290, -620], [-30, -870], [70, -860], [-240, -760]][i]; r(i % 2 ? 'S' : 'Y', B([0, 1, 2, 3, 4, 5].map(k => pol(...pol(...q, 34, k * 60 + i * 20), 34, k * 60 + i * 20)))) }); each(7, i => r(i % 2 ? 'S' : 'R', P([[-280 + i * 80, -540], [-200 + i * 80, -540], [-143 + i * 57, 0], [-200 + i * 57, 0]]))); r('S', E(0, -270, 130, 84)); r('R', STAR(0, -270, 64)) }); at('ticket', 1210, 1290, 1, -12, () => { each(2, i => at('t', i * 20, -i * 130, 1, i * 14, () => { r('Y', P('-170,-60 170,-60 170,-20 150,0 170,20 170,60 -170,60 -170,20 -150,0 -170,-20')); r('O', RR(-90, -36, 180, 72, 14)) })) }); at('soda', 1220, 1000, 1, 0, () => { r('R', P('20,-400 60,-590 90,-584 56,-400')); r('S', RR(-150, -430, 300, 50, 20)); r('R', P('-130,-380 130,-380 100,0 -100,0')); r('S', B('-122,-260! 0,-200 120,-280! 112,-190! 0,-110 -114,-170!')) }); at('reel', 1210, 250, 1, 0, () => { r('E', E(0, 0, 170)); each(5, i => r('K', E(...pol(0, 0, 100, i * 72), 44))); r('Y', E(0, 0, 32)) })
+  pen(5, () => { bg('L'); r('S', Q(300, 110, 940, 680)); r('E', Q(334, 144, 872, 612)); ink(L('990,144 990,756'), 4); ink(L('334,410 1206,410'), 4); r('S', E(990, 410, 190)); ink(E(990, 410, 160), 4); r('Y', B('914,336! 940,290 990,274 1050,290 1072,340 1050,386 1022,402! 1066,424 1082,476 1050,528 990,546 930,528 904,484! 950,470! 966,498 994,504 1024,490 1034,464 1014,436 974,428! 974,390! 1010,384 1026,354 1012,326 986,316 962,328 952,350!')) })
+  pen(5, () => { for (const s of [0, 1]) at('drape', s * 1500, 0, [s ? -1 : 1, 1], 0, () => each(4, i => r(i % 2 ? 'P' : 'R', B(`${i * 88 - 20},-10! ${i * 88 + 88},-10! ${i * 82 + 96},400 ${i * 60 + 70},760 ${i * 84 + 90},1200! ${i * 84 - 14},1200! ${i * 60 - 8},760 ${i * 82},400`)))); each(6, i => r(i % 2 ? 'P' : 'R', shp([[i * 250, -10], [i * 250 + 250, -10]], ea(i * 250 + 125, 60, 125, 90, 0, 180)))) })
+  r('B', Q(-10, 1150, 1520, 370)); ink(L('-10,1176 1510,1176'), 4)
+  at('reel', 1200, 1070, 1, 0, () => { bold(() => { r('E', E(24, 0, 240)); r('K', E(0, 0, 240)) }, 5); each(5, i => r('U', E(...pol(0, 0, 146, i * 72 - 90), 60))); r('Y', E(0, 0, 40)); dot(0, 0, 9); ink(arcs(0, 0, 220, 220, 100, 160), 4) })
+  // popped kernels: butterflies, folded ones, round ones, each with a bit of hull
+  const pop = (x, y, q, a = 0, c = 'Y', v = 0) => at('pop', x, y, q / 100, a, () => {
+    const k = (...l) => l.map(([u, w, z]) => z ? Object.assign([u, w], { corner: true }) : [u, w]), w = 7
+    if (v === 0) { bold(() => { r(c, bumps(ea(0, 0, 92, 74, 0, 330), 104, 44, .4)); r('O', B('-26,66! 0,54 30,60 40,84 6,100 -28,90')) }, 3); ink(O('-58,-34 -30,-50 -8,-28 -20,2'), w); ink(O('16,-58 30,-24 64,-22'), w); ink(O('-62,20 -30,18 -8,36'), w); ink(O('44,20 24,34 20,54'), w) }
+    if (v === 1) { bold(() => r(c, B(k([-60, -40, 1], [-88, -96], [-20, -124], [22, -84, 1], [70, -116], [122, -66], [100, -10], [70, 6, 1], [110, 50], [72, 104], [10, 100], [-40, 112], [-104, 84], [-112, 20], [-76, -2, 1], [-112, -30], [-100, -52]))), 3); ink(O('22,-84 10,-48 -26,-36 -34,-4'), w); ink(O('70,6 34,2 10,22 14,56'), w); ink(O('-76,-2 -52,14 -48,44'), w); ink(O('-8,-96 -34,-86 -44,-66'), 5) }
+    if (v === 2) { bold(() => r(c, bumps(ea(0, 0, 88, 84, 0, 330), 62, 24, .3)), 3); ink(O('-50,-30 -22,-52 8,-40 14,-14'), w); ink(O('30,-6 58,10 48,42 18,46'), w); ink(O('-60,16 -34,8 -14,30 -28,56'), w) }
+  })
+  const X = 600, heap = [[400, 640], [520, 610], [640, 596], [770, 620], [850, 650], [440, 520], [570, 490], [700, 500], [810, 540], [350, 590], [500, 400], [630, 380], [750, 420], [580, 290], [690, 300]]
+  heap.sort((a, b) => a[1] - b[1]).forEach(([x, y], i) => pop(x, y, 72 + (i % 4) * 9, i * 47, i % 4 === 1 ? 'S' : 'Y', i % 3))
+  const e = (y, w, h, a) => ea(X, y, w, h, a, a)[0], tub = (a, b) => shp(ea(X, 700, 318, 74, a, b), [e(700, 318, 74, b), e(1330, 226, 56, b)], ea(X, 1330, 226, 56, b, a), [e(1330, 226, 56, a), e(700, 318, 74, a)])
+  bold(() => { each(9, i => r(i % 2 ? 'S' : 'R', tub(180 - i * 20, 160 - i * 20))) }, 6)
+  bold(() => r('S', shp(ea(X, 690, 322, 76, 180, 0), [[X + 322, 690], [X + 318, 726]], ...Array.from({ length: 9 }, (_, i) => { const p = e(726, 318, 76, i * 20), q = e(726, 318, 76, i * 20 + 20); return [p, [(p[0] * .8 + q[0] * .2), (p[1] * .8 + q[1] * .2) + 26], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 36], [(p[0] * .2 + q[0] * .8), (p[1] * .2 + q[1] * .8) + 26], q] }), [[X - 318, 726], [X - 322, 690]])), 4)
+  pop(420, 694, 82, 30, 'Y', 1); pop(552, 724, 78, 80, 'S', 2); pop(672, 716, 90, 10, 'Y', 0); pop(800, 690, 80, 60, 'Y', 1)
+  bold(() => r('Y', B(Array.from({ length: 24 }, (_, i) => pol(X, 1060, i % 2 ? 142 : 128, i * 15)))), 4); r('U', E(X, 1060, 104)); r('Y', STAR(X, 1064, 80, 5, .5))
+  at('specs', 1090, 1330, 1, -6, () => { bold(() => { r('S', P('-250,-70 250,-70 262,-20 236,72 70,80 26,6 -26,6 -70,80 -236,72 -262,-20')); }, 4); r('R', B('-218,-40! -44,-40! -84,48! -206,44!')); r('U', B('44,-40! 218,-40! 206,44! 84,48!')); ink(L('-180,-14 -200,20'), 5); ink(L('90,-14 80,14'), 5) })
+  at('ticket', 210, 1390, 1, -14, () => { const t = P('-170,-66 170,-66 170,-22 148,0 170,22 170,66 -170,66 -170,22 -148,0 -170,-22'); at('t', 30, -56, 1, 16, () => bold(() => r('P', t), 4)); bold(() => r('Y', t), 4); ink(L('96,-60 96,60'), 4); ink(STAR(-30, 0, 40, 5, .5), 5) })
+  pop(866, 1396, 70, 10, 'Y', 0); pop(752, 1420, 58, 50, 'S', 2); pop(1392, 1410, 70, 0, 'Y', 1); pop(474, 1420, 62, 20, 'Y', 0)
 }),
 scene('picnichamper', 'Picnic Hamper', () => {
-  bg('G'); each(6, i => blades(130 + i * 250, 300, 200, 5, i % 2 ? 'M' : 'G', 'Y')); r('K', Q(-10, -10, 1520, 0.1)); each(6, j => each(7, i => r((i + j) % 2 ? 'R' : 'S', P([[60 + i * 200 - (j - 0) * 6, 420 + j * 180], [260 + i * 200 - j * 6 + 0, 420 + j * 180], [260 + i * 200 - (j + 1) * 6, 600 + j * 180], [60 + i * 200 - (j + 1) * 6, 600 + j * 180]])))); at('hamper', 660, 1020, 1.2, 0, () => { ink(O('-230,-280 -210,-540 0,-620 210,-540 230,-280'), 30); at('bot', 150, -200, 1, 10, () => { r('G', B('-50,0! -50,-250 -20,-310! -20,-390! 20,-390! 20,-310! 50,-250 50,0!')); r('S', Q(-46, -210, 92, 110)) }); at('bag', -40, -230, 1, -14, () => { r('O', B('-46,0! -50,-260 0,-330 50,-260 46,0!')); each(3, i => ink(L([[-26, -90 - i * 70], [26, -120 - i * 70]]), 7)) }); apple2(-180, -300); checks('B', 'O', -330, -260, 660, 260, 9, 4); r('Y', RR(-350, -290, 700, 50, 20)); r('U', B('-250,-262! 120,-262! 60,-150 -60,-60! -150,-170')) }); at('sandwich', 1180, 1180, 1.1, 0, () => { r('S', P('-160,40 0,-120 160,40')); r('G', B('-170,40! 170,40! 150,74 80,56 0,80 -80,56 -150,74')); r('R', Q(-150, 70, 300, 26)); r('S', P('-160,96 160,96 150,140 -150,140')) }); at('melon', 260, 1290, 1.2, 0, () => { r('G', SEC(0, -60, 0, 180, 0, 180)); r('R', SEC(0, -60, 0, 140, 0, 180)); each(4, i => dot(-70 + i * 46, -20 + i % 2 * 36, 8, 12)) }); each(4, i => ink(E([900, 940, 870, 980][i], [1400, 1420, 1440, 1400][i], 12, 8), 2, true)); flutter(1250, 560, 1, 14, 'U', 'Y')
-  function apple2(x, y) { r('R', B([[x, y - 60], [x + 60, y - 80], [x + 90, y - 20], [x + 50, y + 60], [x - 50, y + 60], [x - 90, y - 20], [x - 60, y - 80]])); leaf(x, y - 70, -40, 80, 40, 'G') }
+  pen(4, () => { bg('K'); cloud(1120, 170, .9, 'S'); cloud(470, 250, .6, 'S', 2); land('M', '-10,560 300,470 700,540 1100,450 1510,540'); land('G', '-10,680 400,620 900,680 1510,620'); each(2, i => tree2([1310, 1420][i], [590, 610][i], [90, 64][i])) })
+  function tree2(x, y, q) { r('B', Q(x - 9, y - 20, 18, 60)); r('G', B([[-1, .3], [-1.1, -.2], [-.8, -.66], [-.44, -.7], [-.1, -1.06], [.42, -.9], [.6, -.6], [1, -.4], [1.06, .16], [.7, .52], [.1, .44], [-.5, .56]].map(([u, w]) => [x + u * q, y - q * .7 + w * q]))) }
+  pen(5, () => { r('B', B('-20,930! -20,-20! 150,-20! 140,300 148,620 176,790 226,880 280,930!')); for (const t of ['40,60 50,300 36,560', '96,180 90,420 104,700', '20,640 30,760 14,850']) ink(O(t), 4); r('M', bumps('200,-60 560,-60 590,40 480,120 330,140 220,80', 84, 26)); r('G', bumps('-60,-60 260,-60 380,40 330,150 230,190 160,270 40,300 -60,250', 88, 28)); for (const [x, y, z] of [[70, 80, 0], [190, 40, 20], [270, 120, -10], [130, 180, 10], [30, 210, 0], [420, 60, 10]]) ink(O([[x - 40, y + 6], [x - 22, y - 18], [x, y - 4 + z / 5], [x + 22, y - 20], [x + 42, y + 2]]), 5); for (const [x, y, l, a] of [[300, 190, 90, 70], [180, 280, 90, 96]]) foil(x, y, l, a, 'G', .6) })
+  // meadow grass runs behind the cloth: tree and flowers grow out of it
+  pen(5, () => {
+    ink(O('116,760 130,830 160,880'), 4)
+    const stem = (t, x, y, l) => { ink(O(t), 9); for (const [u, v, a] of l) r('G', PET(u, v, a, 0, 118, 48, .45)) }
+    stem('1262,730 1272,800 1264,900', 1262, 730, [[1270, 846, -40]]); stem('1398,650 1394,770 1406,900', 1398, 650, [[1398, 800, -150], [1402, 836, -30]])
+    bold(() => bloom(1398, 630, 80, 8, 'S', 'Y', 10), 2)
+    // one seen from the side
+    at('side', 1262, 716, 1, -10, () => bold(() => { for (const [t, l] of [[-150, 84], [-30, 84], [-122, 98], [-58, 98], [-90, 104]]) r('S', PET(0, 0, t, 0, l, 46, .62)); r('G', B('-30,-14! 0,-22 30,-14! 22,18 0,30 -22,18')) }, 2))
+    r('G', shp('-20,930 -20,862', bumps('-20,862 380,846 800,850 1200,842 1520,860', 92, 26, .5, false), '1520,860 1520,930 -20,930')) })
+  for (const [x, y] of [[60, 884], [320, 876], [1250, 872], [1360, 878], [1466, 880]]) ink(O([[x - 16, y - 12], [x - 6, y + 4], [x, y - 20], [x + 8, y + 4], [x + 20, y - 10]]), 4)
+  pen(5, () => cloth('S', 'R', 890, 9, 4, 750, 1510, 2300, 1560)); ink(L('-10,890 1510,890'), 6)
+  const X = 780, BW = y => 400 - (y - 840) * .16
+  bold(() => { r('B', T('392,850 408,560 560,380 780,330 1000,380 1152,560 1168,850', [24, 24, 24, 24, 24, 24, 24])) }, 5)
+  each(17, i => { const u = .07 + i * .0535, { p, t } = along([[392, 850], [408, 560], [560, 380], [780, 330], [1000, 380], [1152, 560], [1168, 850]], u); ink(L([[p[0] - t[1] * 20 - t[0] * 9, p[1] + t[0] * 20 - t[1] * 9], [p[0] + t[1] * 20 + t[0] * 9, p[1] - t[0] * 20 + t[1] * 9]]), 5) })
+  bold(() => r('B', E(X, 850, 404, 92)), 5)
+  at('bottle', 930, 860, 1, 9, () => { bold(() => { r('G', B('-72,0! -72,-250 -60,-310 -28,-360 -24,-440! 24,-440! 28,-360 60,-310 72,-250 72,0!')); r('R', RR(-30, -500, 60, 84, 14)) }, 4); r('S', shp('-72,-220 0,-206 72,-220', '72,-220 72,-70', '72,-70 0,-56 -72,-70', '-72,-70 -72,-220')); r('L', E(0, -140, 34, 36)); ink(O('-46,-250 -38,-296 -16,-336'), 5) })
+  at('bread', 640, 860, 1, -13, () => { const o = B('-76,40! -80,-300 -56,-420 0,-470 56,-420 80,-300 76,40!'); bold(() => r('O', o), 4); each(4, i => r('Y', B([[-50, -330 + i * 92], [0, -384 + i * 92], [52, -400 + i * 92], [44, -360 + i * 92], [-6, -326 + i * 92]]))) })
+  at('bread', 520, 880, .84, -30, () => { bold(() => r('O', B('-76,40! -80,-300 -56,-420 0,-470 56,-420 80,-300 76,40!')), 4); each(3, i => r('Y', B([[-50, -330 + i * 92], [0, -384 + i * 92], [52, -400 + i * 92], [44, -360 + i * 92], [-6, -326 + i * 92]]))) })
+  at('grapes', 1064, 800, 1, 0, () => { bold(() => { foil(-10, -80, 130, -50, 'G', .8, true); for (const [x, y] of [[-70, -50], [-14, -66], [44, -50], [88, -20], [-96, 0], [-44, -6], [14, -8], [62, 24], [-66, 46], [-10, 46], [34, 62]]) { r('L', E(x, y, 36)) } }, 3); for (const [x, y] of [[-14, -66], [44, -50], [-44, -6], [14, -8], [62, 24], [-10, 46]]) ink(arcs(x, y, 20, 20, 190, 270), 4) })
+  const apple = (x, y, k, c) => at('apple', x, y, k, 0, () => { bold(() => r(c, B('0,-66! 40,-92 92,-70 104,0 76,72 34,96 0,84 -34,96 -76,72 -104,0 -92,-70 -40,-92')), 4); ink(O('0,-60 6,-96 24,-124'), 10); foil(10, -92, 110, -24, 'G', .5); ink(O('-70,-10 -66,-42 -44,-58'), 5) })
+  apple(780, 800, .92, 'R'); apple(668, 836, .78, 'G')
+  const body = shp(ea(X, 850, 404, 92, 180, 0), [[X + 404, 850], [X + 340, 1230]], ea(X, 1230, 340, 80, 0, 180), [[X - 340, 1230], [X - 404, 850]])
+  bold(() => r('B', body), 6)
+  within(body, () => { const f = (t, y) => { const a = t * Math.PI / 180, k = (y - 850) / 380, w = 404 - 64 * k; return [X + w * Math.sin(a), y + (92 - 12 * k) * Math.cos(a)] }
+    each(6, j => each(8, i => { const y0 = 870 + j * 62, y1 = y0 + 62, a = -90 + i * 24 - (j % 2 ? 12 : 0), b = a + 24, lo = Math.max(-90, a), hi = Math.min(90, b); if (hi - lo < 6) return; const m = (lo + hi) / 2, p = f(lo, y0), q = f(hi, y0), s = f(hi, y1), t = f(lo, y1), u = f(m, y0 - 4), v = f(m, y1 + 4); r((i + j) % 2 ? 'O' : 'Y', shp([p, u, q], [q, [q[0] + 5, (q[1] + s[1]) / 2], s], [s, v, t], [t, [t[0] - 5, (t[1] + p[1]) / 2], p])) })) })
+  ink(body, 6)
+  bold(() => r('O', shp(ea(X, 836, 416, 96, 180, 0), [[X + 416, 836], [X + 414, 884]], ea(X, 884, 414, 96, 0, 180), [[X - 414, 884], [X - 416, 836]])), 5)
+  each(20, i => { const a = 174 - i * 8.8, [x, y] = ea(X, 836, 416, 96, a, a)[0], [u, v] = ea(X, 884, 414, 96, a - 6, a - 6)[0]; ink(O([[x, y + 5], [(x + u) / 2 + 4, (y + v) / 2], [u, v - 5]]), 5) })
+  // a checked cloth lines the basket, folds over the rim and hangs down in a corner
+  { const rim = ea(780, 838, 416, 96, 136, 44), top = [...rim].reverse()
+    bold(() => r('S', shp([rim[0], [500, 858]], '500,858 560,836 620,858 690,838 760,866 830,844 900,866 970,838 1062,862', [[1062, 862], top[0]], top)), 4); for (const t of ['620,862 630,884 626,908', '760,870 768,894 762,920', '900,870 906,892 900,912']) ink(O(t), 4)
+    const nap = shp(rim, [rim.at(-1), [1050, 960], [970, 1030], [900, 1108], [842, 1160], [800, 1236]], [[800, 1236], [746, 1168], [690, 1112], [610, 1034], [520, 966], rim[0]])
+    bold(() => r('S', nap), 5)
+    within(nap, () => { const c = 84, d1 = [-.68 * c, -.73 * c], d2 = [.62 * c, -.78 * c]; each(9, i => each(9, j => { if ((i + j) % 2) return; const p = (a, b) => [800 + a * d1[0] + b * d2[0], 1236 + a * d1[1] + b * d2[1]]; r('M', P([p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)])) })) }); ink(nap, 6) }
+  at('melon', 285, 1330, 1, -6, () => { bold(() => { r('G', shp('-252,-90 252,-90', ea(0, -90, 252, 240, 0, 180))); r('S', shp('-216,-90 216,-90', ea(0, -90, 216, 203, 0, 180))); r('R', shp('-178,-90 178,-90', ea(0, -90, 178, 166, 0, 180))) }, 4); for (const [x, y, t] of [[-110, -46, 20], [-40, -52, 0], [40, -46, -10], [110, -50, -20], [-70, 6, 14], [6, 10, 0], [76, 4, -14]]) ink(PET(x, y, 90 + t, -14, 14, 14, .6), 2, true) })
+  at('snack', 1192, 1290, 1.04, 0, () => { bold(() => { r('E', E(0, 110, 254, 82)) }, 4); ink(arcs(0, 106, 206, 58, 10, 170), 4); bold(() => { r('S', B('-168,128! -172,92! 172,92! 168,128! 150,144! -150,144!')); r('R', B('-164,66! 164,66! 172,84 164,104! -164,104! -172,84')); r('G', B('-176,40! 176,40! 190,62 166,78 130,64 96,86 58,66 14,88 -30,66 -74,88 -112,66 -150,82 -190,62')); r('O', B('-172,48! -176,10! 0,-160! 176,10! 172,48!')) }, 4); r('S', P('-136,4 0,-126 136,4')); ink(L('-172,14 172,14'), 5); for (const [x, y] of [[-46, -26], [20, -60], [50, -20], [-10, -14]]) ink(L([[x - 5, y], [x + 5, y + 2]]), 6) })
 }),
 scene('cookiejar', 'Cookie Jar', () => {
-  bg('Y'); each(6, i => r(i % 2 ? 'Y' : 'M', Q(i * 250, -10, 250, 1200))); r('B', Q(-10, 1180, 1520, 340)); at('jar', 600, 1270, 1.35, 0, () => { r('K', B('-230,-560! 230,-560! 230,-520 330,-400 330,-110 240,0! -240,0! -330,-110 -330,-400 -230,-520')); const ck = (x, y, q) => { r('O', E(x, y, q)); each(4, i => dot(...pol(x, y, q * .5, i * 90 + x), 12)) }; [[-200, -90], [-60, -80], [80, -90], [210, -100], [-240, -220], [-110, -210], [30, -210], [170, -220], [-160, -340], [-20, -340], [120, -350], [240, -320]].forEach(([x, y], i) => ck(x, y, 74)); r('R', RR(-260, -620, 520, 70, 30)); r('R', B('-200,-620! -180,-720 180,-720 200,-620!')); r('Y', E(0, -740, 40)); r('S', B('-120,-460! 120,-460! 160,-420 120,-380! -120,-380! -160,-420')) }); at('milk', 1200, 1330, 1.1, 0, () => { r('K', P('-130,-420 130,-420 110,0 -110,0')); r('S', P('-124,-330 126,-330 110,0 -110,0')); }); each(3, i => at('c', [960, 1120, 1330][i], [1410, 1440, 1420][i], 1, 0, () => { r('O', E(0, 0, 90, 44)); each(3, k => dot(-40 + k * 40, k % 2 * 14 - 6, 11, 8)) })); at('gm', 1210, 720, 1, 6, () => { r('B', B('0,-190 80,-150 60,-80 180,-70 190,0 70,10 110,150 40,170 0,80 -40,170 -110,150 -70,10 -190,0 -180,-70 -60,-80 -80,-150')); eye(-26, -140, 8); eye(26, -140, 8); ink(O('-30,-108 0,-94 30,-108'), 6); each(2, i => r('R', E(0, -40 + i * 54, 18))) })
+  pen(4, () => { bg('M'); each(3, j => each(5, i => r((i + j) % 2 ? 'M' : 'S', Q(i * 400 - 100, 230 + j * 440, 400, 440)))); r('B', Q(-10, 210, 1520, 44)) })
+  pen(5, () => { at('tin', 1230, 210, 1, 0, () => { r('R', Q(-110, -150, 220, 150)); r('S', Q(-120, -176, 240, 40)); ink(E(0, -66, 60, 40), 5) }); at('mugg', 190, 210, 1, 0, () => { r('U', T('70,-120 140,-120 140,-40 66,-36', [18, 18, 18, 18])); r('U', B('-90,-150! 90,-150! 84,-30 66,0! -66,0! -84,-30')) }) })
+  r('B', Q(-10, 1110, 1520, 410)); ink(L('-10,1140 1510,1140'), 4); for (const t of ['60,1250 200,1238 380,1254', '1100,1200 1280,1190 1440,1202', '60,1470 160,1462 300,1474']) ink(O(t), 4)
+  bold(() => { r('K', vessel(1290, '150,700 122,1190', .16, true)) }, 5); r('S', vessel(1290, '137,760 118,1176', .16)); ink(E(1290, 760, 138, 22), 6); ink(E(1290, 700, 150, 24), 6)
+  const side = '270,430 300,470! 400,560 446,720 440,1010 400,1200 330,1290', X = 560
+  const inner = vessel(X, '290,520 384,600 420,730 414,1000 378,1190 318,1268', .13)
+  bold(() => r('K', vessel(X, side, .15)), 7)
+  const cookie = (x, y, q, a, c = 'O', bite = false, sy = 1) => at('cookie', x, y, [q / 100, q / 100 * sy], a, () => { r(c, bite ? B([...ea(0, 0, 100, 98, -30, 240, 14).map((p, i, l) => i && i < l.length - 1 ? p : Object.assign(p, { corner: true })), [-48, -50], [-20, -34], Object.assign([4, -44], { corner: true }), [18, -14], [44, -8], Object.assign([60, -26], { corner: true }), [72, -28]]) : lump(0, 0, 100, 97, 14, .02)); for (const [u, w, z] of [[-50, -28, 19], [14, 34, 20], [46, -34, 18], [-38, 42, 18], [2, -62, 16]]) if (!bite || w > 10) ink(B([[u - z, w - z * .2], [u - z * .2, w - z * .9], [u + z * .9, w - z * .4], [u + z * .7, w + z * .7], [u - z * .5, w + z * .8]]), 5); ink(arcs(0, 0, 84, 82, 20, 66), 4) })
+  within(inner, () => { for (const [x, y, q, a, sy] of [[330, 690, 104, 20, .8], [520, 670, 108, 80, .9], [720, 690, 106, -30, .82], [250, 800, 112, 0, 1], [430, 800, 116, 50, .9], [630, 796, 114, 120, 1], [820, 810, 112, 30, .92], [240, 960, 116, 70, .94], [420, 950, 118, 10, 1], [610, 950, 116, 200, .92], [815, 965, 120, 100, 1], [270, 1120, 116, 30, 1], [450, 1110, 118, 160, .94], [640, 1110, 116, 60, 1], [830, 1130, 116, 0, .96], [350, 1216, 104, -8, .72], [560, 1226, 106, 6, .72], [760, 1216, 104, -4, .72]]) cookie(x, y, q, a, (x + y) % 20 ? 'O' : 'Y', false, sy) }); ink(inner, 5)
+  bold(() => { r('R', cyl(X, 380, 300, 46, 446, 300, 46)); r('R', shp([[X - 278, 380], [X - 256, 280], [X - 130, 232], [X, 224], [X + 130, 232], [X + 256, 280], [X + 278, 380]], ea(X, 384, 278, 42, 0, 180))); }, 6); ink(O('350,330 380,280 440,258'), 5)
+  { const lid = shp([[X - 278, 380], [X - 256, 280], [X - 130, 232], [X, 224], [X + 130, 232], [X + 256, 280], [X + 278, 380]], ea(X, 384, 278, 42, 0, 180)); within(lid, () => { r('S', shp(ea(X, 330, 290, 42, 180, 0), ea(X, 372, 290, 42, 0, 180))); for (const a of [20, 45, 70, 95, 120, 145, 165]) { const [x, y] = ea(X, 351, 280, 42, a, a)[0]; ink(E(x, y, 11, 10), 5) } }); ink(lid, 6) }
+  bold(() => r('Y', E(X, 190, 64, 50)), 6); ink(arcs(X, 190, 40, 30, 200, 260), 4)
+  // a ribbon round the neck, with a tag
+  bold(() => { r('Y', cyl(X, 470, 306, 44, 516, 330, 48)) }, 4); ink(O('400,530 392,580 402,616'), 6)
+  at('bow', 404, 540, .92, 6, () => bold(() => { r('Y', B('0,0! -50,-46 -110,-44 -104,20 -56,26')); r('Y', B('0,0! 50,-46 110,-44 104,20 56,26')); r('Y', B('-8,6! -44,60 -64,120! -30,112 0,46! 24,96 44,126! 66,98 20,10!')); r('Y', E(0, 4, 24, 26)) }, 3))
+  at('tag', 404, 700, 1.1, 8, () => { bold(() => r('S', B('0,84! -84,10 -76,-50 -30,-60 0,-28! 30,-60 76,-50 84,10')), 4); ink(B('0,56! -56,4 -50,-32 -24,-38 0,-10! 24,-38 50,-32 56,4'), 4) })
+  ink(O('930,1346 1010,1356 1090,1350'), 4); ink(O('1130,1354 1220,1358 1290,1350'), 4)
+  at('ginger', 1096, 1216, 1.12, 0, () => { bold(() => r('B', B('0,-360 70,-336 92,-270 62,-206! 130,-214 196,-226 226,-186 196,-144 120,-128 84,-112! 90,-40 112,30 124,76 108,104! 44,104! 28,60 0,0! -28,60 -44,104! -108,104! -124,76 -112,30 -90,-40 -84,-112! -120,-128 -196,-144 -226,-186 -196,-226 -130,-214 -62,-206! -92,-270 -70,-336')), 6); eye(-30, -290, 10); eye(30, -290, 10); ink(O('-34,-250 0,-228 34,-250'), 7); r('R', E(0, -150, 21)); r('R', E(0, -84, 21)); for (const s of [-1, 1]) { ink(O([[s * 178, -212], [s * 166, -192], [s * 180, -176], [s * 168, -152]]), 6); ink(O([[s * 114, 52], [s * 92, 44], [s * 76, 62], [s * 52, 52]]), 6) } })
+  bold(() => { r('U', E(420, 1400, 300, 70)); }, 4); ink(E(420, 1392, 226, 46), 6)
+  bold(() => { cookie(330, 1360, 92, 0); cookie(506, 1360, 98, 128, 'Y', true) }, 3)
+  for (const [x, y] of [[640, 1470], [680, 1440], [760, 1460]]) ink(P([[x - 9, y + 4], [x + 2, y - 8], [x + 10, y + 5]]), 5)
 }),
 scene('spicemarket', 'Spice Market', () => {
-  bg('L'); each(8, i => r(i % 2 ? 'S' : 'R', B(`${i * 190 - 10},-10! ${180 + i * 190},-10! ${180 + i * 190},210! ${85 + i * 190},280 ${i * 190 - 10},210!`))); each(2, i => lantern(330 + i * 840, 480, .9, 'O', 'Y')); each(5, i => { ink(L([[520 + i * 116, 280], [520 + i * 116, 380]]), 7); each(3, k => r(i % 2 ? 'G' : 'R', PET(520 + i * 116, 380 + k * 56, 90 + (k - 1) * 14, 0, 110, 46))) }); const sp = 'ORYBGSRO'; each(2, j => each(4, i => at('sack', 200 + i * 366, 1010 + j * 440, 1.05, 0, () => { r(sp[i + j * 4], B('-140,-190! -60,-300 0,-340! 60,-300 140,-190!')); r('B', B('-160,-200! 160,-200! 150,-150 170,-60 130,0! -130,0! -170,-60 -150,-150')); r('S', B('-172,-216! 0,-190 172,-216! 166,-160! 0,-134 -166,-160!')); r('YUGR'[(i + j) % 4], NG(0, -64, 44, 4)); if ((i + j) % 2) { ink(L('30,-300 90,-400'), 13); r('B', E(20, -280, 34, 21)) } })))
+  pen(4, () => { bg('S'); r('L', Q(150, 230, 1200, 700)); r('B', Q(150, 560, 1200, 30))
+    for (const [x, w, h, c, lid] of [[540, 92, 150, 'Y', 1], [646, 84, 196, 'G', 0], [744, 90, 128, 'R', 1], [846, 86, 176, 'O', 0], [944, 88, 140, 'P', 1]]) { r(c, B([[x - w / 2, 560], [x - w / 2, 560 - h * .72], [x - w * .32, 560 - h], [x + w * .32, 560 - h], [x + w / 2, 560 - h * .72], [x + w / 2, 560]].map((p, k) => Object.assign(p, { corner: k !== 1 && k !== 4 })))); r('S', RR(x - w * .38, 560 - h - 34, w * .76, 36, 9)); if (lid) r('S', Q(x - w * .3, 560 - h * .52, w * .6, 44)); else for (const t of [.25, .42]) ink(O([[x - w * .4, 560 - h * t], [x, 560 - h * t + 8], [x + w * .4, 560 - h * t]]), 4) } })
+  pen(5, () => { r('B', Q(70, 200, 56, 1100)); r('B', Q(1374, 200, 56, 1100)); r('B', Q(40, 262, 1420, 30)) })
+  pen(5, () => { each(9, i => { const a = i * 160 + 30, t = 130 + i * 138; r(i % 2 ? 'S' : 'R', shp([[t, -10], [t + 138, -10]], [[t + 138, -10], [a + 160, 200]], ea(a + 80, 200, 80, 62, 0, 180), [[a, 200], [t, -10]])) }) })
+  const rope = (x, y, n, c) => { ink(L([[x, 292], [x, y]]), 8); bold(() => { each(n, i => { const s = i % 2 ? 1 : -1, yy = y + i * 34; r(c, B([[x, yy], [x + s * 34, yy + 4], [x + s * 62, yy + 36], Object.assign([x + s * 66, yy + 92], { corner: true }), [x + s * 34, yy + 72], [x + s * 6, yy + 34]])) }) }, 3); r('G', E(x, y - 4, 22, 17)) }
+  rope(226, 334, 5, 'R')
+  // a loose bunch of chillies tied at the stems
+  at('bunch', 1270, 346, 1, 0, () => { ink(L('0,-54 0,0'), 8); bold(() => { for (const [t, l] of [[52, 1], [-52, 1], [28, 1.1], [-28, 1.1], [0, 1.2]]) at('chi', 0, 0, l, t, () => r('R', B('-10,14! -20,40 -18,90 6,142! 22,92 20,40 10,14!'))); r('G', B('-26,-6 0,-20 26,-6 30,18 0,26 -30,18')) }, 3); ink(L('-20,6 20,6'), 4) })
+  // garlic plaited on one string, bulbs left and right of it
+  { const X = 392; ink(O(Array.from({ length: 13 }, (_, k) => [X + (k % 2 ? 8 : -8), 292 + k * 15])), 6); ink(O(Array.from({ length: 13 }, (_, k) => [X + (k % 2 ? -8 : 8), 292 + k * 15])), 6)
+    const bulb = (y, t, k = 1) => at('bulb', X, y, k, t, () => { bold(() => r('S', B('-7,0! -9,20 -38,42 -42,72 -22,94 0,98 22,94 42,72 38,42 9,20 7,0!')), 3); ink(O('-6,26 -18,56 -12,88'), 4); ink(O('6,26 18,56 12,88'), 4) })
+    bulb(318, 40, .84); bulb(350, -40, .84); bulb(386, 40, .84); bulb(418, -40, .84); bulb(452, 0, .9) }
+  at('lamp', 1096, 400, .94, 0, () => { ink(L('0,-116 0,-70'), 8); bold(() => { r('Y', B('-26,-70! 26,-70! 60,-20! -60,-20!')); r('O', B('-60,-20! 60,-20! 76,50 44,120! -44,120! -76,50')); r('Y', B('-48,120! 48,120! 20,156 -20,156')) }, 3); ink(O('-20,-14 -28,50 -16,114'), 4); ink(O('20,-14 28,50 16,114'), 4) })
+  bold(() => { r('B', Q(60, 850, 1380, 54)) }, 4); r('O', Q(80, 904, 1340, 420)); each(3, i => ink(L([[90, 990 + i * 90], [1410, 990 + i * 90]]), 4))
+  const bowl = (x, w, c, c2, tex) => at('bowl', x, 850, w / 150, 0, () => { bold(() => { r(c, B('-136,-94! -72,-150 -30,-222 0,-244 30,-222 72,-150 136,-94! 0,-30')); r(c2, shp(ea(0, -96, 150, 30, 180, 0), '150,-96 124,-30 60,0', '60,0 -60,0', '-60,0 -124,-30 -150,-96')) }, 4); tex(); ink(O('-120,-40 -80,-22 -40,-34 0,-18 40,-34 80,-22 120,-40'), 5) })
+  bowl(226, 118, 'Y', 'U', () => { for (const [u, w] of [[-30, -180], [10, -200], [40, -150], [-60, -130], [0, -130], [70, -118]]) dot(u, w, 5) })
+  bowl(494, 108, 'G', 'P', () => { for (const [u, w, t] of [[-30, -170, 40], [16, -196, 100], [44, -140, 20], [-50, -120, 0], [6, -130, 60]]) ink(PET(u, w, t, 0, 30, 16, .5), 5) })
+  bowl(1268, 122, 'R', 'M', () => { ink(O('-60,-120 -30,-180 0,-220'), 4); ink(O('-10,-110 20,-150 26,-196'), 4) })
+  at('scale', 878, 850, .92, 0, () => { bold(() => { r('Y', vessel(0, '14,-300 14,-60 34,-40 90,-6', .16)); r('Y', E(0, -312, 24)); r('Y', B('-190,-262! -100,-282 0,-262 100,-282 190,-262! 100,-250 0,-228 -100,-250')) }, 3); for (const s of [-1, 1]) { ink(L([[s * 180, -262], [s * 180 - 62, -110 - s * 14]]), 5); ink(L([[s * 180, -262], [s * 180 + 62, -110 - s * 14]]), 5); bold(() => { r('O', B([[s * 180 - 48, -112 - s * 14], [s * 180, -150 - s * 14], [s * 180 + 48, -112 - s * 14]])); r('Y', shp([[s * 180 - 76, -110 - s * 14], [s * 180 + 76, -110 - s * 14]], ea(s * 180, -110 - s * 14, 76, 48, 0, 180))) }, 3) } })
+  // open sacks, each of its own cut and cloth
+  const sack = (x, y, kx, ky, a, inside, cloth) => at('sack', x, y, [kx, ky], a, () => {
+    r('B', E(0, -240, 198, 46)); inside()
+    const body = B('-190,-226! -216,-130 -206,-34 -170,8 -80,26 80,26 170,8 206,-34 216,-130 190,-226! 0,-190')
+    bold(() => { r('S', body); within(body, cloth); ink(body, 5); r('S', shp(ea(0, -244, 200, 44, 180, 0), '200,-244 224,-222 208,-190', bumps(ea(0, -190, 208, 48, 0, 180), 92, 10, .3, false), '-208,-190 -224,-222 -200,-244')) }, 5)
+    for (const t of ['-178,-208 -120,-186 -60,-174', '50,-172 126,-184 180,-206', '-196,-110 -200,-60 -182,-14', '196,-110 200,-60 182,-14']) ink(O(t), 4)
+  })
+  // cinnamon sticks
+  sack(270, 1450, 1, 1.12, -2, () => bold(() => { for (const [u, t, l] of [[-120, -14, 190], [-70, -8, 240], [-10, 2, 220], [50, 6, 250], [112, 14, 190], [-94, -10, 130], [-34, 0, 150], [28, 4, 140], [84, 10, 130]]) at('stick', u, -220, 1, t, () => { r('O', shp(ea(0, -l, 28, 14, 180, 360), [[28, -l], [28, 20]], [[28, 20], [-28, 20]], [[-28, 20], [-28, -l]])); ink(arcs(0, -l, 28, 14, 0, 180), 6); ink(O([[20, -l + 3], [4, -l + 8], [-12, -l + 2], [-6, -l - 5], [8, -l - 3]]), 4); ink(O([[-10, -l + 40], [-8, -l * .5], [-10, 0]]), 4) }) }, 3), () => { each(4, i => r('U', B([[-170 + i * 100, -240], [-130 + i * 100, -240], [-126 + i * 96, -100], [-130 + i * 92, 40], [-170 + i * 92, 40], [-174 + i * 98, -100]]))) })
+  // star anise
+  sack(1226, 1460, 1, .98, 3, () => { bold(() => r('B', bumps('-180,-226 -130,-300 -60,-350 10,-366 80,-340 140,-290 180,-226 0,-190', 70, 14, .3)), 4); for (const [u, w, t, q] of [[-90, -270, 10, 50], [4, -312, 40, 54], [96, -276, 0, 50], [20, -236, 20, 46]]) { ink(STAR(u, w, q, 8, .42, t), 5); ink(E(u, w, 7), 5) } }, () => { r('G', P('-260,-130 -195,-70 -130,-130 -65,-70 0,-130 65,-70 130,-130 195,-70 260,-130 260,-80 195,-20 130,-80 65,-20 0,-80 -65,-20 -130,-80 -195,-20 -260,-80')) })
+  sack(748, 1454, 1.12, 1.14, 0, () => { bold(() => r('Y', B('-186,-226! -112,-306 -54,-380 0,-404 54,-380 112,-306 186,-226! 0,-150')), 4); ink(O('-110,-250 -60,-320 -20,-370'), 4); ink(O('-50,-240 -16,-290 0,-330'), 4); for (const [u, w] of [[-120, -240], [-30, -262], [120, -244], [96, -270], [-66, -290], [36, -372]]) dot(u, w, 5) }, () => { r('R', P('0,-134 76,-66 0,2 -76,-66')); r('O', P('0,-102 40,-66 0,-30 -40,-66')); for (const s of [-1, 1]) ink(P([[s * 130, -104], [s * 164, -70], [s * 130, -36], [s * 96, -70]]), 5) })
+  at('scoop', 822, 1092, 1.04, 38, () => { bold(() => { r('B', B('-15,-30! -19,-190 0,-210 19,-190 15,-30!')); r('E', B('-60,-30! 60,-30! 66,50 40,96! -40,96! -66,50')) }, 4); ink(O('-36,0 -38,40 -26,72'), 4) })
 }),
 scene('avotoast', 'Avocado Brunch', () => {
-  bg('P'); each(7, i => each(7, j => (i + j) % 2 && r('S', Q(i * 215, j * 215, 215, 215)))); plate(700, 760, 620, 600, 'S', 'U'); at('toast', 560, 760, 1.3, -10, () => { r('O', B('-190,230! -210,-40 -240,-170 -120,-240 0,-220 120,-240 240,-170 210,-40 190,230!')); r('G', B('-150,190! -170,-40 -190,-140 -90,-190 0,-170 100,-190 190,-140 170,-40 150,190!')); r('S', B('-90,60 -110,-60 0,-120 100,-80 110,40 20,110')); r('Y', E(0, -6, 56)); each(4, i => r('R', E([-130, 140, 120, -120][i], [-120, -110, 140, 140][i], 27))) }); at('avo', 1010, 940, 1.2, 24, () => { r('G', B('0,-230 90,-170 120,-20 150,90 80,200 -80,200 -150,90 -120,-20 -90,-170')); r('M', B('0,-190 64,-140 90,-10 114,86 60,164 -60,164 -114,86 -90,-10 -64,-140')); r('B', E(0, 60, 74)) }); each(3, i => at('tom', [960, 1100, 900][i], [450, 540, 590][i], 1, 0, () => { r('R', E(0, 0, 70)); each(3, k => r('O', E(...pol(0, 0, 36, k * 120), 20))) })); cup(1310, 330, 220, 'Y', 'R', 'B'); at('fork', 130, 1210, 1.1, 0, () => { r('E', RR(-14, -40, 28, 260, 14)); r('E', B('-44,-240! -44,-100 0,-30 44,-100 44,-240! 20,-240! 20,-140! -20,-140! -20,-240!')) }); leaf(1330, 1250, 200, 230, 110, 'G', true); leaf(1330, 1250, 130, 200, 100, 'M', true)
+  // a table by the wall: toasts on a plate in front, whole fruit and juice behind them
+  pen(4, () => { each(7, i => r(i % 2 ? 'S' : 'K', Q(i * 220 - 20, -10, 220, 720))) })
+  pen(5, () => { r('B', Q(330, 250, 700, 34)); r('B', P('390,284 440,284 412,340 390,340')); r('B', P('920,284 970,284 970,340 948,340'))
+    at('pot', 500, 250, 1, 0, () => { bold(() => { for (const [t, l] of [[-128, 128], [-52, 128], [-90, 134]]) foil(0, -100, l, t, t === -90 ? 'M' : 'G', .52) }, 2); r('R', P('-72,-104 72,-104 54,0 -54,0')); r('R', RR(-84, -124, 168, 36, 10)) })
+    at('jar', 690, 250, 1, 0, () => { r('M', RR(-62, -130, 124, 130, 20)); r('Y', RR(-54, -160, 108, 36, 10)); r('S', Q(-40, -92, 80, 56)) })
+    at('jug', 860, 250, 1, 0, () => { r('U', T('56,-120 110,-120 110,-50 52,-40', [13, 14, 14, 13])); r('U', B('-62,-150! 62,-150! 50,-100 70,-40 50,0! -50,0! -70,-40 -50,-100')) }) })
+  r('R', Q(-10, 700, 1520, 820), 5); ink(L('-10,730 1510,730'), 4)
+  // a mat under the plate, and a folded napkin with a fork beside it
+  bold(() => r('M', P('150,800 1540,800 1700,1452 -46,1452')), 3); ink(L('1500,1416 20,1416 186,826 1500,826'), 4)
+  // on a little board behind the plate: a whole avocado on its side, and a half lying on its round back, cut face up
+  bold(() => { r('B', P('56,852 836,852 836,884 56,884')); r('S', P('150,694 742,694 836,852 56,852')) }, 4); for (const t of ['590,816 660,810 740,820']) ink(O(t), 4)
+  at('whole', 540, 690, 1, 0, () => { const skin = B('-196,34 -172,-8 -110,-40 -20,-86 80,-104 166,-72 204,0 190,66 130,102 20,108 -100,92 -172,72'); bold(() => r('G', skin), 5); bold(() => r('B', B('-182,12! -212,2 -226,28 -210,54 -186,54!')), 3)
+    for (const [u, v] of [[-120, 6], [-60, -26], [-70, 30], [-10, -48], [0, 4], [50, -72], [60, -26], [70, 30], [118, -56], [120, -2], [160, -18], [130, 52], [166, 36], [20, 56], [80, 74], [-40, 68], [-110, 52]]) ink(arcs(u, v, 10, 8, 120 + u, 270 + u), 4) })
+  at('half', 282, 726, 1, -5, () => {
+    // pear-shaped face, foreshortened; the rounded skin shows below it
+    const f = (k, dy = 0) => [[-164, 4], [-146, -46], [-92, -78], [-20, -78], [50, -56], [110, -44], [152, -26], [164, 2], [148, 28], [106, 44], [50, 56], [-20, 80], [-92, 82], [-146, 52]].map(([u, v]) => [(u + 10) * k - 10, v * k + dy])
+    bold(() => { r('B', B('-165,0! -160,50 -122,94 -60,112 20,108 100,82 148,48 165,0! 60,-30 -60,-30')); r('G', B(f(1))) }, 5); r('M', B(f(.83))); bold(() => r('B', shp(ea(-64, 6, 58, 58, 180, 360), ea(-64, 6, 58, 38, 0, 180))), 3); ink(O('-100,-4 -88,-28 -66,-36'), 5) })
+  // orange juice
+  at('glass', 1240, 900, 1.12, 0, () => {
+    bold(() => r('K', shp(ea(0, -400, 142, 32, 180, 360), '142,-400 134,-280 126,-160 119,-40 106,4 58,22 0,27 -58,22 -106,4 -119,-40 -126,-160 -134,-280 -142,-400')), 6)
+    r('O', B('-118,-310! -112,-200 -106,-100 -101,-32 -90,-8 -50,4 0,8 50,4 90,-8 101,-32 106,-100 112,-200 118,-310! 60,-290 0,-284 -60,-290')); r('O', E(0, -310, 118, 26))
+    cube(-34, -290, 74, -10); cube(36, -226, 70, 14); slice(-2, -92, 92, 'Y', 'S', 6, .8, 14, true); ink(arcs(0, -400, 142, 32, 0, 180), 6); bold(() => slice(-138, -404, 100, 'O', 'Y', 8, 1, 0, true), 4) })
+  at('napkin', 1410, 1220, 1, 0, () => { const cloth = P('-110,-212 64,-222 240,330 -34,330'); bold(() => r('S', cloth), 4); ink(L('-86,-190 -10,330'), 4)
+    at('fork', 10, 12, .88, -9, () => { bold(() => r('E', B('-54,-190! -52,-110 -34,-66 -12,-36 -13,80 -19,188 0,208 19,188 13,80 12,-36 34,-66 52,-110 54,-190! 51,-204 44,-210 37,-204 34,-190! 32,-128 23,-116 14,-128 11,-190! 7,-206 0,-211 -7,-206 -11,-190! -14,-128 -23,-116 -32,-128 -34,-190! -37,-204 -44,-210 -51,-204')), 3); ink(O('0,100 0,180'), 4) }) })
+  at('serving', 672, 1112, .9, 0, () => at('plate', -750, -1130, 1, 0, () => {
+  // the plate
+  bold(() => { r('U', cyl(750, 1130, 660, 238, 1168, 600, 234)); r('S', E(750, 1130, 660, 238)) }, 6); ink(E(750, 1124, 560, 186), 4); for (const i of [0, 1, 7, 8, 9, 10, 11, 12, 22, 23]) { const a = i * 15 + 5, [x, y] = ea(750, 1128, 612, 213, a, a)[0]; ink(E(x, y, 14, 9), 5) }
+  // a slab of bread lying flat: its top face squashed by the view, its side H high
+  const slab = (x, y, k, a, H, face, draw) => {
+    const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), q = fl(B(face)).map(([u, v]) => [x + k * (u * c - v * s), y + k * .56 * (u * s + v * c)]), n = q.length
+    const lo = q.reduce((m, p, i) => p[0] < q[m][0] ? i : m, 0), hi = q.reduce((m, p, i) => p[0] > q[m][0] ? i : m, 0), walk = (i, j) => { const o = []; for (let z = i; ; z = (z + 1) % n) { o.push(q[z]); if (z === j) return o } }
+    const A = walk(lo, hi), Z = walk(hi, lo), mean = p => p.reduce((m, v) => m + v[1], 0) / p.length, [up, dn] = mean(A) < mean(Z) ? [A, Z] : [Z.slice().reverse(), A.slice().reverse()]
+    bold(() => { r('B', P([...up, ...dn.map(([u, v]) => [u, v + H])])); r('B', P(q)) }, 5)
+    at('face', x, y, [k, k * .56], 0, () => at('turn', 0, 0, 1, a, draw))
+  }
+  const bread = '-220,210! -232,30 -244,-60 -292,-130 -262,-224 -130,-262 0,-254 130,-262 262,-224 292,-130 244,-60 232,30 220,210! 0,226', crumb = B('-190,180! -200,30 -212,-66 -252,-134 -228,-198 -116,-228 0,-222 116,-228 228,-198 252,-134 212,-66 200,30 190,180! 0,194')
+  slab(548, 1010, 1.08, -14, 46, bread, () => { r('Y', crumb); bold(() => each(7, i => at('sl', -168 + i * 50, -16, 1.05, -14 + i * 6, () => { r('G', B('-34,-176! 20,-164 70,-100 86,0 70,100 20,164 -34,176! -10,90 0,0 -10,-90')); ink(O('0,-140 42,-86 56,0 42,86 0,140'), 5) })), 3) })
+  slab(960, 1130, 1.12, 10, 46, bread, () => { r('Y', crumb); for (const [u, w, q] of [[-206, -150, 9], [-176, -188, 7], [214, -160, 9], [172, 142, 9], [120, 170, 7]]) ink(E(u, w, q, q), 4) })
+  // a big fried egg runs out over the spread, the yolk to one side
+  at('egg', 958, 1110, 1, 0, () => {
+    const white = B('-214,14 -206,-34 -150,-50 -118,-84 -50,-82 0,-102 70,-90 110,-96 176,-60 180,-18 214,12 184,52 118,50 74,84 10,74 -40,92 -100,70 -130,46 -186,48')
+    bold(() => r('S', white), 4); bold(() => r('O', shp(ea(-50, -14, 92, 70, 180, 360), ea(-50, -14, 92, 48, 0, 180))), 3); ink(O('-112,-26 -100,-52 -70,-68'), 5); ink(O('70,44 116,24 164,24'), 4); ink(O('86,-62 120,-60 142,-42'), 4); for (const [u, v] of [[70, -20], [102, 2], [58, 18], [138, -14], [-10, 58], [-160, 14]]) dot(u, v, 5, 4) })
+  // tomatoes on the plate, basil beside them
+  bold(() => { foil(630, 1290, 170, 196, 'G', .56); foil(620, 1290, 160, 150, 'G', .56) }, 2)
+  for (const [x, y] of [[700, 1250], [800, 1290], [676, 1316]]) { bold(() => r('R', E(x, y, 58, 55)), 4); ink(arcs(x, y, 38, 36, 190, 260), 5); for (const t of [20, 90, 160, 230, 310]) ink(L([[x + 6, y - 28], [x + 6 + 22 * Math.cos(t * Math.PI / 180), y - 28 + 13 * Math.sin(t * Math.PI / 180)]]), 7) }
+  }))
 }),
 scene('fruitcooler', 'Tropical Coolers', () => {
-  bg('K'); r('Y', E(1130, 330, 200)); land('U', '-10,760 1510,750'); land('S', '-10,1130 1510,1120'); at('coco', 330, 1300, 1.3, 0, () => { r('B', E(0, -150, 190, 180)); r('S', E(0, -270, 150, 56)); r('M', E(0, -272, 116, 38)); r('R', P('40,-290 110,-540 140,-530 76,-280')); at('umb', -60, -440, .7, -14, () => { ink(L('0,0 0,190'), 9); each(5, i => r(i % 2 ? 'Y' : 'P', [['M', 0, -100], ['L', -170 + i * 68, 20], ['L', -102 + i * 68, 20], ['Z']])) }); daisy(130, -310, 80, 5, 'P', 'Y') }); at('hurr', 780, 1330, 1.3, 0, () => { each(4, i => r(['R', 'O', 'Y', 'O'][i], B([[-[110, 80, 86, 120, 130][i], -90 - i * 100 + 0], [[110, 80, 86, 120, 130][i], -90 - i * 100], [[80, 86, 120, 130, 130][i], -190 - i * 100], [-[80, 86, 120, 130, 130][i], -190 - i * 100]].map(p => Object.assign(p, { corner: true }))))); r('K', P('-16,-90 16,-90 16,-20 -16,-20')); r('K', E(0, -10, 100, 24)); each(4, i => r('G', PET(-80, -480, -140 + i * 30, 0, 190, 50))); r('Y', B('-150,-480! -90,-560 -20,-480!')); cherry(90, -520, 36) }); at('mart', 1200, 1310, 1.2, 0, () => { r('G', P('-190,-400 190,-400 0,-190')); r('K', P('-14,-200 14,-200 14,-20 -14,-20')); r('K', E(0, -10, 110, 24)); r('M', E(150, -400, 90)); r('S', E(150, -400, 66)); each(6, i => r('G', SEC(150, -400, 12, 56, i * 60 + 8, i * 60 + 52))) }); palm(120, 780, 460, 40); star(560, 1420, 60, 'O')
+  pen(4, () => { bg('K'); r('Y', E(1236, 268, 126)); r('M', B('-10,640! 60,560 200,520 330,570 420,640!')); r('U', Q(-10, 640, 1520, 330)); for (const [x, y, w] of [[470, 720, 80], [1010, 790, 70], [80, 740, 70], [180, 860, 60]]) wave(x, y, w); land('S', '-10,930 300,900 700,940 1100,890 1510,930') })
+  function wave(x, y, w) { ink(O([[x - w, y], [x - w / 2, y - 14], [x, y], [x + w / 2, y - 14], [x + w, y]]), 5) }
+  pen(5, () => at('boat', 1322, 690, 1.06, 0, () => {
+    // hull, mast stepped in it, boom at its foot, the two sails made fast to both
+    r('O', B('0,-206! 34,-140 84,-34! 0,-34!')); r('S', B('0,-190! -30,-120 -78,-20! -40,-26 0,-34!')); ink(L('0,-6 0,-222'), 11); ink(L('-2,-34 92,-34'), 9); r('R', B('-104,-14! 0,-6 104,-14! 84,20 62,36! -62,36! -88,18')) ; ink(O('-150,42 -110,34 -70,44 -30,34 10,44 50,34 90,44 140,36'), 5) }))
+  // palm fronds: a rib with long leaflets on both sides
+  const frond = (t, n, c, c2, l = 210) => { bold(() => each(n, i => { const u = .1 + .86 * i / (n - 1), { p, t: v } = along(pt(t), u), a = Math.atan2(v[1], v[0]) * 180 / Math.PI, q = l * (1 - .62 * u) * (u < .2 ? .9 : 1); for (const s of [-1, 1]) r(i % 2 ? c2 : c, PET(p[0], p[1], a + s * (62 - 26 * u), 0, q, 48 - 14 * u, .42)) }), 2); const e = along(pt(t), 1), a = Math.atan2(e.t[1], e.t[0]) * 180 / Math.PI; r(c, PET(...e.p, a, 0, 90, 36, .42)); ink(O(t), 10) }
+  frond('-40,-20 130,40 310,70 470,60', 7, 'M', 'G', 200); frond('-40,60 60,150 130,270 160,400', 7, 'G', 'M', 200); frond('1540,-20 1400,60 1230,100 1070,90', 7, 'G', 'M', 200)
+  bold(() => r('B', Q(-20, 1180, 1540, 360)), 5); ink(L('-10,1212 1510,1212'), 4); r('O', Q(-10, 1400, 1520, 120)); ink(O('560,1460 760,1450 960,1466'), 4); ink(O('60,1300 120,1294 170,1304'), 4)
+  const foot = (w, y) => { r('K', E(0, 0, w, w * .2)); r('K', vessel(0, `34,${y} 20,${y * .62} 26,${y * .34} ${w * .5},${-w * .07}`, .2)) }
+  // the tall one stands behind
+  at('tall', 780, 1290, 1, 0, () => {
+    bold(() => { r('P', P('10,-740 -30,-1072 8,-1078 52,-740')) }, 4)
+    const o = '190,-820 176,-700 128,-560 150,-430 158,-330 120,-220 46,-150'
+    bold(() => { foot(150, -160); r('K', vessel(0, o, .17, true)) }, 6); const inn = vessel(0, '158,-740 146,-690 100,-560 122,-430 129,-330 94,-226 34,-178', .17)
+    r('R', inn); within(inn, () => { r('O', B('-220,-800! 220,-800! 220,-420! 120,-396 40,-430 -50,-392 -130,-424 -220,-400!')); r('Y', B('-220,-800! 220,-800! 220,-590! 100,-566 0,-600 -100,-564 -220,-590!')) }); ink(inn, 5); r('Y', E(0, -740, 158, 27)); ink(E(0, -820, 190, 33), 6); 0
+    // a wedge of pineapple on the rim: scaly rind, fibres running to the core, the tuft of stiff leaves on top
+    at('pine', -186, -842, 1.02, -19, () => {
+      const blade = (x, a, l, w, bend, c) => at('blade', x, -118, 1, a, () => { r(c, B([Object.assign([-w * .6, 20], { corner: true }), [-w, -l * .3], [-w * .7 + bend * .3, -l * .66], Object.assign([bend, -l], { corner: true }), [w * .7 + bend * .3, -l * .62], [w, -l * .28], Object.assign([w * .6, 20], { corner: true })])); ink(O([[0, -l * .34], [bend * .2, -l * .56], [bend * .6, -l * .8]]), 4) })
+      const outer = [[-136, -78], [-72, -118], [0, -132], [72, -118], [136, -78]], inner = [[112, -34], [60, -68], [0, -80], [-60, -68], [-112, -34]], rind = shp(outer, [outer.at(-1), inner[0]], inner, [inner.at(-1), outer[0]])
+      bold(() => { blade(-46, -60, 160, 28, -26, 'G'); blade(40, 50, 146, 31, 16, 'G'); blade(-22, -28, 160, 26, -16, 'M'); blade(22, 28, 166, 26, 16, 'M'); blade(0, 0, 178, 30, 4, 'G'); r('Y', shp(inner.slice().reverse(), '112,-34 8,118', '8,118 -8,118', '-8,118 -112,-34')); r('O', rind) }, 4)
+      within(rind, () => { for (const k of [-1, 1]) each(5, i => ink(L([[-104 + i * 52 - k * 34, -140], [-104 + i * 52 + k * 34, -20]]), 5)) }); ink(rind, 6)
+      for (const t of ['-56,-30 -30,16', '0,-44 0,20', '56,-30 30,16', '-10,50 -4,80']) ink(L(t), 5)
+    })
+    at('umb', 116, -940, 1, 18, () => { ink(L('0,-30 0,190'), 9); bold(() => { each(5, i => { const f = q => [-170 + q * 68, 6 + 34 * Math.sin(q / 5 * Math.PI)]; r(i % 2 ? 'Y' : 'L', shp([[0, -110], f(i)], [f(i), [(f(i)[0] + f(i + 1)[0]) / 2, (f(i)[1] + f(i + 1)[1]) / 2 - 12], f(i + 1)], [f(i + 1), [0, -110]])) }) }, 4); dot(0, -118, 10) })
+  })
+  at('coco', 386, 1400, 1.06, 0, () => {
+    // half a coconut: rough husk, thick white flesh, water
+    bold(() => { r('B', FUR('-226,-332_! 0,-396 226,-332! 262,-230 246,-104 160,-14 0,18 -160,-14 -246,-104 -262,-230', 30, 8, .6)); r('B', bumps(ea(0, -330, 232, 70, 0, 340, 18), 58, 5, .5)); r('S', E(0, -330, 204, 56)) }, 5); r('M', E(0, -324, 138, 32)); ink(arcs(0, -318, 104, 18, 200, 300), 4)
+    r('R', shp('58,-322 108,-620', '108,-620 150,-612', '150,-612 100,-318', ea(79, -320, 21, 8, 0, 180))); for (const t of ['58,-322 108,-620 150,-612 100,-318']) ink(L(t), 10); r('R', shp('58,-322 108,-620', '108,-620 150,-612', '150,-612 100,-318', ea(79, -320, 21, 8, 0, 180)), 5); ink(arcs(79, -318, 44, 14, 20, 340), 4)
+    // husk hairs run from the rim down round the belly
+    for (const [a, u, v] of [[-72, .1, .42], [-72, .5, .74], [-54, .02, .3], [-54, .4, .72], [-38, .14, .5], [-38, .6, .9], [-22, .04, .34], [-22, .44, .66], [-22, .74, .95], [-7, .16, .46], [-7, .56, .88], [8, .04, .3], [8, .4, .7], [8, .78, .96], [22, .14, .52], [22, .62, .9], [38, .03, .32], [38, .42, .76], [54, .12, .44], [54, .54, .8], [72, .06, .36], [72, .46, .7]]) { const f = t => { const h = Math.sin(a * Math.PI / 180); return [h * (226 + 40 * Math.sin(t * Math.PI * .8)) * Math.sqrt(Math.max(0, 1 - t * t * .86)), -330 + 70 * Math.cos(a * Math.PI / 180) + t * (278 + 66 * Math.cos(a * Math.PI / 180) - 70)] }; ink(O([f(u), f((u + v) / 2), f(v)]), 5) }
+    at('hib', -150, -356, 1, -14, () => { bold(() => { each(5, i => r('P', B([[0, 0], ...[[34, -30], [104, -46], [128, 0], [104, 46], [34, 30]].map(([u, w]) => { const a = (i * 72 - 90) * Math.PI / 180, k = .84; return [k * (u * Math.cos(a) - w * Math.sin(a)), k * (u * Math.sin(a) + w * Math.cos(a))] })]))) }, 3); r('Y', E(0, 0, 24)); each(5, i => ink(L([pol(0, 0, 42, i * 72 - 90), pol(0, 0, 72, i * 72 - 90)]), 4)) })
+  })
+  at('round', 1130, 1420, 1.08, 0, () => {
+    bold(() => { foot(150, -170); r('K', shp(ea(0, -480, 170, 34, 180, 360), '170,-480 222,-400 226,-300 160,-200 40,-160', '40,-160 -40,-160', '-40,-160 -160,-200 -226,-300 -222,-400 -170,-480')) }, 6)
+    const inn = shp(ea(0, -400, 204, 32, 180, 0), '204,-400 208,-300 146,-212 30,-176', '30,-176 -30,-176', '-30,-176 -146,-212 -208,-300 -204,-400'); r('G', inn); r('M', E(0, -400, 204, 32)); ink(E(0, -400, 204, 32), 5); ink(E(0, -480, 170, 34), 6)
+    cube(-88, -384, 84, -12); cube(40, -346, 84, 14); foil(-60, -230, 110, -24, 'M', .6, true); ink(O('190,-340 184,-280 150,-236'), 6)
+    bold(() => slice(170, -486, 112, 'O', 'Y', 8, 1, 0, true), 5)
+  })
 }),
 scene('vegcrate', 'Market Vegetable Crate', () => {
-  bg('S'); each(5, i => r(i % 2 ? 'S' : 'G', Q(i * 300, -10, 300, 950))); r('E', Q(-10, 1290, 1520, 230)); each(3, i => at('leek', 330 + i * 70, 860, 1, -16 + i * 5, () => { r('M', RR(-32, -260, 64, 300, 26)); each(3, k => r(k % 2 ? 'Y' : 'G', PET(0, -240, -120 + k * 30, 0, 330, 76, .5))) })); each(4, i => at('carrot', 960 + i * 76, 850, 1, 10 + i * 7, () => { each(3, k => leaf(0, -200, -120 + k * 30, 190, 60, 'G')); r('O', B('-44,-200 0,-220 44,-200 30,-40 0,80 -30,-40')); each(2, k => ink(L([[-30, -150 + k * 70], [6, -146 + k * 70]]), 6)) })); at('cab', 720, 790, 1.3, 0, () => { r('G', B('-190,60 -200,-90 -100,-190 100,-190 200,-90 190,60')); r('M', B('-120,60 -130,-60 -50,-130 60,-130 130,-50 120,60')); r('G', E(0, -20, 76)); ink(O('0,-90 0,-30 0,50'), 7); ink(O('-60,-60 0,-10 60,-60'), 7) }); r('R', E(480, 850, 100)); r('L', B('880,900 900,780 980,700 1040,760 1000,900')); r('R', E(1150, 880, 90)); r('Y', B('560,930! 540,820 600,790 640,830 700,800 720,930!')); each(3, j => r(j % 2 ? 'O' : 'B', Q(200, 920 + j * 124, 1100, 112))); each(2, i => r('B', Q(230 + i * 980, 900, 60, 390))); r('Y', RR(560, 1010, 380, 150, 24)); each(3, i => r('R', E(660 + i * 90, 1086, 30))); each(3, i => r('LRY'[i], E(140 + i * 90, 1400 + i % 2 * 30, 62, 54))); at('mushy', 1240, 1420, 1, 0, () => each(2, i => { r('S', RR(-60 + i * 130, -50, 50, 80, 20)); r('S', B(`${-100 + i * 130},-40! ${-80 + i * 130},-120 ${10 + i * 130},-120 ${30 + i * 130},-40!`)) }))
+  // the crate is a box in space, U long, V deep, T high, turned a little and seen from above; w(u, v, y) is a point of it (v runs away from us)
+  const at3 = camB(724, 1196, 28), D = Math.PI / 180, F = 27 * D, U = 960, V = 560, T3 = 330
+  const w = (u, v, y) => { const a = u - U / 2, b = v - V / 2; return at3(a * Math.cos(F) + b * Math.sin(F), y, -a * Math.sin(F) + b * Math.cos(F)) }
+  const quad = (c, ...q) => r(c, P(q))
+  // sky, hills with a field in rows, trees; the counter
+  pen(4, () => { bg('K'); r('Y', E(104, 424, 74)); land('M', '-20,520 240,430 560,500 900,420 1240,520 1520,450', 1000); land('G', '-20,640 300,580 700,640 1100,570 1520,620', 1000); for (const t of ['40,770 90,690 160,618', '220,770 230,690 250,600', '1420,770 1400,690 1370,606']) ink(O(t), 4); })
+  pen(5, () => { each(4, i => { const y = [770, 880, 1020, 1210, 1510]; r(i % 2 ? 'S' : 'O', Q(-10, y[i], 1520, y[i + 1] - y[i])) }) }); ink(L('-10,770 1510,770'), 7)
+  // striped awning
+  pen(5, () => { each(9, i => { const x = -30 + i * 174, x1 = x + 174, f = q => 750 + (q - 750) * .86; r(i % 2 ? 'S' : 'R', shp([[f(x), -10], [f(x1), -10], [x1, 170]], ea(x + 87, 170, 87, 62, 0, 180), [[x, 170], [f(x), -10]])) }) })
+  // inner faces of the two far walls
+  bold(() => { quad('B', w(0, V, 0), w(U, V, 0), w(U, V, T3), w(0, V, T3)); quad('B', w(0, 0, 0), w(0, V, 0), w(0, V, T3), w(0, 0, T3)) }, 3)
+  ink(L([w(0, V, T3 * .66), w(U, V, T3 * .66)]), 6); ink(L([w(0, 0, T3 * .66), w(0, V, T3 * .66)]), 6)
+  // ---- the vegetables, from the back
+  const corn = (x, y, k, a) => at('corn', x, y, k, a, () => {
+    const cob = B('-78,120 -86,-60 -62,-200 0,-268 62,-200 86,-60 78,120')
+    bold(() => { r('M', B('-40,150! -150,60 -170,-90 -150,-190! -92,-120 -50,0 0,150!')); r('M', B('40,150! 150,60 176,-70 164,-170! 96,-110 50,0 0,150!')); r('Y', cob) }, 5)
+    within(cob, () => pen(5, () => each(9, j => each(4, i => { const x = [-86, -44, 0, 44, 86], y = -262 + j * 42; r((i + j) % 3 ? 'Y' : 'O', B([[x[i], y + (i ? i === 3 ? 6 : 10 : 0)], [x[i + 1], y + (i === 3 ? 0 : i ? 10 : 6)], [x[i + 1], y + 42 + (i === 3 ? 0 : 8)], [x[i], y + 42 + (i ? 8 : 0)]])) })))); ink(cob, 6)
+    bold(() => { r('G', B('-60,190! -130,120 -128,10 -96,-70! -50,10 -6,80 10,190!')); r('G', B('60,190! 130,120 128,20 104,-50! 50,30 6,90 -10,190!')) }, 5); ink(O('-94,-30 -70,60 -34,150'), 4);
+  })
+  const broccoli = (x, y, k, a) => at('broccoli', x, y, k, a, () => {
+    bold(() => { r('M', B('-56,400! -50,230 -44,120 -70,60 -130,20! 130,20! 72,60 44,120 52,230 60,400!')) }, 5); ink(O('-20,200 -16,120 -40,70'), 4); ink(O('18,200 14,110 40,66'), 4)
+    bold(() => { for (const [u, v, p, q] of [[-132, -20, 86, 72], [136, -24, 84, 72], [-76, -116, 90, 78], [84, -120, 90, 78], [4, -168, 86, 72], [0, -28, 104, 82]]) { r('G', bumps(ea(u, v, p, q, 0, 330, 12), 58, 18, .2)); for (const [s, t] of [[-.4, -.3], [.3, -.42], [-.06, .2], [.46, .22], [-.52, .32]]) ink(arcs(u + p * s, v + q * t, 17, 13, 190, 350), 5) } }, 5)
+  })
+  const pumpkin = (x, y, k, a) => at('pumpkin', x, y, k, a, () => {
+    bold(() => { for (const [u, p, q, c] of [[-168, 96, 150, 'O'], [168, 96, 150, 'O'], [-96, 104, 168, 'Y'], [96, 104, 168, 'Y'], [0, 92, 178, 'O']]) r(c, E(u, Math.abs(u) * .04, p, q)) }, 6)
+    for (const t of ['-226,-40 -236,10 -222,56', '-150,-104 -174,-30 -168,50', '-44,-128 -56,-60 -56,20', '216,-60 232,-10 226,44', '146,-108 168,-40 166,30']) ink(O(t), 4)
+    bold(() => r('G', B('-64,-142! -30,-172 -28,-214 -62,-262! -6,-280! 24,-226 34,-176 70,-140! 36,-152 22,-130 0,-150 -22,-128 -38,-152')), 3); ink(O('-4,-168 0,-214 -20,-252'), 4)
+  })
+  const pepper = (x, y, k, a, c) => at('pepper', x, y, k, a, () => {
+    bold(() => r(c, B('0,-96 44,-122 104,-116 142,-64 140,10 116,90 84,146 48,158 10,142 -30,160 -78,146 -116,88 -142,8 -142,-66 -104,-116 -44,-122')), 6)
+    ink(O('-44,-84 -66,0 -44,124'), 5); ink(O('48,-84 66,0 42,124'), 5); ink(O('-116,-50 -122,0 -110,44'), 5)
+    bold(() => r('G', B('-56,-100! -30,-116 -16,-134 -12,-166 -28,-196! 16,-208! 24,-166 24,-132 40,-114 60,-98! 28,-84 0,-74 -28,-84')), 4)
+  })
+  const tomato = (x, y, k, a) => at('tomato', x, y, k, a, () => { bold(() => r('R', B('0,-92 60,-104 116,-66 132,4 104,74 44,106 -44,106 -106,74 -132,4 -116,-66 -60,-104')), 6); ink(O('-104,-10 -98,34 -74,64'), 5)
+    bold(() => r('G', B('-12,-86! -44,-104 -86,-96! -54,-72 -62,-30! -24,-54 0,-14! 22,-54 64,-34! 54,-72 88,-92! 46,-104 14,-88! 16,-112 30,-134! 8,-142! -6,-116')), 3) })
+  const aubergine = (x, y, k, a) => at('aubergine', x, y, k, a, () => { bold(() => r('L', B('0,-190 58,-168 84,-90 116,20 128,120 96,204 0,238 -96,204 -128,120 -116,20 -84,-90 -58,-168')), 6); ink(O('-84,20 -96,110 -70,176'), 5); ink(O('-60,-60 -70,-30 -74,-10'), 5)
+    bold(() => r('G', B('-18,-190! -14,-230 -34,-268! 12,-282! 22,-232 22,-192! 70,-172 92,-120 96,-70! 56,-96 34,-48! 4,-92 -30,-40! -48,-94 -94,-66! -90,-124 -66,-172')), 4) })
+  corn(446, 590, 1.12, -17); broccoli(1052, 548, 1.1, 6)
+  pumpkin(736, 704, 1.06, -4)
+  aubergine(1186, 872, .92, 40)
+  pepper(404, 856, .98, -14, 'R'); pepper(642, 940, 1, 8, 'Y')
+  tomato(1040, 1000, .82, 14); tomato(884, 1034, .98, -4)
+  // the two near walls: three boards each, corner posts, nails, and the top edge that shows how thick the wood is
+  const wood = 40, H3 = T3 / 3, c3 = ['S', 'O', 'S'], front = (c, u0, u1, y0, y1) => quad(c, w(u0, 0, y0), w(u1, 0, y0), w(u1, 0, y1), w(u0, 0, y1)), end = (c, v0, v1, y0, y1) => quad(c, w(U, v0, y0), w(U, v1, y0), w(U, v1, y1), w(U, v0, y1))
+  bold(() => {
+    each(3, j => { front(c3[j], 0, U, j * H3, (j + 1) * H3); end(c3[j], 0, V, j * H3, (j + 1) * H3) })
+    front('B', 0, 76, 0, T3); front('B', U - 76, U, 0, T3); end('B', 0, 88, 0, T3); end('B', V - 88, V, 0, T3)
+    r('Y', P([w(0, 0, T3), w(U, 0, T3), w(U, V, T3), w(U - wood, V, T3), w(U - wood, wood, T3), w(0, wood, T3)]))
+  }, 6)
+  each(3, j => { for (const u of [38, U - 38]) dot(...w(u, 0, (j + .5) * H3), 8); for (const v of [44, V - 44]) dot(...w(U, v, (j + .5) * H3), 7, 8) })
+  for (const [u0, u1, y] of [[120, 300, 64], [150, 290, 290], [660, 850, 270], [700, 830, 160], [640, 800, 40], [110, 230, 172], [420, 560, 30]]) ink(O([w(u0, 0, y), w((u0 + u1) / 2, 0, y + 9), w(u1, 0, y - 3)]), 4)
+  for (const [v0, v1, y] of [[130, 300, 60], [230, 420, 170], [140, 330, 280]]) ink(O([w(U, v0, y), w(U, (v0 + v1) / 2, y + 8), w(U, v1, y - 2)]), 4)
+  // the grower's sign, painted with a radish-round tomato and two leaves
+  { const g = p => p.map(([a, b]) => w(480 + a, 0, 172 + b)), ell = (x, y, p, q) => B(g(Array.from({ length: 16 }, (_, i) => [x + p * Math.cos(i * Math.PI / 8), y + q * Math.sin(i * Math.PI / 8)]))), box = (a, b) => P(g([[-a, -b + 20], [-a + 18, -b], [a - 18, -b], [a, -b + 20], [a, b - 20], [a - 18, b], [-a + 18, b], [-a, b - 20]]))
+    bold(() => r('M', box(176, 84)), 4); ink(box(156, 66), 4); for (const s of [-1, 1]) { const q = g([[s * 26, 0], [s * 60, 34], [s * 124, 4], [s * 70, -28]]); q[0].corner = q[2].corner = true; r('G', B(q)); ink(L(g([[s * 40, 0], [s * 100, 3]])), 4) } r('R', ell(0, 0, 46, 48)) }
+  // on the counter: an open pod of peas, a tomato, a floret of broccoli
+  at('pod', 300, 1378, 1, 12, () => { bold(() => r('G', B('-230,-30! -150,-66 0,-78 150,-64 232,-24! 160,46 0,74 -150,48')), 6); r('M', B('-196,-22! -110,-42 0,-48 110,-42 196,-18! 120,24 0,38 -120,22')); bold(() => each(5, i => r('G', E(-128 + i * 64, -4 + [6, 0, 0, 1, 6][i], [32, 37, 39, 37, 32][i])), 2)); each(5, i => ink(arcs(-128 + i * 64, -2, 20, 20, 190, 260), 4)); bold(() => r('G', B('-222,-22! -250,-44 -284,-40! -290,-14! -258,-14 -226,-26!')), 3) })
+  const onion = (x, y, k, a, c) => at('onion', x, y, k, a, () => { bold(() => r(c, B('0,-178! 20,-150 34,-112 96,-84 134,-10 112,70 50,108 0,114 -50,108 -112,70 -134,-10 -96,-84 -36,-112 -22,-146')), 6); for (const t of ['-14,-116 -70,-60 -84,10 -44,92', '2,-116 -14,-40 -12,20 0,96', '18,-116 66,-60 78,10 44,92']) ink(O(t), 4); for (const x of [-22, 0, 22]) ink(O([[x * .5, 118], [x, 130], [x * 1.3, 142]]), 5) })
+  onion(1366, 1212, .76, 8, 'P'); onion(1264, 1346, .94, -10, 'O')
 }),
 scene('honeypot', 'Honey and Bees', () => {
-  bg('O'); each(5, j => each(6, i => { const x = i * 300 + (j % 2) * 150 - 20, y = j * 260 + 40; (i * 3 + j) % 4 && r((i + j) % 3 ? 'Y' : 'S', NG(x, y, 150, 6)) })); r('B', Q(-10, 1230, 1520, 290)); at('pot', 620, 1330, 1.4, 0, () => { r('S', B('-190,-560! 190,-560! 180,-510 300,-360 290,-130 200,0! -200,0! -290,-130 -300,-360 -180,-510')); r('Y', B('-210,-590! 210,-590! 230,-520 210,-430 170,-420 150,-500 100,-480 80,-330 30,-320 10,-470 -60,-490 -90,-390 -140,-390 -150,-500 -220,-510')); r('O', E(0, -590, 210, 44)); each(3, i => r(i % 2 ? 'O' : 'Y', NG(-120 + i * 120, -190, 74, 6))) }); at('dipper', 960, 700, 1.2, 38, () => { r('B', RR(-16, -430, 32, 340, 16)); each(5, i => r(i % 2 ? 'S' : 'O', RR(-[50, 74, 84, 74, 50][i], -100 + i * 40, [50, 74, 84, 74, 50][i] * 2, 38, 18))) }); r('Y', T('1090,830 1100,960 1080,1100', [18, 14, 26])); const bee = (x, y, k, f, a = 0) => at('bee', x, y, [k * f, k], a, () => { r('K', PET(-6, -26, -120, 0, 110, 64)); r('K', PET(14, -26, -60, 0, 110, 64)); r('Y', E(0, 0, 84, 54)); r('B', B('-24,-52! -4,0 -24,52! 18,54! 38,0 18,-54!')); eye(-56, -10, 9); }); bee(270, 250, 1.1, 1, 10); bee(1200, 420, 1.2, -1, -10); bee(760, 200, .9, 1); daisy(1240, 1370, 130, 10, 'S', 'Y'); daisy(1050, 1430, 90, 9, 'S', 'Y')
+  pen(5, () => { bg('S'); each(5, j => each(6, i => r((i + j * 2) % 3 ? ((i + j * 2) % 3 === 1 ? 'Y' : 'O') : 'S', NG(i * 346 + (j % 2) * 173 - 54, j * 300 + 10, 200, 6)))) })
+  r('B', Q(-10, 1160, 1520, 360)); ink(L('-10,1190 1510,1190'), 4); for (const t of ['60,1300 160,1290 260,1304', '1240,1250 1360,1240 1460,1252']) ink(O(t), 4)
+  at('pot', 700, 1370, 1.2, 0, () => {
+    bold(() => { r('U', vessel(0, '236,-700 250,-660 222,-610! 330,-520 390,-380 380,-220 310,-70 230,0', .15, true)) }, 6)
+    const pot = vessel(0, '236,-700 250,-660 222,-610! 330,-520 390,-380 380,-220 310,-70 230,0', .15, true), band = (y0, y1, w0, w1, k = .15) => shp(ea(0, y0, w0, w0 * k, 180, 0), [[w0, y0], [w1, y1]], ea(0, y1, w1, w1 * k, 0, 180), [[-w1, y1], [-w0, y0]])
+    // everything on the belly is laid round it: a = angle from the middle, y = height; the pot's half width at y
+    const wide = y => { const t = [[-620, 214], [-520, 330], [-400, 388], [-230, 382], [-80, 312], [0, 236]]; let k = 1; while (k < 5 && t[k][0] < y) k++; const [a, b] = [t[k - 1], t[k]]; return a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]) }, lay = (a, y) => [wide(y) * Math.sin(a), y + 56 * Math.cos(a)], ring = y => Array.from({ length: 25 }, (_, k) => lay((k / 12 - 1) * Math.PI / 2, y)), belt = (y0, y1) => shp(ring(y0), [ring(y0).at(-1), ring(y1).at(-1)], [...ring(y1)].reverse(), [ring(y1)[0], ring(y0)[0]])
+    within(pot, () => {
+      each(9, i => { const a = (i - 4) * .36; r(i % 2 ? 'K' : 'M', shp([-.18, -.17, -.11, 0, .11, .17, .18].map((u, k) => lay(Math.max(-1.57, Math.min(1.57, a + u)), -404 - [0, 40, 78, 92, 78, 40, 0][k])), [lay(Math.min(1.57, a + .18), -404), lay(a, -404), lay(Math.max(-1.57, a - .18), -404)])) })
+      r('Y', belt(-404, -196)); within(belt(-376, -224), () => { const q = 54, da = q * Math.sqrt(3) / 385; each(3, j => each(13, i => { const a0 = (i - 6 + (j % 2 ? .5 : 0)) * da, y0 = -300 + (j - 1) * q * 1.5; r((i + j) % 3 ? ((i + j) % 3 === 1 ? 'O' : 'Y') : 'S', P(Array.from({ length: 6 }, (_, k) => { const t = (k * 60 - 90) * Math.PI / 180; return lay(Math.max(-1.57, Math.min(1.57, a0 + q * Math.cos(t) / 385)), y0 + q * Math.sin(t)) }))) })) })
+      for (const y of [-404, -376, -224, -196]) ink(O(ring(y)), y === -404 || y === -196 ? 6 : 5)
+      each(7, i => { const a = (i - 3) * .4, p = lay(a, -70), q = lay(a, -150); ink(B([Object.assign(q, { corner: true }), lay(a + .09, -112), Object.assign([...p], { corner: true }), lay(a - .09, -112)]), 5) })
+    }); ink(pot, 6)
+    r('B', E(0, -700, 236, 38)); r('O', E(0, -690, 204, 28))
+    ink(O('-300,-450 -330,-420 -346,-380'), 6); ink(O('-290,-130 -260,-80 -220,-46'), 6)
+  })
+  at('dip', 742, 560, 1, 34, () => { bold(() => { r('B', B('-17,-60! -14,-300 -20,-420 -26,-450 0,-474 26,-450 20,-420 14,-300 17,-60!')); [[60, -70], [88, -34], [98, 4], [88, 42]].forEach(([w, y], i) => r(i % 2 ? 'S' : 'O', RR(-w, y - 17, w * 2, 36, 17))) }, 4) })
+  at('goo', 700, 1370, 1.2, 0, () => bold(() => r('Y', B('-244,-684! -160,-664 0,-656 160,-664 244,-684! 256,-640 246,-560 262,-470 236,-440 210,-470 204,-560 170,-600 130,-580 126,-500 104,-476 82,-500 76,-572 30,-596 -20,-580 -30,-470 -20,-360 -50,-326 -82,-360 -84,-470 -100,-576 -150,-596 -190,-570 -196,-520 -216,-500 -236,-520 -250,-600')), 4)); ink(O('650,740 646,860 648,930'), 5); ink(O('444,660 440,710 444,740'), 5); ink(O('980,700 984,760 988,800'), 5)
+  // a piece of comb on a dish: cells on top, honey running down its front
+  at('piece', 34, 0, 1, 0, () => {
+  bold(() => { r('S', cyl(258, 1392, 250, 62, 1412, 230, 60)); r('S', E(258, 1392, 250, 62)) }, 4)
+  { const top = P('80,1300 190,1206 470,1226 408,1330'), front = P('80,1300 408,1330 408,1400 88,1372'), side = P('408,1330 470,1226 470,1290 408,1400')
+    bold(() => { r('O', front); r('Y', side); r('Y', top) }, 4); within(top, () => at('cells', 270, 1266, [1, .62], 4, () => each(4, j => each(6, i => r((i + j) % 3 ? 'O' : 'Y', NG(-260 + i * 92 + (j % 2) * 46, -110 + j * 80, 53, 6)))))); ink(top, 6)
+    bold(() => r('Y', B('150,1310! 250,1312 360,1322! 356,1370 340,1384 324,1366 316,1342 296,1344 288,1400 268,1424 248,1400 244,1346 222,1340 212,1366 194,1376 178,1360 170,1330')), 3); ink(O('268,1350 266,1376 268,1396'), 4) }
+  })
+  const bee = (x, y, k, a, f = 1) => at('bee', x, y, [k * f, k], a, () => {
+    bold(() => { r('K', B('4,-50! -40,-130 -20,-200 40,-210 66,-150 40,-60!')); r('S', B('10,-46! 60,-130 130,-160 164,-120 130,-60 40,-34!')) }, 3); ink(O('10,-60 14,-110 28,-160'), 4); ink(O('40,-56 80,-90 124,-116'), 4)
+    for (const [u, w] of [[-20, 56], [20, 62], [56, 54]]) ink(O([[u, w - 14], [u + 10, w + 14], [u + 2, w + 34]]), 7)
+    const o = B('-70,0 -56,-46 0,-62 70,-50 128,-16 152,10! 120,36 60,58 0,60 -54,44')
+    bold(() => r('Y', o), 4); within(o, () => { r('B', B('-20,-80! 26,-80! 40,0 24,80! -22,80! -8,0')); r('B', B('66,-80! 104,-80! 114,0 96,80! 60,80! 78,0')) }); ink(o, 5)
+    bold(() => r('O', E(-84, -4, 54, 52)), 4); eye(-104, -12, 9); ink(O('-120,16 -106,28 -90,24'), 6); ink(O('-100,-50 -112,-90 -140,-104'), 7); ink(O('-76,-54 -76,-96 -98,-120'), 7); dot(-142, -104, 9); dot(-100, -122, 9)
+  })
+  bee(1290, 690, 1.1, -10); bee(640, 200, .96, 14, -1)
+  // one seen from above
+  at('bee', 210, 420, 1.12, 38, () => { bold(() => { for (const f of [-1, 1]) { r('K', B([[f * 16, -20], [f * 90, -104], [f * 160, -110], [f * 176, -60], [f * 120, -14]])); r('S', B([[f * 16, 0], [f * 100, 4], [f * 140, 44], [f * 110, 76], [f * 50, 40]])) } }, 3); for (const f of [-1, 1]) { ink(O([[f * 30, -30], [f * 90, -66], [f * 146, -80]]), 4); ink(O([[f * 30, 8], [f * 74, 26], [f * 112, 46]]), 4) }
+    const o = B('0,-40 40,-26 58,30 48,96 20,140 0,164! -20,140 -48,96 -58,30 -40,-26'); bold(() => r('Y', o), 4); within(o, () => { r('B', B('-80,8! 0,20 80,8! 80,42! 0,54 -80,42!')); r('B', B('-80,72! 0,84 80,72! 80,104! 0,116 -80,104!')) }); ink(o, 5)
+    bold(() => { r('B', E(0, -44, 40, 32)); r('O', E(0, -92, 44, 38)) }, 4); eye(-24, -104, 8); eye(24, -104, 8); for (const f of [-1, 1]) { ink(O([[f * 16, -124], [f * 26, -156], [f * 50, -170]]), 7); dot(f * 52, -171, 9) } })
+  at('bloom', 1240, 1330, 1, 0, () => { ink(O('0,0 60,90 60,200'), 10); foil(50, 90, 170, 150, 'G', .5); foil(56, 110, 150, 30, 'G', .5); bold(() => bloom(0, 0, 150, 9, 'S', 'Y'), 3); for (const [u, w] of [[-14, -10], [14, -8], [0, 14]]) dot(u, w, 5) })
+  bold(() => bloom(1050, 1420, 100, 7, 'P', 'Y'), 3)
 }),
 scene('bentobox', 'Bento Box', () => {
-  bg('L'); each(6, i => r(i % 2 ? 'L' : 'P', B(`${i * 260 - 40},-20! ${i * 260 + 90},-20! ${i * 260 + 90},1520! ${i * 260 - 40},1520!`))); r('E', RR(120, 200, 1260, 1060, 110)); r('R', RR(160, 240, 1180, 980, 80)); r('S', RR(200, 280, 560, 520, 50)); r('Y', RR(800, 280, 500, 300, 50)); r('M', RR(800, 620, 500, 560, 50)); r('K', RR(200, 840, 560, 340, 50)); at('bear', 480, 550, 1.35, 0, () => { pair('B', E(-110, -110, 48)); r('B', E(0, 0, 160, 140)); r('S', E(0, 40, 66, 50)); eye(-60, -30, 14); eye(60, -30, 14); dot(0, 20, 17, 12); r('P', E(-104, 30, 24)); r('P', E(104, 30, 24)) }); each(3, i => at('egg', 900 + i * 150, 430, 1, 0, () => { r('S', E(0, 0, 66, 90)); r('O', E(0, 10, 40)) })); each(4, i => { const [x, y] = [[910, 740], [1180, 730], [930, 1040], [1180, 1050]][i]; if (i % 2) { each(5, k => r(k % 2 ? 'G' : 'Y', PET(x, y + 50, -150 + k * 30, 0, 140, 60))) } else { r('R', B([[x - 80, y + 20], [x - 60, y - 60], [x + 60, y - 60], [x + 80, y + 20], [x + 40, y + 90], [x, y + 30], [x - 40, y + 90]])); eye(x - 26, y - 14, 8); eye(x + 26, y - 14, 8) } }); r('O', NG(1050, 890, 80, 5)); each(4, i => at('star', 290 + i * 128, 1010, 1, i * 20, () => { r(i % 2 ? 'O' : 'P', STAR(0, 0, 80, 5, .55)); r('S', E(0, 0, 22)) })); at('sticks', 750, 1380, 1, 2, () => { r('B', RR(-560, -40, 1120, 28, 13)); r('B', RR(-560, 14, 1120, 28, 13)) })
+  pen(4, () => { bg('K'); each(4, i => r('S', P([[i * 460 - 330, 1520], [i * 460 - 160, 1520], [i * 460 + 400, -20], [i * 460 + 230, -20]]))) })
+  bold(() => r('R', RR(80, 90, 1340, 1110, 130)), 7); r('B', RR(126, 136, 1248, 1018, 96))
+  const cell = (c, x, y, w, h, draw) => { const o = RR(x, y, w, h, 56); r(c, o); within(o, draw); ink(o, 7) }
+  // a curly lettuce leaf with its veins
+  const lettuce = (x, y, w, h, a = 0, c = 'G') => at('lettuce', x, y, 1, a, () => { bold(() => r(c, bumps(ea(0, 0, w, h, 0, 330, 14), 66, 20, .4)), 2); ink(O([[-w * .9, h * .2], [-w * .2, 0], [w * .9, -h * .1]]), 5); for (const u of [-.5, -.1, .3, .65]) for (const s of [-1, 1]) ink(O([[w * u, 0], [w * (u + .1), s * h * .4], [w * (u + .12), s * h * .76]]), 4) })
+  cell('S', 160, 170, 620, 590, () => {
+    lettuce(300, 690, 210, 100, -16); lettuce(640, 700, 210, 100, 12, 'M')
+    at('bear', 470, 450, 1.24, 0, () => {
+      bold(() => { pair('S', E(-124, -122, 56)); r('S', bumps(ea(0, 0, 178, 160, 0, 340, 16), 58, 5, .3)) }, 4)
+      pair('B', E(-124, -124, 30)); for (const [u, w, t] of [[-120, -50, 30], [-60, -116, 100], [0, -128, 10], [70, -112, 60], [128, -40, 130], [-148, 20, 80], [146, 30, 20], [-110, 96, 140], [-40, 134, 0], [50, 134, 30], [112, 90, 70], [-20, -70, 50], [36, -80, 160]]) ink(L([pol(u, w, 8, t), pol(u, w, 8, t + 180)]), 6)
+      dot(-62, -24, 17, 19); dot(62, -24, 17, 19); r('B', B('0,2 26,8 30,24 0,44! -30,24 -26,8')); ink(O('-36,62 -18,74 0,58 18,74 36,62'), 8); ink(L('0,42 0,60'), 7); pair('P', E(-108, 36, 28, 22)); ink(O('-86,-60 -64,-70 -44,-62'), 6); ink(O('86,-60 64,-70 44,-62'), 6)
+    })
+    bold(() => r('Y', bumps(ea(226, 694, 40, 38, 0, 288, 4), 48, 16, 0)), 2); ink(E(226, 694, 13), 5); bold(() => { for (const [x, y] of [[690, 690], [732, 640], [640, 716]]) r('G', E(x, y, 32)) }, 2)
+  })
+  cell('M', 160, 800, 620, 330, () => {
+    lettuce(330, 1050, 220, 90, 8); lettuce(620, 1050, 200, 90, -8)
+    bold(() => { berry(286, 974, 100, -20); berry(462, 1000, 102, 10) }, 2); bold(() => { for (const [x, y, a] of [[622, 900, 10], [706, 950, 40], [606, 992, -20], [694, 1040, 20]]) blue(x, y, 49, a) }, 2)
+  })
+  cell('K', 820, 170, 520, 340, () => {
+    lettuce(960, 240, 170, 70, -6); lettuce(1220, 240, 170, 70, 10, 'M')
+    each(3, i => at('egg', 926 + i * 152, 368 + [6, -8, 8][i], 1, [-7, 3, 9][i], () => { bold(() => { r('Y', RR(-78, -104, 156, 208, 50)) }, 4); ink(O('-50,66 -54,-54 0,-80 50,-54 50,46 6,72 -26,46 -28,-26 0,-48 24,-24 20,24 0,32'), 6); if (i === 1) { bold(() => r('G', P('-82,2 82,2 82,46 -82,46')), 1) } }))
+  })
+  cell('S', 820, 550, 520, 580, () => {
+    lettuce(960, 1040, 190, 100, 10); lettuce(1230, 1050, 180, 100, -12, 'M')
+    const broc = (x, y, k, a, n) => at('broc', x, y, k, a, () => { bold(() => { r('M', B('-32,0! -28,60 -44,126! 0,136 44,126! 28,60 32,0!')); r('G', bumps('-104,6 -112,-44 -70,-98 0,-118 70,-98 112,-44 104,6 40,24 -40,24', n, 24, .3)) }, 4); for (const [u, w] of [[-64, -36], [-10, -76], [52, -48], [-6, -20], [66, -6]]) ink(arcs(u, w, 26, 20, 200, 350), 5); ink(O('-8,50 -10,80 -16,108'), 4) })
+    broc(954, 706, .94, -8, 74); broc(1206, 726, .86, 14, 62)
+    bold(() => { for (const [x, y] of [[1082, 664], [1066, 800]]) r('R', E(x, y, 54)) }, 4); for (const [x, y] of [[1082, 664], [1066, 800]]) { for (const t of [0, 72, 144, 216, 288]) ink(L([[x, y - 8], pol(x, y - 8, 23, t)]), 7) }
+    // sausage octopuses, one standing, one leaning to look at it
+    at('oct', 948, 970, .9, -4, () => { bold(() => r('P', B('0,-140 70,-122 92,-50 84,20 116,66 156,60! 150,104 104,112 60,76! 66,120 40,150! 6,134 14,90 0,70! -14,90 -6,134 -40,150! -66,120 -60,76! -104,112 -150,104 -156,60! -116,66 -84,20 -92,-50 -70,-122')), 4); eye(-30, -40, 12); eye(38, -40, 12); r('S', E(4, 4, 24, 19)); ink(E(4, 4, 9, 7), 5); ink(O('-60,-96 0,-108 60,-96'), 5) })
+    at('oct', 1200, 960, .8, 16, () => { bold(() => r('P', B('0,-150 62,-132 84,-60 74,16 104,40 128,10! 150,50 118,88 70,72! 84,120 66,152! 28,132 20,84 6,72! -4,100 -8,140 -44,148! -58,110 -48,74! -84,104 -128,84 -124,46! -90,48 -70,14 -84,-60 -62,-132')), 4); ink(O('-50,-52 -34,-66 -18,-52'), 7); ink(O('14,-52 30,-66 46,-52'), 7); ink(O('-20,-18 0,-2 20,-18'), 7); ink(O('-52,-104 0,-118 52,-104'), 5) })
+    bold(() => r('Y', bumps(ea(1076, 1076, 36, 34, 0, 288, 4), 44, 15, 0)), 2); ink(E(1076, 1076, 12), 5)
+  })
+  bold(() => r('M', B('330,1290! 352,1270 400,1272 424,1290! 432,1370 424,1440! 400,1456 350,1456 326,1440! 318,1370')), 3);
+  at('sticks', 750, 1350, 1, -3, () => { bold(() => { r('B', P('-600,-52 610,-30 610,-14 -600,-6')); r('B', P('-590,24 612,34 612,50 -590,70')) }, 3); for (const t of ['-500,-50 -500,-8', '-460,-49 -460,-9', '-490,26 -490,66', '-450,26 -450,65']) ink(L(t), 5) })
 }),
 scene('hotcocoa', 'Hot Cocoa Afternoon', () => {
-  bg('R'); each(6, j => each(8, i => (i + j) % 2 && r('S', STAR(100 + i * 190, 90 + j * 190, 50, 6, .4)))); r('B', Q(-10, 1190, 1520, 330)); at('mug', 660, 1310, 1.45, 0, () => { r('G', B('250,-440! 430,-450 430,-130 240,-100! 250,-170! 350,-200 350,-370 254,-360!')); r('G', B('-270,-540! 270,-540! 250,-60 200,0! -200,0! -250,-60')); each(3, k => belt(k % 2 ? 'S' : 'R', 0, -420 + k * 110, 262 - k * 5, 60, 16)); r('B', E(0, -540, 270, 76)); each(5, i => r(i % 2 ? 'P' : 'S', RR(-190 + i * 76, -640 + (i % 2) * 40, 90, 80, 26))); at('cane', 190, -560, 1, 14, () => each(6, i => r(i % 2 ? 'S' : 'R', T('0,60 0,-140 10,-260 80,-310 140,-250', [20, 20, 20, 20, 20], i / 6, (i + 1) / 6, false)))) }); at('cookie', 1230, 1330, 1.2, 0, () => { r('O', STAR(0, -60, 150, 5, .6)); r('S', STAR(0, -60, 100, 5, .6)); each(3, i => r('R', E(...pol(0, -60, 34, i * 120 - 90), 17))) }); each(3, i => r('S', RR(120 + i * 100, 1380 + i % 2 * 30, 84, 74, 24))); sprig('1080,1470 1250,1440 1430,1470', 3, 110, 'G', 'M')
+  pen(4, () => { r('U', Q(-10, -10, 1520, 1120)); land('S', '-10,760 260,680 560,760 860,690 1200,760 1510,680'); each(4, i => fir([140, 330, 1090, 1330][i], [860, 900, 890, 850][i], [440, 330, 380, 470][i], i % 2 ? 'M' : 'G', i % 2 ? 'G' : 'M', 3)); land('S', '-10,890 400,850 900,900 1510,840'); each(9, i => ink(snow([230, 420, 90, 850, 1200, 1390, 1040, 400, 1250][i], [150, 330, 420, 130, 250, 160, 420, 90, 90][i], [30, 24, 22, 30, 26, 24, 20, 20, 20][i]), 5)) })
+  function snow(x, y, q) { return [0, 60, 120].flatMap(t => L([pol(x, y, q, t), pol(x, y, q, t + 180)])) }
+  pen(6, () => { r('B', Q(-10, -10, 1520, 60)); r('B', Q(-10, -10, 66, 1100)); r('B', Q(1444, -10, 66, 1100)); r('B', Q(726, -10, 48, 1100)); r('B', Q(-40, 1020, 1580, 70)) })
+  r('O', Q(-10, 1090, 1520, 430)); ink(L('-10,1330 1510,1330'), 4)
+  at('mug', 640, 1370, 1.24, 0, () => {
+    bold(() => { r('R', T('240,-470 370,-500 430,-400 410,-250 330,-160 230,-140', [28, 30, 32, 32, 30, 28])) }, 6)
+    const o = vessel(0, '290,-600 282,-300 268,-90 226,-10', .24, true)
+    bold(() => r('R', o), 7)
+    const ring = (c, y0, y1) => r(c, shp(ea(0, y0, 320, 62, 180, 0), ea(0, y1, 320, 62, 0, 180)))
+    within(o, () => { ring('S', -470, -390); ring('G', -346, -180); ring('S', -140, -60)
+      each(5, i => { const t = -64 + i * 32, x = 286 * Math.sin(t * Math.PI / 180), y = -263 + 62 * Math.cos(t * Math.PI / 180), k = Math.cos(t * Math.PI / 180) * .6 + .4; r(i % 2 ? 'Y' : 'S', P([[x, y - 58], [x + 58 * k, y], [x, y + 58], [x - 58 * k, y]])) })
+      for (const y0 of [-430, -100]) ink(O(Array.from({ length: 25 }, (_, i) => { const t = -90 + i * 7.5; return [288 * Math.sin(t * Math.PI / 180), y0 + 62 * Math.cos(t * Math.PI / 180) + (i % 2 ? 14 : -14)] })), 5) }); ink(o, 6)
+    r('B', E(0, -600, 260, 58)); ink(E(0, -600, 290, 69.6), 6)
+  })
+  at('cane', 776, 600, 1.15, 12, () => { const p = '0,-60 0,-180 0,-300 50,-390 130,-390 170,-310'; bold(() => r('S', T(p, [27, 27, 27, 27, 27, 27])), 4); within(T(p, [27, 27, 27, 27, 27, 27]), () => each(6, i => r('R', T(p, [27, 27, 27, 27, 27, 27], .1 + i * .155, .175 + i * .155, false)))); ink(T(p, [27, 27, 27, 27, 27, 27]), 5) })
+  // cream, swirled up in three turns; the ridges climb with the swirl
+  at('cream', 628, 566, 1.2, 0, () => {
+    const tier = (o, list) => { bold(() => r('S', o), 4); within(o, () => { for (const t of list) ink(O(t), 5) }); ink(o, 5) }
+    tier(B('-196,14 -206,-26 -176,-62 -100,-88 0,-98 100,-88 176,-62 206,-26 196,14 130,46 0,58 -130,46'), ['-176,34 -170,-10 -120,-60', '-116,56 -108,4 -56,-50', '-48,66 -40,12 10,-44', '24,66 32,12 76,-46', '96,60 104,10 136,-40', '160,40 166,4 190,-30'])
+    tier(B('-138,-66 -146,-98 -112,-130 -40,-150 50,-150 120,-128 146,-96 138,-64 70,-36 0,-30 -70,-38'), ['-112,-46 -104,-84 -64,-124', '-52,-28 -44,-72 -4,-118', '14,-22 22,-68 58,-112', '78,-30 84,-66 112,-104'])
+    tier(B('-80,-126 -86,-156 -56,-184 -10,-200 40,-252! 66,-204 88,-160 82,-126 40,-106 -34,-106'), ['-50,-106 -42,-142 -6,-176', '4,-96 14,-138 34,-196', '50,-104 60,-142 56,-190'])
+  })
+  // marshmallows afloat in front of it
+  for (const [x, y, a] of [[424, 636, -8], [560, 672, 4], [836, 640, 8]]) at('mal', x, y, .86, a, () => { bold(() => { r('S', shp(ea(0, -34, 58, 22, 180, 0), [[58, -34], [60, 14]], ea(0, 14, 60, 20, 0, 180), [[-60, 14], [-58, -34]])); r('S', E(0, -34, 58, 22)) }, 3); ink(arcs(0, 16, 78, 28, 20, 160), 4) })
+  at('plate', 1190, 1360, 1, 0, () => { bold(() => { r('K', E(0, 40, 290, 84)) }, 4); ink(arcs(0, 36, 230, 58, 10, 170), 4)
+    const st = (x, y, k, a) => at('st', x, y, k, a, () => { bold(() => r('O', B(Array.from({ length: 10 }, (_, i) => pol(0, 0, i % 2 ? 78 : 138, i * 36 - 90)))), 4); r('S', B(Array.from({ length: 10 }, (_, i) => pol(0, 0, i % 2 ? 52 : 98, i * 36 - 90)))); for (const [u, w] of [[0, -44], [-40, -8], [40, -8], [-24, 40], [24, 40]]) dot(u, w, 8) })
+    st(-110, -30, 1, -10); st(110, -10, 1.05, 14) })
+  at('sprig', 180, 1400, 1, 0, () => { bold(() => { foil(20, 10, 230, -160, 'G', .5, true); foil(10, 0, 230, -60, 'G', .5, true); foil(20, 20, 210, 10, 'M', .5, true) }, 3); bold(() => { r('R', E(0, 0, 36)); r('R', E(52, 30, 36)); r('R', E(-10, 60, 36)) }, 3); for (const [u, w] of [[0, 0], [52, 30], [-10, 60]]) ink(arcs(u, w, 20, 20, 190, 270), 4) })
 }),
 ]
