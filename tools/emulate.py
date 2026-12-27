@@ -69,13 +69,13 @@ try:
     p = start(); tour(full, "full screen")
     assert color(*c["sun"]) == "#ffffff"
     click(*c["swatch-red"]); click(*c["sun"]); until("sun is red", lambda: color(*c["sun"]) == "#ff0000")
-    folder = home / ".config/inkbloom"; save = folder / "profiles/p1/lighthouse.ini"
+    folder = home / ".config/inkbloom"; save = folder / "artists/p1/lighthouse.ini"
     until("save file", lambda: save.exists() and "sun" in save.read_text())
     shot().save(str(root / "preview/appload-emulator.png"))
     goes("drawings again", c["back"]); goes("home again", full["drawings"]["back"])
     goes("people", full["home"]["person"]); goes("a new person", full["people"]["add"])
     for k in "KIM": goes("key " + k, full["name"]["key-" + k])
-    goes("saved", full["name"]["save"]); until("Kim is there", lambda: "Kim" in (folder / "inkbloom.ini").read_text() and (folder / "profiles/p2/index.ini").exists())
+    goes("saved", full["name"]["save"]); until("Kim is there", lambda: "Kim" in (folder / "inkbloom.ini").read_text() and (folder / "artists/p2/index.ini").exists())
     goes("Kim's drawings", full["coast"]["category-8"]); goes("Kim's drawing", full["drawings"]["art-lighthouse"]); until("Kim's colors", lambda: color(*c["swatch-red"]) == "#ff0000"); assert color(*c["sun"]) == "#ffffff", "Kim sees the other person's color"
     click(*c["swatch-sky"]); click(*c["sun"]); until("Kim's sun is sky blue", lambda: color(*c["sun"]) == "#009aff")
     goes("back", c["back"]); goes("back", full["drawings"]["back"])

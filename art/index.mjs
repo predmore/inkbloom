@@ -1,14 +1,6 @@
 // The library: categories in the order of the first screen. `cover` is the drawing on the category's card and the
 // height (0..1500) that stays in the middle when the card crops it. The 24 drawings of 1.x come first in theirs.
-import lighthouse from './lighthouse.mjs'
-import fox from './fox.mjs'
-import koi from './koi.mjs'
-import mandala from './mandala.mjs'
-import { owl, turtle, elephant, peacock } from './wildlife.mjs'
-import { cabin, windmill, canyon, bridge } from './scenic.mjs'
-import { butterfly, sunflowers, bee, snail } from './garden.mjs'
-import { balloons, rocket, submarine, castle } from './adventures.mjs'
-import { rosewindow, tulips, hummingbird, sunrise } from './glass.mjs'
+import { lighthouse, fox, koi, mandala, owl, turtle, elephant, peacock, cabin, windmill, canyon, bridge, butterfly, sunflowers, bee, snail, balloons, rocket, submarine, castle, rosewindow, tulips, hummingbird, sunrise } from './classics.mjs'
 import wildlife from './scenes/wildlife.mjs'
 import birds from './scenes/birds.mjs'
 import ocean from './scenes/ocean.mjs'
@@ -34,7 +26,7 @@ export const CATEGORIES = [
   { id: 'birds', title: 'Birds', cover: ['peacock', 810], drawings: [owl, peacock, ...birds] },
   { id: 'ocean', title: 'Ocean Life', cover: ['turtle', 700], drawings: [koi, turtle, ...ocean] },
   { id: 'wonders', title: 'Small Wonders', cover: ['butterfly', 760], drawings: [butterfly, bee, snail, ...wonders] },
-  { id: 'pets', title: 'Pets', cover: ['catwindow', 700], drawings: pets },
+  { id: 'pets', title: 'Pets', cover: ['catwindow', 610], drawings: pets },
   { id: 'flowers', title: 'Flowers', cover: ['sunflowers', 600], drawings: [sunflowers, ...flowers] },
   { id: 'gardens', title: 'Garden Corners', cover: ['wheelbarrow', 800], drawings: gardens },
   { id: 'landscapes', title: 'Landscapes', cover: ['canyon', 830], drawings: [cabin, canyon, ...landscapes] },
@@ -42,9 +34,9 @@ export const CATEGORIES = [
   { id: 'travel', title: 'Around the World', cover: ['windmill', 600], drawings: [windmill, bridge, ...travel] },
   { id: 'buildings', title: 'Architecture', cover: ['victorian', 750], drawings: buildings },
   { id: 'interiors', title: 'Cozy Rooms', cover: ['readingnook', 900], drawings: interiors },
-  { id: 'stilllife', title: 'Still Life', cover: ['vasetrio', 800], drawings: stilllife },
-  { id: 'kitchen', title: 'Kitchen Treats', cover: ['layercake', 800], drawings: kitchen },
-  { id: 'seasons', title: 'Seasons', cover: ['snowglobe', 750], drawings: seasons },
+  { id: 'stilllife', title: 'Still Life', cover: ['vasetrio', 740], drawings: stilllife },
+  { id: 'kitchen', title: 'Kitchen Treats', cover: ['layercake', 730], drawings: kitchen },
+  { id: 'seasons', title: 'Seasons', cover: ['snowglobe', 720], drawings: seasons },
   { id: 'sky', title: 'Night and Space', cover: ['rocket', 750], drawings: [rocket, ...sky] },
   { id: 'storybook', title: 'Storybook', cover: ['castle', 800], drawings: [castle, ...storybook] },
   { id: 'journeys', title: 'Journeys', cover: ['balloons', 640], drawings: [balloons, submarine, ...journeys] },

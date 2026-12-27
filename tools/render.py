@@ -11,7 +11,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 THUMB = 496
 HEX = dict(re.findall(r'id: "(\w+)",\s+name: "[^"]+",\s+hex: "(#\w+)"', (ROOT / "ui/Logic.js").read_text()))
 
-def art(i): return json.loads(json.loads((ROOT / f"build/art/{i}.ini").read_text().split("\nt=", 1)[1]))
+ART = ROOT / "build" / (f"draft/{os.environ['DRAFT']}/art" if os.environ.get("DRAFT") else "art")
+def art(i):
+    a = json.loads(json.loads((ART / f"{i}.ini").read_text().split("\nt=", 1)[1])); own = [r["d"] for r in a["regions"]]
+    for r in a["regions"] + a["inks"]:      # paths that are said once: see unpack in ui/Geo.js
+        if not isinstance(r["d"], str): r["d"] = " ".join(own[p] if isinstance(p, int) else p for p in r["d"])
+    return a
 def catalog():
     t = (ROOT / "ui/Catalog.js").read_text(); part = lambda n: json.loads(re.search(rf"var {n} = (\[.*?\n\])", t, re.S).group(1))
     return part("ROWS"), part("CATEGORIES"), part("COLLECTIONS")
@@ -45,9 +50,9 @@ def thumb(i):
     assert few.save(str(out), "PNG", 0); mark.write_text(src); return 1
 def cell(a): i, size, colored = a; m = picture(i, size, colored); return bytes(m.constBits())
 def sheet(out, size, columns, look, names):
-    rows, cats, _ = catalog() if (ROOT / "ui/Catalog.js").exists() else ([], [], [])
+    rows, cats, _ = catalog() if (ROOT / "ui/Catalog.js").exists() and not os.environ.get("DRAFT") else ([], [], [])
     ids = [r[0] for n in names for r in rows if r[0] == n or cats[r[2]]["id"] == n or n == "all"] or names
-    title = {r[0]: f"{r[1]}  ({r[3]})" for r in rows}
+    title = {r[0]: f"{r[1]}  ({r[3]})" for r in rows} or {i: f"{i}: {t}  ({len(art(i)['regions'])})" for i, t in json.loads((ART.parent / "titles.json").read_text()).items() if (ART / f"{i}.ini").exists()}
     jobs = [(i, size, c) for i in ids for c in ({"blank": [False], "color": [True], "both": [False, True]}[look])]
     app = QGuiApplication(["x"]); gap = 14 if size >= 150 else 6; cap = 24 if size >= 150 else 0; lines = -(-len(jobs) // columns)
     m = QImage(columns * (size + gap) + gap, lines * (size + gap + cap) + gap, QImage.Format_RGB32); m.fill(Qt.white); q = QPainter(m); f = q.font(); f.setPixelSize(17); q.setFont(f)

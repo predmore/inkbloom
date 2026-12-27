@@ -6,7 +6,7 @@
 # Needs node, zip and an rcc of Qt 6: from .deps/venv, or named by RCC=/path/to/rcc.
 set -euo pipefail
 cd "$(dirname "$0")"
-export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
+export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 NUMPY_MADVISE_HUGEPAGE=0   # numpy: huge pages can stall for minutes on a machine with fragmented memory
 py=.deps/venv/bin/python
 if [ "${1:-}" = setup ]; then
   uv venv -q --allow-existing .deps/venv && uv pip install -q --python $py 'pyside6-essentials==6.8.3' 'python-xlib==0.33' numpy scipy; exit

@@ -1,6 +1,7 @@
 // Turns art/*.mjs into build/art/<id>.ini (one drawing each: path strings, painted boxes, the spot of every number)
 // and ui/Catalog.js, the light index the app keeps in memory.
 //   node tools/build-art.mjs [id or category ...]     with names: only those drawings, for a quick look
+//   DRAFT=wildlife node tools/build-art.mjs [id ...]  only that file of art/scenes, into build/draft/wildlife (tools/draft.sh)
 // Every shape that black lines enclose becomes a region of its own. When later shapes or ink lines cut an area
 // into several parts, the largest keeps the area's id and each other part becomes "id~2", "id~3" (`of` names the
 // area): the same path, painted and hit only within `clip`. A sliver too narrow for a finger is colored together
@@ -11,7 +12,8 @@ import os from 'node:os'
 import crypto from 'node:crypto'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { load } from '../tests/load.mjs'
-import { CATEGORIES, COLLECTIONS } from '../art/index.mjs'
+const DRAFT = process.env.DRAFT || '', OUT = DRAFT ? `build/draft/${DRAFT}` : 'build'
+const { CATEGORIES, COLLECTIONS } = DRAFT ? { CATEGORIES: [{ id: DRAFT, title: DRAFT, drawings: (await import(DRAFT === 'classics' ? '../art/classics.mjs' : `../art/scenes/${DRAFT}.mjs`)).default }], COLLECTIONS: [] } : await import('../art/index.mjs')
 const G = load('Geo.js'), S = 1500, STEP = 2.5, N = S / STEP, SMALL = 11
 const clamp = v => Math.max(0, Math.min(S, v)), mid = i => (i + .5) * STEP
 const cell = v => Math.max(0, Math.min(N - 1, Math.floor(v / STEP)))
@@ -63,9 +65,31 @@ function outline(has, [i0, j0, i1, j1]) {
   return out.join(' ')
 }
 
+// The same shape in fewer words: straight runs lose the points that lie within `SLACK` of their line, and pieces that lie
+// wholly outside the page or occur twice go. (Cutting shapes with within() leaves many short straight pieces.)
+const SLACK = .7
+function lean(shape, m) {
+  const parts = []; for (const c of shape) { if (c[0] === 'M' || !parts.length) parts.push([]); parts.at(-1).push(c) }
+  const far = (p, a, b) => { let q = 0, at = -1; const [x, y] = p[a], dx = p[b][0] - x, dy = p[b][1] - y, l = dx * dx + dy * dy
+    for (let k = a + 1; k < b; k++) { const u = l ? Math.max(0, Math.min(1, ((p[k][0] - x) * dx + (p[k][1] - y) * dy) / l)) : 0, d = Math.hypot(p[k][0] - x - u * dx, p[k][1] - y - u * dy); if (d > q) { q = d; at = k } }
+    return q > SLACK ? [...far(p, a, at), ...far(p, at, b)] : [b] }
+  const said = new Set(), out = []
+  for (const part of parts) {
+    const v = part.flatMap(c => c.slice(1)); let [x0, y0, x1, y1] = [S, S, 0, 0]
+    for (let i = 0; i < v.length; i += 2) { x0 = Math.min(x0, v[i]); x1 = Math.max(x1, v[i]); y0 = Math.min(y0, v[i + 1]); y1 = Math.max(y1, v[i + 1]) }
+    if (parts.length > 1 && (x1 < -m || y1 < -m || x0 > S + m || y0 > S + m)) continue
+    const now = []; let run = null
+    const end = () => { if (run && run.length > 2) { now.length -= run.length - 1; for (const k of far(run, 0, run.length - 1)) now.push(['L', ...run[k]]) } run = null }
+    for (const c of part) { if (c[0] === 'L') { run ??= [now.at(-1).slice(-2)]; run.push(c.slice(1)); now.push(c) } else { end(); now.push(c) } }
+    end()
+    const word = now.map(c => c.map(q => typeof q === 'number' ? Math.round(q) : q).join(' ')).join(' ')
+    if (!said.has(word)) { said.add(word); out.push(...now) }
+  }
+  return out.length ? out : shape
+}
 const boxed = (d, it, z) => {
-  if (it.id && it.n < 1) throw Error(`${d.id}/${it.id}: color not in the key`)
-  const text = it.shape.map(([o, ...v]) => [o, ...v.map(n => Math.round(n))].join(' ')).join(' ')
+  if (it.id && !(it.n >= 1)) throw Error(`${d.id}/${it.id}: color not in the key`)
+  const text = lean(it.shape, it.w / 2 + 2).map(([o, ...v]) => [o, ...v.map(n => Math.round(n))].join(' ')).join(' ')
   if (/NaN|undefined|Infinity/.test(text)) throw Error(`${d.id}/${it.id ?? 'ink ' + z}: broken shape`)
   if (it.id && !text.endsWith('Z')) throw Error(`${d.id}/${it.id}: an open area`)
   const rings = G.rings(text), m = it.w / 2 + 2
@@ -98,7 +122,7 @@ function build(d) {
     }
     if (!d.modern) throw Error(`${d.id}: hidden or too small: ${out.drop}`)
     if (round > 40) throw Error(`${d.id}: does not settle`)
-    dropped.push(...out.drop); items = items.filter(it => !out.drop.includes(it.id))
+    dropped.push(...out.drop); items = items.filter(it => !out.drop.includes(it.id || it.around))
   }
 }
 // Where two areas run into each other in the picture as it is painted, on a grid of one unit: [x, y, width of a dot].
@@ -279,10 +303,26 @@ function raster(d, items, follow) {
   return { regions, inks, drop, slivers }
 }
 
+// Outlines that occur again are said once: the parts of an area share its outline, and a contour is made of the outlines it
+// goes around. In the file such a path is a list of texts and of numbers, the places of other areas (unpack in ui/Geo.js).
+function pack(art) {
+  const first = new Map(); art.regions.forEach((r, i) => { if (!first.has(r.d)) first.set(r.d, i) })
+  const byStart = new Map(); for (const [d, i] of first) { const k = d.slice(0, 24); byStart.has(k) ? byStart.get(k).push([d, i]) : byStart.set(k, [[d, i]]) }
+  const refer = d => {
+    const out = []; let at = 0
+    while (at < d.length) {
+      const hit = (byStart.get(d.slice(at, at + 24)) || []).filter(([q]) => d.startsWith(q, at) && (at + q.length === d.length || d[at + q.length] === ' ')).sort((x, y) => y[0].length - x[0].length)[0]
+      if (hit) { out.push(hit[1]); at += hit[0].length + 1; continue }
+      const next = d.indexOf(' M ', at), end = next < 0 ? d.length : next; if (typeof out.at(-1) === 'string') out[out.length - 1] += ' ' + d.slice(at, end); else out.push(d.slice(at, end)); at = end + 1
+    }
+    return out.length === 1 && typeof out[0] === 'string' ? d : out
+  }
+  return { ...art, regions: art.regions.map((r, i) => first.get(r.d) === i ? r : { ...r, d: [first.get(r.d)] }), inks: art.inks.map(k => ({ ...k, d: refer(k.d) })) }
+}
 const root = new URL('..', import.meta.url), here = p => new URL(p, root)
 const source = ['tools/build-art.mjs', 'ui/Geo.js'].map(f => fs.readFileSync(here(f), 'utf8')).join('')
 const stamp = d => crypto.createHash('sha1').update(source).update(JSON.stringify([d.id, d.key, !!d.modern, d.items])).digest('hex')
-const LEVELS = ['Easy', 'Medium', 'Intricate'], level = n => n < 55 ? 0 : n < 95 ? 1 : 2
+const LEVELS = ['Easy', 'Medium', 'Intricate'], level = n => n < 80 ? 0 : n < 120 ? 1 : 2
 
 if (!isMainThread) {
   const all = new Map(CATEGORIES.flatMap(c => c.drawings).map(d => [d.id, d]))
@@ -290,19 +330,21 @@ if (!isMainThread) {
     const d = all.get(id)
     try {
       const { art, dropped, slivers } = build(d)
-      fs.writeFileSync(here(`build/art/${id}.ini`), '[a]\nt=' + JSON.stringify(JSON.stringify(art)) + '\n')
-      parentPort.postMessage({ id, meta: { stamp: stamp(d), n: art.regions.length, dropped, slivers, least: Math.min(...art.regions.map(r => r.labels[0][2])) } })
+      const packed = JSON.stringify(pack(art)); if (JSON.stringify(G.unpack(JSON.parse(packed))) !== JSON.stringify(art)) throw Error(id + ': does not come back from its file')
+      fs.writeFileSync(here(`${OUT}/art/${id}.ini`), '[a]\nt=' + JSON.stringify(packed) + '\n')
+      parentPort.postMessage({ id, meta: { stamp: stamp(d), n: art.regions.length, dropped, slivers, px: art.regions.concat(art.inks).reduce((s, r) => s + r.box[2] * r.box[3], 0) / S / S, least: Math.min(...art.regions.map(r => r.labels[0][2])) } })
     } catch (e) { parentPort.postMessage({ id, error: e.message.includes(id) ? e.message : id + ': ' + e.stack.split('\n').slice(0, 3).join(' ') }) }
   })
 } else {
   const t0 = Date.now(), only = process.argv.slice(2)
-  fs.mkdirSync(here('build/art'), { recursive: true })
-  const cacheFile = here('build/art.json'); let cache = {}
+  fs.mkdirSync(here(OUT + '/art'), { recursive: true })
+  const cacheFile = here(OUT + '/art.json'); let cache = {}
   try { cache = JSON.parse(fs.readFileSync(cacheFile)) } catch { }
   const all = CATEGORIES.flatMap(c => c.drawings.map(d => ({ d, c })))
   const ids = all.map(({ d }) => d.id), twice = ids.filter((x, i) => ids.indexOf(x) !== i)
   if (twice.length) throw Error('two drawings: ' + twice)
-  const todo = all.filter(({ d, c }) => (!only.length || only.includes(d.id) || only.includes(c.id)) && !(cache[d.id]?.stamp === stamp(d) && fs.existsSync(here(`build/art/${d.id}.ini`)))).map(({ d }) => d.id)
+  const todo = all.filter(({ d, c }) => (!only.length || only.includes(d.id) || only.includes(c.id)) && !(cache[d.id]?.stamp === stamp(d) && fs.existsSync(here(`${OUT}/art/${d.id}.ini`)))).map(({ d }) => d.id)
+  if (DRAFT) fs.writeFileSync(here(OUT + '/titles.json'), JSON.stringify(Object.fromEntries(all.map(({ d }) => [d.id, d.title]))))
   const errors = [], total = todo.length, jobs = Math.min(total, Number(process.env.ART_JOBS) || Math.min(24, os.availableParallelism()))
   await Promise.all(Array.from({ length: jobs }, () => new Promise((ok, bad) => {
     const w = new Worker(new URL(import.meta.url)), next = () => todo.length ? w.postMessage(todo.shift()) : ok(w.terminate())
@@ -310,8 +352,8 @@ if (!isMainThread) {
   })))
   fs.writeFileSync(cacheFile, JSON.stringify(cache))
   if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1 }
-  if (process.env.ART_LOG || only.length) for (const { d } of all) { const m = cache[d.id]; if (m && (only.includes(d.id) || !only.length || only.includes(all.find(a => a.d === d).c.id))) console.log(`${d.id}: ${m.n}` + (m.dropped.length ? ` left out ${m.dropped.join(' ')}` : '')) }
-  if (!errors.length && all.every(({ d }) => cache[d.id])) {
+  if (process.env.ART_LOG || only.length) for (const { d } of all) { const m = cache[d.id]; if (m && (only.includes(d.id) || !only.length || only.includes(all.find(a => a.d === d).c.id))) console.log(`${d.id}: ${m.n}` + (m.dropped.length ? ` left out ${m.dropped.join(' ')}` : '') + (m.n < 20 || m.n > 220 ? '  !! 20 to 220 areas are allowed' : '') + (m.px > 9 ? `  !! ${m.px.toFixed(1)} pictures of bitmaps, at most 9` : '')) }
+  if (!DRAFT && !errors.length && all.every(({ d }) => cache[d.id])) {
     const known = new Set(ids); for (const f of fs.readdirSync(here('build/art'))) if (!known.has(f.replace(/\.ini$/, ''))) fs.unlinkSync(here('build/art/' + f))
     const cats = CATEGORIES.map(c => { if (!c.drawings.some(d => d.id === c.cover[0])) throw Error('cover of ' + c.id); return { id: c.id, title: c.title, cover: c.cover } })
     for (const c of COLLECTIONS) for (const i of c.ids) if (!known.has(i)) throw Error(`collection ${c.id}: no drawing ${i}`)

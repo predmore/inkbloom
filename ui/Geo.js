@@ -14,6 +14,14 @@ function ops(d) {
     if (++held > MOST) { cache = {}; held = 1 }
     return cache[d] = out
 }
+// A drawing as it is in its file: a path that is a list is put together from texts and from the paths of other areas.
+function unpack(art) {
+    var own = art.regions.map(function (r) { return r.d })
+    art.regions.concat(art.inks).forEach(function (r) {
+        if (typeof r.d !== "string") r.d = r.d.map(function (p) { return typeof p === "number" ? own[p] : p }).join(" ")
+    })
+    return art
+}
 function trace(ctx, d) {
     ctx.beginPath()
     ops(d).forEach(function (o) {

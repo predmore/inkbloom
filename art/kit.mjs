@@ -1,4 +1,4 @@
-// The illustration kit for the drawings new in 1.3: a small drawing language on top of shapes.mjs, and motifs.
+// The illustration kit for the drawings: a small drawing language on top of shapes.mjs, and motifs.
 // scene(id, title, draw) runs `draw` with an own list of areas. r(color, shape) adds an area, ink(shape, w) a line,
 // dot(x, y, r) a black mark. at(name, x, y, scale, turn, draw) moves everything inside and names the areas in it.
 // Later is in front. Points are written as text: B('0,0 40,-20! 90,10') is a closed soft outline, "!" makes a corner.
@@ -6,9 +6,9 @@ import * as s from './shapes.mjs'
 const COLORS = { R: 'red', O: 'orange', Y: 'yellow', S: 'sand', B: 'brown', P: 'rose', G: 'green', M: 'mint', K: 'sky', U: 'blue', L: 'lilac', E: 'grey' }
 // A key has at most nine colors; a tenth becomes its nearest neighbor among those in use.
 const NEAR = { E: 'LUB', B: 'ORE', M: 'KGS', K: 'UM', S: 'YOM', P: 'LRO', L: 'UP', Y: 'SO', G: 'MU', R: 'OP', O: 'RYS', U: 'KL' }
-let d = null, m = [1, 0, 0, 1, 0, 0], group = '', count = null, seed = 1
+let d = null, m = [1, 0, 0, 1, 0, 0], group = '', count = null, seed = 1, line = 6
 export function scene(id, title, draw) {
-  d = { id, title, key: [], items: [], modern: true }; m = [1, 0, 0, 1, 0, 0]; group = 'a'; count = new Map(); seed = 1
+  d = { id, title, key: [], items: [], modern: true }; m = [1, 0, 0, 1, 0, 0]; group = 'a'; count = new Map(); seed = 1; line = 6
   for (const c of id) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647
   try { draw() } catch (e) { e.message = id + ': ' + e.message; throw e }
   return d
@@ -16,7 +16,7 @@ export function scene(id, title, draw) {
 export const rnd = (a = 0, b = 1) => { seed = seed * 48271 % 2147483647; return a + (b - a) * seed / 2147483647 }
 export const each = (n, f) => { for (let i = 0; i < n; i++) f(i, n > 1 ? i / (n - 1) : 0) }
 const put = sh => sh.map(([o, ...v]) => { const r = [o]; for (let i = 0; i < v.length; i += 2) r.push(m[0] * v[i] + m[2] * v[i + 1] + m[4], m[1] * v[i] + m[3] * v[i + 1] + m[5]); return r })
-export function r(c, shape, w = 6) {
+export function r(c, shape, w = line) {
   if (!COLORS[c]) throw Error('color ' + c)
   if (d.key.length > 8 && !d.key.includes(COLORS[c])) c = [...NEAR[c], ...'EBMKSPLYGROU'].find(q => d.key.includes(COLORS[q]))
   const color = COLORS[c]
@@ -32,6 +32,73 @@ export function at(name, x, y, k, rot, draw) {
   m = [old[0] * a + old[2] * b, old[1] * a + old[3] * b, old[0] * e + old[2] * f, old[1] * e + old[3] * f, old[0] * x + old[2] * y + old[4], old[1] * x + old[3] * y + old[5]]
   const times = (count.get('/' + name) || 0) + 1; count.set('/' + name, times); group = times > 1 ? name + times : name
   try { draw() } finally { m = old; group = was }
+}
+// ---- line and cut
+// pen(w, draw): the areas in it have lines of width w. Far things 4 to 5, near ones 7 to 8.
+export function pen(w, draw) { const was = line; line = w; try { draw() } finally { line = was } }
+// bold(draw, w): one heavy contour around everything in it, w units outside the shapes; the lines within stay as they are.
+export function bold(draw, w = 7) {
+  const from = d.items.length; draw(); const own = d.items.splice(from)
+  for (const it of own) if (it.id) d.items.push({ shape: it.shape, w: it.w + 2 * w, fill: false, around: it.id })
+  d.items.push(...own)
+}
+// within(shape, draw): what it draws is cut off at the outline of `shape` (which is not drawn itself): stripes on a
+// tiger, tiles on a roof, a pattern on a vase, a view in a window. Then draw `ink(shape)` for a clean edge.
+export function within(shape, draw) {
+  const from = d.items.length, by = flat(put(shape)).map(q => q.pts); draw(); const own = d.items.splice(from)
+  for (const it of own) {
+    const parts = flat(it.shape), out = []
+    for (const { pts, closed } of parts) for (const b of by) out.push(...(closed ? common(pts, b).filter(q => Math.abs(size(q)) > (it.id ? 260 : 12)).map(q => s.poly(...thin([...q, q[0]]).slice(0, -1))) : cutLine(pts, b).map(q => s.line(...thin(q)))))
+    if (out.length) d.items.push({ ...it, shape: out.flat() })
+  }
+}
+const size = p => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + (x * v - u * y) / 2 }, 0)
+function thin(p) {
+  if (p.length < 3) return p
+  const [x, y] = p[0], e = p.at(-1), dx = e[0] - x, dy = e[1] - y, l = Math.hypot(dx, dy); let far = 0, k = 0
+  for (let i = 1; i < p.length - 1; i++) { const q = l > .01 ? Math.abs((p[i][0] - x) * dy - (p[i][1] - y) * dx) / l : Math.hypot(p[i][0] - x, p[i][1] - y); if (q > far) { far = q; k = i } }
+  return far > .35 ? [...thin(p.slice(0, k + 1)).slice(0, -1), ...thin(p.slice(k))] : [p[0], e]
+}
+function flat(shape) {
+  const out = []; let p = null
+  for (const [o, ...v] of shape) {
+    if (o === 'M') out.push(p = { pts: [v], closed: false })
+    else if (o === 'L') p.pts.push(v)
+    else if (o === 'Z') p.closed = true
+    else { const [x, y] = p.pts.at(-1); for (let k = 1; k <= 14; k++) { const t = k / 14, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t; p.pts.push([a * x + b * v[0] + c * v[2] + e * v[4], a * y + b * v[1] + c * v[3] + e * v[5]]) } }
+  }
+  for (const q of out) { q.pts = q.pts.filter((a, i) => !i || Math.hypot(a[0] - q.pts[i - 1][0], a[1] - q.pts[i - 1][1]) > .05); if (q.closed && Math.hypot(q.pts[0][0] - q.pts.at(-1)[0], q.pts[0][1] - q.pts.at(-1)[1]) < .05) q.pts.pop() }
+  return out.filter(q => q.pts.length > (q.closed ? 2 : 1))
+}
+const holds = (p, [x, y]) => { let w = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], q = (b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]); if (a[1] <= y) { if (b[1] > y && q > 0) w++ } else if (b[1] <= y && q < 0) w-- } return w !== 0 }
+const meet = (a, b, c, e) => { const x = b[0] - a[0], y = b[1] - a[1], u = e[0] - c[0], v = e[1] - c[1], n = x * v - y * u; if (Math.abs(n) < 1e-12) return null; const t = ((c[0] - a[0]) * v - (c[1] - a[1]) * u) / n, q = ((c[0] - a[0]) * y - (c[1] - a[1]) * x) / n; return t > 0 && t < 1 && q > 0 && q < 1 ? [t, q] : null }
+// What two outlines have in common (Greiner and Hormann); a hair's shift keeps corners off each other's lines.
+function common(p, b) {
+  p = p.map(([x, y], i) => [x + .0137 + (i % 7) * .0011, y + .0171 + (i % 5) * .0013])
+  const ring = q => q.map(v => ({ p: v })), A = ring(p), C = ring(b), ins = [A.map(() => []), C.map(() => [])]; let any = false
+  for (let i = 0; i < p.length; i++) for (let j = 0; j < b.length; j++) {
+    const h = meet(p[i], p[(i + 1) % p.length], b[j], b[(j + 1) % b.length]); if (!h) continue
+    const at = [p[i][0] + h[0] * (p[(i + 1) % p.length][0] - p[i][0]), p[i][1] + h[0] * (p[(i + 1) % p.length][1] - p[i][1])], u = { p: at, t: h[0], x: true }, v = { p: at, t: h[1], x: true }
+    u.twin = v; v.twin = u; ins[0][i].push(u); ins[1][j].push(v); any = true
+  }
+  if (!any) return holds(b, p[0]) ? [p] : holds(p, b[0]) ? [b] : []
+  const lists = [A, C].map((l, k) => { const out = l.flatMap((n, i) => [n, ...ins[k][i].sort((a, c) => a.t - c.t)]); out.forEach((n, i) => { n.next = out[(i + 1) % out.length]; n.prev = out[(i + out.length - 1) % out.length] }); return out })
+  lists.forEach((l, k) => { const o = k ? p : b; for (const n of l) if (n.x) n.entry = holds(o, [(n.p[0] + n.next.p[0]) / 2, (n.p[1] + n.next.p[1]) / 2]) })
+  const out = []
+  for (const n of lists[0]) if (n.x && !n.used) {
+    const q = []; let c = n, guard = 0
+    do { c.used = c.twin.used = true; const ahead = c.entry; do { c = ahead ? c.next : c.prev; q.push(c.p) } while (!c.x && ++guard < 20000); c.used = true; c = c.twin; c.used = true } while (c !== n && c !== n.twin && ++guard < 20000)
+    if (q.length > 2) out.push(q)
+  }
+  return out
+}
+function cutLine(p, b) {
+  const out = []; let run = null
+  for (let i = 0; i + 1 < p.length; i++) {
+    const t = [0, ...b.map((c, j) => meet(p[i], p[i + 1], c, b[(j + 1) % b.length])?.[0]).filter(q => q !== undefined).sort((a, c) => a - c), 1], at = q => [p[i][0] + q * (p[i + 1][0] - p[i][0]), p[i][1] + q * (p[i + 1][1] - p[i][1])]
+    for (let k = 0; k + 1 < t.length; k++) { if (t[k + 1] - t[k] < 1e-9) continue; if (holds(b, at((t[k] + t[k + 1]) / 2))) { if (!run) out.push(run = [at(t[k])]); run.push(at(t[k + 1])) } else run = null }
+  }
+  return out.filter(q => q.length > 1)
 }
 // ---- outlines
 const pts = t => typeof t === 'string' ? t.trim().split(/\s+/).map(q => { const [a, b] = q.replace('!', '').split(',').map(Number); if (!(a === a && b === b)) throw Error('point ' + q); const p = [a, b]; if (q.endsWith('!')) p.corner = true; return p }) : t
@@ -65,6 +132,36 @@ export const along = (t, u) => s.along(pts(t), u)
 export const F = (sh, axis = 0) => sh.map(([o, ...v]) => [o, ...v.map((q, i) => i % 2 ? q : 2 * axis - q)])
 export const pair = (c, sh, w) => { r(c, sh, w); r(c, F(sh), w) }
 export const pairInk = (sh, w, f) => { ink(sh, w, f); ink(F(sh), w, f) }
+// FUR(points, step, l, lean): a closed outline whose edge is pointed tufts, one every `step` units, `l` long, leaning along
+// the way (lean 0 to 1.5): fur lies from the head to the tail, so order the points that way. A stretch between two "!" corners that
+// start with "_" stays smooth: '0,0! 90,10 200,0_! 260,80 200,160!'  (from 200,0 on it is smooth up to the next corner).
+export function FUR(t, step = 60, l = 34, lean = .8) {
+  const raw = typeof t === 'string' ? t.trim().split(/\s+/) : t, soft = raw.map(q => typeof q === 'string' && q.includes('_')), p = pts(typeof t === 'string' ? t.replace(/_/g, '') : t)
+  if (!p.some(q => q.corner)) p[0].corner = true
+  const f = p.findIndex(q => q.corner), q = [...p.slice(f), ...p.slice(0, f), p[f]], calm = [...soft.slice(f), ...soft.slice(0, f)]; const side = size(flat([...s.curve(q), ['Z']])[0].pts) < 0 ? -1 : 1, out = [['M', ...q[0]]]; let run = [q[0]], from = 0
+  for (let i = 1; i < q.length; i++) {
+    run.push(q[i]); if (!q[i].corner && i < q.length - 1) continue
+    if (calm[from]) out.push(...(run.length === 2 ? [['L', ...run[1]]] : s.curve(run).slice(1)))
+    else {
+      const way = flat(run.length === 2 ? s.line(...run) : s.curve(run))[0].pts, len = [0]; for (let k = 1; k < way.length; k++) len.push(len[k - 1] + Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]))
+      const all = len.at(-1), n = Math.max(1, Math.round(all / step)), at = u => { let k = 1; while (k < len.length - 1 && len[k] < u) k++; const e = (u - len[k - 1]) / (len[k] - len[k - 1] || 1), [a, b] = [way[k - 1], way[k]], h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, (b[0] - a[0]) / h, (b[1] - a[1]) / h] }
+      for (let k = 0; k < n; k++) {
+        const a = at(all * k / n), b = at(all * (k + 1) / n), h = l * [1, .72, .9, .64][k % 4], w = all / n, e = at(all * (k + .62) / n), g = h * side, tip = [e[0] + e[3] * g + e[2] * lean * h, e[1] - e[2] * g + e[3] * lean * h]
+        out.push(['C', a[0] + a[2] * w * .35 + a[3] * g * .3, a[1] + a[3] * w * .35 - a[2] * g * .3, tip[0] - e[2] * h * .7 - e[3] * g * .12, tip[1] - e[3] * h * .7 + e[2] * g * .12, ...tip], ['C', tip[0] - e[2] * h * .35 - e[3] * g * .4, tip[1] - e[3] * h * .35 + e[2] * g * .4, b[0] - b[2] * w * .1 + b[3] * g * .12, b[1] - b[3] * w * .1 - b[2] * g * .12, b[0], b[1]])
+      }
+    }
+    run = [q[i]]; from = i
+  }
+  return [...out, ['Z']]
+}
+// ---- textures: short lines, and fields of small shapes to be cut with within()
+// n ticks along the points, `l` long, at `turn` degrees to the way (90 = to its right); fur, grass, bark, stitches.
+export const TICKS = (t, n, l = 26, turn = 60) => s.join(...Array.from({ length: n }, (_, i) => { const { p, t: v } = along(t, (i + .5) / n), a = Math.atan2(v[1], v[0]) * 180 / Math.PI + turn, q = l * (i % 3 === 1 ? .7 : 1); return L([p, s.polar(p[0], p[1], q, a)]) }))
+export const ticks = (t, n, l = 26, turn = 60, w = 4) => ink(TICKS(t, n, l, turn), w)
+// Rows of overlapping scallops from the bottom up: scales, roof tiles, feathers. `long` stretches them downwards.
+export const scallops = (c, c2, x, y, w, h, q, long = 1) => { const step = q * .9 * long, rows = Math.ceil(h / step) + 1; for (let j = rows; j >= 0; j--) for (let i = -1; i <= w / q + 1; i++) { const u = x + i * q + (j % 2 ? q / 2 : 0), v = y + j * step; r((i + j) & 1 ? c : c2, [['M', u, v - step], ['L', u + q, v - step], ['L', u + q, v], ['C', u + q, v + q * .62 * long, u, v + q * .62 * long, u, v], ['Z']]) } }
+// Stripes across a box at `turn` degrees.
+export const stripes = (cs, x, y, w, h, n, turn = 0) => at('stripes', x + w / 2, y + h / 2, 1, turn, () => { const q = Math.hypot(w, h), k = turn % 90 ? q : turn % 180 ? h : w, z = turn % 90 ? q : turn % 180 ? w : h; each(n, i => r(cs[i % cs.length], Q(-k / 2 + i * k / n, -z / 2, k / n, z))) })
 // ---- settings
 export const bg = (c, w) => r(c, Q(0, 0, 1500, 1500), w)
 export const land = (c, t, y = 1510, w) => { const p = pts(t); r(c, [...s.curve(p), ['L', p.at(-1)[0], y], ['L', p[0][0], y], ['Z']], w) }

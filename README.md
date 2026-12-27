@@ -10,8 +10,8 @@ process, no network, no idle timers, no animation.
 
 ![All 521 drawings](preview/library-overview.png)
 
-- **521 original drawings** in 20 categories, from 21 areas to 204: 168 easy, 263 medium, 90 intricate. Each one is a
-  composition of its own. Contact sheets: [wildlife](preview/sheets/wildlife.png), [birds](preview/sheets/birds.png),
+- **521 original drawings** in 20 categories, from 24 areas to 220: 100 easy (under 80 areas), 231 medium, 190 intricate (120 and more).
+  Each one is a composition of its own, drawn to one [standard](docs/art-standard.md). Contact sheets: [wildlife](preview/sheets/wildlife.png), [birds](preview/sheets/birds.png),
   [ocean life](preview/sheets/ocean.png), [small wonders](preview/sheets/wonders.png), [pets](preview/sheets/pets.png),
   [flowers](preview/sheets/flowers.png), [garden corners](preview/sheets/gardens.png), [landscapes](preview/sheets/landscapes.png),
   [coast and harbor](preview/sheets/coast.png), [around the world](preview/sheets/travel.png), [architecture](preview/sheets/buildings.png),
@@ -39,7 +39,7 @@ catches taps up to 24 px beside its number (sizes at full screen).
 
 ## Install
 
-> InkBloom 1.3.0 upgrades 1.2.3 directly. No uninstall or downgrade is needed.
+> InkBloom 1.4.0 draws every picture again. It upgrades 1.x directly; people and favorites stay, **colored pictures start anew**.
 
 [Download the latest release](https://github.com/predmore/inkbloom/releases/latest). Back up
 the folder `/home/root/.config/inkbloom` before updating. Close InkBloom first.
@@ -53,7 +53,7 @@ already installed, run on the tablet (replace the filename
 for later releases):
 
 ```sh
-vellum add --allow-untrusted ./inkbloom-1.3.0-r0.apk
+vellum add --allow-untrusted ./inkbloom-1.4.0-r0.apk
 ```
 
 The flag is for this local package only. Do not disable signature checks globally.
@@ -66,26 +66,26 @@ folder outside AppLoad before switching to Vellum. Do not overwrite package-mana
 You need a Paper Pro with developer mode, [xovi](https://github.com/asivery/xovi), qt-resource-rebuilder and AppLoad.
 
 ```
-unzip dist/inkbloom-1.3.0.zip
+unzip dist/inkbloom-1.4.0.zip
 scp -r inkbloom root@10.11.99.1:/home/root/xovi/exthome/appload/
 ```
 
 Open AppLoad, tap its reload button once, then **InkBloom**. Update the same way. To leave, tap **Close** on the
 first screen, or swipe from the top center to the middle and use AppLoad's bar.
 
-### Your files, and updating from 1.0–1.2
+### Your files, and updating from 1.0–1.3
 
 Everything is in `/home/root/.config/inkbloom`; copy that folder to back it up.
 
 | File | What it holds |
 |---|---|
-| `inkbloom.ini` | the names of the people and who is coloring; also the saves of 1.0–1.2, if there were any |
-| `profiles/p1/index.ini` | one person's progress, favorites and last opened drawings |
-| `profiles/p1/fox.ini` | one drawing of that person: colors and history of both modes |
+| `inkbloom.ini` | the names of the people and who is coloring |
+| `artists/p1/index.ini` | one person's progress, favorites and last opened drawings |
+| `artists/p1/fox.ini` | one drawing of that person: colors and history of both modes |
 
-The first start of 1.3 **copies** what 1.0–1.2 saved to the first person, "Artist 1" (rename it on the people screen).
-Nobody else sees it. The old entries stay in `inkbloom.ini` as they were, so 1.2.3 still opens them; it does not know
-what was colored in 1.3. Folders are named p1, p2, ... and never after a person; a number is not used twice. The app
+1.4 has new drawings under the old titles, so colors saved by earlier versions fit no area any more. The people of 1.3 and
+their favorites are taken over; progress starts at zero. Nothing old is deleted: the saves of 1.3 stay in `profiles/`, those of
+1.0–1.2 in `inkbloom.ini`. Folders are named p1, p2, ... and never after a person; a number is not used twice. The app
 cannot delete a person. To do it by hand, close InkBloom and delete their folder.
 
 To remove InkBloom, delete `/home/root/xovi/exthome/appload/inkbloom` and, if you want the colors gone too,
@@ -106,11 +106,10 @@ The drawings are built in parallel, and one that has not changed is not built ag
 10 minutes on four cores, and a bit over one minute on 24 threads.
 
 - `tests/logic.test.mjs`, `tests/library.test.mjs`: coloring, history, saves; people, progress, filters, damaged files.
-- `tests/art.test.mjs`, `tests/drawings.test.mjs`: every area of every drawing can be seen and hit; the 24 drawings of 1.0–1.2
-  are unchanged, and released areas stay as they are (`tests/areas-1.3.0.json`); no two drawings share more than a
-  third of their shapes. `tools/similar.py` compares how all drawings look, pair by pair.
+- `tests/art.test.mjs`, `tests/drawings.test.mjs`: every area of every drawing can be seen and hit; released areas stay as
+  they are (`tests/areas.json`); no two drawings share more than a third of their shapes. `tools/similar.py` compares how all drawings look, pair by pair.
 - `tests/test_ui.py`: the packaged `resources.rcc`, driven with mouse and touch events and checked by pixels: restarts
-  and a kill right after a tap, two people, saves of 1.0–1.2, damaged files, all ways to find a picture, typing a name, the
+  and a kill right after a tap, two people, the change from 1.3, damaged files, all ways to find a picture, typing a name, the
   geometry of every screen in nine window sizes, no redraw while idle, bounded memory. For each of the 521 drawings it
   finds every enclosed white shape in the picture as drawn, checks that each is exactly one area, and finishes the
   drawing by numbers with one tap per area.
@@ -118,12 +117,14 @@ The drawings are built in parallel, and one that has not changed is not built ag
   a window. It needs Xvfb, bwrap, and rm-appload built with Qt 6.8 in `.deps/emulator`, with `_start.qml` set to
   1620 x 2160, and that Qt in `.deps/qt`.
 
-`art/scenes/*.mjs` holds the drawings new in 1.3, one file for each category, written with the small drawing language and
-the motifs of `art/kit.mjs`; the older ones are in `art/*.mjs`. To add one, write a `scene` with a new id.
+`art/scenes/*.mjs` holds the drawings, one file for each category, written with the small drawing language of `art/kit.mjs`; the
+24 titles of 1.x are in `art/*.mjs`. [docs/art-standard.md](docs/art-standard.md) says what a page must be like and how to
+get there; `tools/draft.sh wildlife wolf` shows a drawing being worked on in a second, `tools/review.sh OUT wildlife` makes large
+sheets of line art to judge. To add a drawing, write a `scene` with a new id.
 `tools/build-art.mjs` turns each into one file in `build/art`, places the numbers, and writes `ui/Catalog.js`, the
 index the app keeps in memory. It cuts areas that lines divide into separate ones (`sky`, `sky~2`, ...), leaves out what
-is hidden or too small to tap, and closes hairline gaps between lines. Saves refer to the ids of the areas, so do not
-change a released drawing; after adding new ones run `node tests/art.mjs lock`.
+is hidden or too small to tap, closes hairline gaps between lines, and says repeated outlines only once. Saves refer to the ids of the
+areas, so do not change a released drawing; after adding new ones run `node tests/art.mjs lock`.
 
 The reasons for the layout: [docs/ux-review-1.3.md](docs/ux-review-1.3.md), and for the sizes
 [docs/ux-review-1.2.0.md](docs/ux-review-1.2.0.md).
@@ -139,7 +140,7 @@ at a fixed path under `/home/root/.config`. Qt 6 opens no packaged file with XML
 
 ## Limits
 
-- **1.3.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
+- **1.4.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
   and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
 - **Colors on the panel**: rose, green, mint, sky and gray were changed after a look at a real Paper Pro, where the old
   ones ran together. The new values are measured apart on screen, but not yet checked on the tablet. The previews show

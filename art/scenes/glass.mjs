@@ -1,80 +1,657 @@
-import { B, E, F, L, NG, O, P, PET, Q, RR, SEC, T, at, bg, each, eye, ink, pol, r, scene } from '../kit.mjs'
-// Leaded windows: heavy lines (w) and a background of panes. `rays` divides the ground into panes around a point.
-const W = 10
+import { B, E, F, L, O, P, Q, RR, SEC, STAR, T, along, at, bg, bold, dot, each, eye, ink, pol, r, rnd, scallops, scene, within } from '../kit.mjs'
+// Leaded windows. Three weights of lead: MAIN around the subject and the frame, W for the ground, IN inside the subject.
+// What lies behind runs on under what is in front, and what lies inside is cut to its outline: so every line ends at another.
+const W = 9, IN = 7, MAIN = 14
 const g = (c, sh, w = W) => r(c, sh, w)
-const rays = (x, y, n, cs, from = 0, to = 360, q = 2300) => each(n, i => { const a = from + (to - from) * i / n; g(cs[i % cs.length], SEC(x, y, 0, q, a, from + (to - from) * (i + 1) / n)) })
-const rows = (cs, ys) => each(ys.length - 1, i => g(cs[i % cs.length], B([[-20, ys[i][0]], [500, ys[i][1]], [1000, ys[i][2]], [1520, ys[i][3]], [1520, ys[i + 1][3]], [1000, ys[i + 1][2]], [500, ys[i + 1][1]], [-20, ys[i + 1][0]]].map((p, k) => k % 4 === 0 || k % 4 === 3 ? Object.assign(p, { corner: true }) : p))))
-const cuts = (...l) => l.forEach(t => ink(O(t), W))
-const border = (cs, n = 9, q = 90) => { each(n, i => { const h = 1500 / n; g(cs[i % cs.length], Q(0, i * h, q, h)); g(cs[(i + 1) % cs.length], Q(1500 - q, i * h, q, h)); if (i > 0 && i < n - 1 || true) { const w = (1500 - 2 * q) / n; g(cs[(i + 1) % cs.length], Q(q + i * w, 0, w, q)); g(cs[i % cs.length], Q(q + i * w, 1500 - q, w, q)) } }) }
+// An area with others inside, all cut to its outline.
+const cut = (c, sh, draw, w = IN) => { r(c, sh, w); within(sh, draw); ink(sh, w) }
+// Everything on one side of a line: the line, closed far away in the direction dx, dy.
+const side = (c, t, dx, dy, w = IN) => { const q = O(t), a = q[0].slice(1), b = q.at(-1).slice(-2); r(c, [...q, ['L', b[0] + dx, b[1] + dy], ['L', a[0] + dx, a[1] + dy], ['Z']], w) }
+const lead = (t, w = IN) => ink(O(t), w)
+// A course below (or beside) a line with cuts that end exactly at it; what comes later covers their other ends.
+const course = (c, t, dx, dy, leads, w = IN) => { side(c, t, dx, dy, w); const q = O(t), a = q[0].slice(1), b = q.at(-1).slice(-2); within([...q, ['L', b[0] + dx, b[1] + dy], ['L', a[0] + dx, a[1] + dy], ['Z']], () => leads.forEach(l => lead(l, w))) }
+// A ground of flowing courses: lines from the left to the right edge, and the cuts [x above, x below] in each course.
+const field = (cs, lines, cuts, w = W) => lines.forEach((t, j) => {
+  const q = O(t), a = q[0].slice(1), next = lines[j + 1] && O(lines[j + 1]), z = next ? [['L', ...next.at(-1).slice(-2)], ...back(next)] : [['L', 1520, 1520], ['L', a[0], 1520]], sh = [...q, ...z, ['Z']]
+  const ys = [...q, ...(next || [['M', 0, 1520]])].flatMap(([, ...v]) => v.filter((_, i) => i % 2)), y0 = Math.min(...ys) - 5, y1 = Math.max(...ys) + 5
+  r(cs[j % cs.length][0], sh, w); within(sh, () => cuts[j].forEach(([u, v, m = 0], i) => side(cs[j % cs.length][(i + 1) % cs[j % cs.length].length], `${u},${y0} ${(u + v) / 2 + m},${(y0 + y1) / 2} ${v},${y1}`, 3000, 0, w))); ink(sh, w)
+})
+// The same path the other way round, without its start.
+const back = q => { const out = []; for (let i = q.length - 1; i > 0; i--) { const e = q[i - 1].slice(-2), v = q[i]; out.push(v[0] === 'C' ? ['C', v[3], v[4], v[1], v[2], ...e] : ['L', ...e]) } return out }
+// Rings of wedges around a point; every other ring is turned by half a wedge.
+const fan = (x, y, radii, ns, cs, from = 0, w = W) => ns.forEach((n, k) => each(n, i => g(cs[k % cs.length][i % cs[k % cs.length].length], SEC(x, y, radii[k], radii[k + 1], from + (i + (k % 2) / 2) * 360 / n, from + (i + 1 + (k % 2) / 2) * 360 / n), w)))
+// A leaf of two halves along a bent midrib; b bends it.
+const leaf = (x, y, a, l, w, c = 'G', c2 = 'M', b = 0) => at('leaf', x, y, 1, a, () => { const e = f => B(`0,0! ${l * .18},${f * w * .36 + b * .55} ${l * .45},${f * w * .5 + b} ${l * .76},${f * w * .27 + b * .65} ${l},0! ${l * .72},${b * .75} ${l * .45},${b} ${l * .2},${b * .6}`); r(c, e(-1), IN); r(c2, e(1), IN) })
+// A border of blocks with square corners, drawn over the picture.
+const border = (cs, n, q, corner = cs[0], w = W) => { const h = (1500 - 2 * q) / n; each(n, i => { const c = cs[i % cs.length], c2 = cs[(i + 1) % cs.length]; g(c, Q(q + i * h, -10, h, q + 10), w); g(c, Q(q + i * h, 1500 - q, h, q + 10), w); g(c2, Q(-10, q + i * h, q + 10, h), w); g(c2, Q(1500 - q, q + i * h, q + 10, h), w) }); for (const x of [0, 1]) for (const y of [0, 1]) g(corner, Q(x ? 1500 - q : -10, y ? 1500 - q : -10, q + 10, q + 10), w); for (const v of [q, 1500 - q]) { ink(L([[q, v], [1500 - q, v]]), MAIN); ink(L([[v, q], [v, 1500 - q]]), MAIN) } }
+// A shape bent by f(x, y) => [x, y]: patterns on a round lampshade.
+const warp = (sh, f) => { const out = []; let p = [0, 0]; for (const [o, ...v] of sh) { if (o === 'Z') out.push(['Z']); else if (o === 'M') { out.push(['M', ...f(...v)]); p = v } else { const e = v.slice(-2), n = o === 'C' ? 8 : Math.max(1, Math.ceil(Math.hypot(e[0] - p[0], e[1] - p[1]) / 40)); for (let k = 1; k <= n; k++) { const t = k / n, u = 1 - t; out.push(['L', ...f(...[0, 1].map(i => o === 'C' ? u ** 3 * p[i] + 3 * u * u * t * v[i] + 3 * u * t * t * v[2 + i] + t ** 3 * v[4 + i] : u * p[i] + t * e[i]))]) } p = e } } return out }
+// <path> Outlines written as a path (M L C S Q Z, all absolute): long clean curves with few points.
+const D = t => { const k = t.match(/[MLCSQZ]|-?[\d.]+(?:e-?\d+)?/g), out = []; let i = 0, o = '', p = [0, 0], h = [0, 0]; const n = c => Array.from({ length: c }, () => +k[i++])
+  while (i < k.length) { if (/[A-Z]/.test(k[i])) o = k[i++]; if (o === 'Z') { out.push(['Z']); continue }
+    let v = o === 'M' || o === 'L' ? n(2) : o === 'C' ? n(6) : n(4); if (o === 'S') v = [2 * p[0] - h[0], 2 * p[1] - h[1], ...v]; if (o === 'Q') v = [p[0] + (v[0] - p[0]) * 2 / 3, p[1] + (v[1] - p[1]) * 2 / 3, v[2] + (v[0] - v[2]) * 2 / 3, v[3] + (v[1] - v[3]) * 2 / 3, v[2], v[3]]
+    p = v.slice(-2); h = v.length > 2 ? v.slice(2, 4) : p; out.push([o === 'S' || o === 'Q' ? 'C' : o, ...v]); if (o === 'M') o = 'L' } return out }
+const both = (c, sh, w = IN, axis = 750) => { r(c, sh, w); r(c, F(sh, axis), w) }
+const dir = (x, y, u, v) => Math.atan2(v - y, u - x) * 180 / Math.PI
+// The points of an outline, and where the ray from x, y at angle a leaves it.
+const walk = (sh, n = 12) => { const out = []; let p; for (const [o, ...v] of sh) { if (o === 'C') for (let k = 1; k <= n; k++) { const t = k / n, u = 1 - t; out.push([0, 1].map(i => u ** 3 * p[i] + 3 * u * u * t * v[i] + 3 * u * t * t * v[2 + i] + t ** 3 * v[4 + i])) } else if (o !== 'Z') out.push(v); if (o !== 'Z') p = v.slice(-2) } return out }
+const hit = (sh, x, y, a) => { const q = walk(sh), c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); let far = 0; q.forEach((p, i) => { const e = q[(i + 1) % q.length], u = (p[0] - x) * s - (p[1] - y) * c, v = (e[0] - x) * s - (e[1] - y) * c; if (u * v > 0 || u === v) return; const t = u / (u - v), d = (p[0] + (e[0] - p[0]) * t - x) * c + (p[1] + (e[1] - p[1]) * t - y) * s; if (d > far) far = d }); return far }
+// An outline moved by f(x, y) => [x, y] and drawn softly again; its corners stay corners.
+const bend = (sh, f) => { const p = []; let was; for (const [o, ...v] of sh) { if (o === 'M') { was = v; p.push(Object.assign(f(...v), { corner: true })) } else if (o !== 'Z') { const e = v.slice(-2), n = o === 'C' ? 6 : Math.max(1, Math.round(Math.hypot(e[0] - was[0], e[1] - was[1]) / 45)); for (let k = 1; k <= n; k++) { const t = k / n, u = 1 - t; p.push(f(...[0, 1].map(i => o === 'C' ? u ** 3 * was[i] + 3 * u * u * t * v[i] + 3 * u * t * t * v[2 + i] + t ** 3 * v[4 + i] : u * was[i] + t * e[i]))) } p.at(-1).corner = true; was = e } } if (Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < 1) p.pop(); return B(p) }
+// One silhouette made of several overlapping outlines (a trunk with its boughs, a leg with its toes): one area, no lines between the parts.
+const oneGA = (c, shapes, w = 11) => bold(() => r(c, shapes.map(sh => { const p = walk(sh); return p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - u * y }, 0) < 0 ? [['M', ...sh[0].slice(1)], ...back(sh[0].slice(1).join() === sh.at(-2).slice(-2).join() ? sh.slice(0, -1) : [...sh.slice(0, -1), ['L', ...sh[0].slice(1)]]), ['Z']] : sh }).flat(), 0), w)
 export default [
 scene('glassiris', 'Iris Window', () => {
-  rays(750, 1500, 9, 'KMSK', 180, 360); cuts('0,500 500,420 1000,520 1500,440', '0,950 450,880 1050,960 1500,880'); each(5, i => g(i % 2 ? 'G' : 'M', B(`${380 + i * 170},1520! ${330 + i * 180},1100 ${300 + i * 210},${620 + i % 2 * 190}! ${430 + i * 175},1000 ${480 + i * 165},1520!`))); const ir = (x, y, k, c, c2) => at('iris', x, y, k, 0, () => { g('G', T('0,120 14,500 0,1100', [16, 16, 16], 0, 1, false)); for (const f of [1, -1]) g(c2, f > 0 ? B('10,20! 150,-40 260,30 240,170 150,210 70,130') : F(B('10,20! 150,-40 260,30 240,170 150,210 70,130'))); g(c2, B('-10,20! -80,140 -70,270 0,330 70,270 80,140 10,20!')); g('Y', PET(0, 40, 90, 0, 190, 54)); for (const f of [1, -1]) g(c, f > 0 ? B('6,20! 130,-50 180,-190 120,-290 20,-230! 0,-100') : F(B('6,20! 130,-50 180,-190 120,-290 20,-230! 0,-100'))); g(c, B('0,20! -70,-120 -60,-280 0,-350 60,-280 70,-120')) }); ir(480, 470, 1.15, 'L', 'U'); ir(1040, 640, 1.05, 'P', 'L'); border('UK', 7, 76)
+  field(['MK', 'KM', 'MK', 'KM'], ['-20,-20 1520,-20', '-20,420 400,330 900,300 1520,400', '-20,800 500,760 1000,740 1520,760', '-20,1160 500,1130 1000,1170 1520,1130'], [[[330, 270], [1000, 1060]], [[150, 200], [1230, 1290]], [[230, 170], [760, 720], [1330, 1290]], [[400, 420], [1000, 950]]])
+  g('Y', E(860, 640, 470), 12); within(E(860, 640, 470), () => side('S', '760,560 1100,470 1500,520', 0, 900))
+  const sword = (c, c2, t, mid) => cut(c, B(t), () => side(c2, mid, 900, 0))
+  const iris = (x, y, k, a, c, c2, f, f2) => at('iris', x, y, k, a, () => bold(() => {
+    cut(c2, B('-10,10! -100,-60 -195,-150 -225,-255 -190,-335 -135,-335 -100,-372 -45,-345 -10,-260 10,-120!'), () => side(c, '-10,10 -100,-140 -130,-400', 600, 0))
+    cut(c, B('10,10! 100,-60 195,-150 232,-250 200,-325 150,-330 105,-365 50,-345 10,-260 -10,-120!'), () => side(c2, '10,10 100,-140 140,-400', 600, 0))
+    for (const s of [1, -1]) at('fall', 0, 0, [s, 1], 0, () => { cut(f, B('10,-10! 110,-70 220,-60 310,0 362,95 372,190 335,235 325,290 270,315 220,285 185,215 130,130 40,60!'), () => r(f2, B('20,10! 130,-20 240,30 300,130 330,420! 240,420! 215,200 150,90!'), IN)); r('O', B('16,14! 70,-18 130,0 182,62! 118,56 60,48!'), IN) })
+    cut(c, B('0,40! -75,-50 -112,-160 -92,-250 -55,-280 -30,-318 20,-300 70,-300 105,-235 112,-140 70,-40!'), () => side(c2, '0,40 24,-130 -20,-340', 600, 0))
+    cut(f, B('-34,20! -76,100 -132,190 -140,280 -98,325 -76,370 -20,358 22,392 72,355 112,335 142,270 128,180 76,95 34,20!'), () => r(f2, B('-10,60! -50,180 -62,290 -40,430! 50,430! 66,280 52,170 10,60!'), IN))
+    r('O', B('0,16! -36,70 -34,130 0,186! 34,130 36,70'), IN)
+  }, 4))
+  bold(() => { r('G', T('1130,1000 1120,1250 1090,1520', [19, 20, 22], 0, 1, false), IN); r('G', T('1330,470 1340,900 1240,1520', [18, 19, 22], 0, 1, false), IN)
+    cut('L', B('1330,210! 1275,300 1265,390 1300,450! 1370,450! 1400,380 1385,290'), () => side('U', '1330,200 1300,330 1345,460', 500, 0)); r('M', B('1290,520! 1262,440 1280,370! 1325,420 1385,365! 1400,440 1370,520!'), IN) }, 3)
+  bold(() => { sword('G', 'M', '980,1520! 960,1250 880,1000! 1030,1180 1090,1360 1100,1520!', '880,1000 1000,1240 1040,1520'); sword('M', 'G', '1180,1520! 1200,1280 1400,980! 1370,1200 1300,1360 1300,1520!', '1400,980 1270,1290 1240,1520') }, 3)
+  iris(1090, 950, .84, 7, 'P', 'S', 'R', 'P')
+  bold(() => { r('G', T('600,1000 620,1250 650,1520', [21, 22, 24], 0, 1, false), IN)
+    sword('M', 'G', '470,1520! 420,1260 210,930! 200,1200 290,1380 330,1520!', '210,930 330,1260 400,1520'); sword('G', 'M', '700,1520! 720,1300 840,1090! 850,1290 810,1420 800,1520!', '840,1090 780,1320 750,1520'); sword('G', 'M', '620,1520! 560,1380 440,1200! 460,1380 480,1450 490,1520!', '440,1200 520,1390 555,1520') }, 3)
+  iris(560, 570, 1.18, -5, 'L', 'K', 'U', 'L')
+  border('BO', 4, 74, 'Y')
 }),
 scene('glasspeacock', 'Peacock Feather Lamp', () => {
-  bg('U', W); each(3, k => { const n = [13, 9, 5][k], R1 = [820, 600, 380][k]; each(n, i => { const a = 198 + (i + .5) * 144 / n, [x, y] = pol(750, 1180, R1, a); at('eye', x, y, [1, .92, .84][k], a + 90, () => { g(['G', 'M', 'K'][(i + k) % 3], B('0,-120! 90,-60 100,40 40,170! -40,170! -100,40 -90,-60')); g('Y', B('0,-76 54,-30 56,30 0,76 -56,30 -54,-30')); g('U', E(0, 0, 30, 38)) }) }) }); rays2(); at('bird', 750, 1000, 1.1, 0, () => { g('U', B('-50,-330 0,-390 50,-330 40,-250 90,-100 110,80 60,260 0,300 -60,260 -110,80 -90,-100 -40,-250')); g('K', B('-60,40! 0,80 60,40! 70,140 0,190 -70,140!')); g('Y', P('-18,-300 18,-300 0,-240')); eye(-24, -330, 8); eye(24, -330, 8); each(3, i => g('Y', E((i - 1) * 44, -440 - (i % 2) * 24, 20))); each(3, i => ink(L([[(i - 1) * 12, -386], [(i - 1) * 40, -424 - (i % 2) * 20]]), 8)) }); g('G', Q(-10, 1380, 1520, 130)); cuts('250,1380 250,1500', '500,1380 500,1500', '750,1380 750,1500', '1000,1380 1000,1500', '1250,1380 1250,1500')
-  function rays2() { }
+  field(['SYS', 'YSY', 'SYS', 'YSY'], ['-20,-20 1520,-20', '-20,250 400,190 1100,190 1520,250', '-20,560 400,520 1100,520 1520,560', '-20,900 400,870 1100,870 1520,900'], [[[430, 380], [1070, 1120]], [[80, 50], [1420, 1450]], [[120, 150], [1380, 1350]], [[220, 250], [460, 480], [1040, 1020], [1280, 1250]]])
+  field(['BOBO'], ['-20,1330 1520,1330'], [[[170, 80], [450, 410], [1050, 1090], [1330, 1420]]])
+  bold(() => { r('B', B('665,860! 690,980 700,1050! 800,1050! 810,980 835,860!'), IN); r('O', RR(670, 1040, 160, 40, 20), IN)
+    cut('G', B('705,1080! 640,1130 610,1200 650,1270 560,1320 470,1370! 1030,1370! 940,1320 850,1270 890,1200 860,1130 795,1080!'), () => { for (const f of [1, -1]) { r('U', B(`${750 + f * 6},1060! ${750 + f * 90},1130 ${750 + f * 108},1210 ${750 + f * 70},1290 ${750 + f * 130},1400! 750,1400!`), IN) } r('M', B('750,1084! 690,1160 688,1270 750,1362! 812,1270 810,1160'), IN) })
+    r('Y', E(750, 1214, 34, 46), IN); r('B', RR(452, 1370, 596, 46, 12), IN) }, 4)
+  const f = (a, s) => { const q = (10 + s / 1000 * 76) * Math.PI / 180, w = 660 * Math.sin(q), t = Math.max(-90, Math.min(90, a)) * Math.PI / 180; return [750 + w * Math.sin(t), 180 + 640 * (.6 * (1 - Math.cos(q)) + .4 * s / 1000) + 100 * Math.cos(t) * w / 660] }
+  bold(() => {
+    r('U', warp(P([...Array.from({ length: 19 }, (_, i) => [-90 + i * 10, 960]), ...Array.from({ length: 19 }, (_, i) => [90 - i * 10, 0]), [-90, 960]]), f), IN)
+    const eye = (a, s, w, h, c, c2) => at('eye', 0, 0, 1, 0, () => { const Z = t => warp(B(t).map(([o, ...v]) => [o, ...v.map((q, i) => i % 2 ? s + q * h : a + q * w)]), f)
+      r(c, Z('0,-1.85! .55,-1.2 .94,-.4 1,.3 .7,.8 0,1! -.7,.8 -1,.3 -.94,-.4 -.55,-1.2'), IN); r(c2, Z('0,-.95! .45,-.5 .62,0 .5,.46 0,.68 -.5,.46 -.62,0 -.45,-.5'), IN); r('U', Z('0,-.42 .28,-.14 .32,.14 0,.4 -.32,.14 -.28,-.14'), IN) })
+    each(6, i => eye(-75 + i * 30, 880, 15, 175, 'GM'[i % 2], 'Y')); each(5, i => eye(-60 + i * 30, 610, 15, 160, 'MG'[i % 2], 'O')); each(4, i => eye(-45 + i * 30, 350, 15, 145, 'GM'[i % 2], 'Y'))
+    each(6, i => r('KM'[i % 2], warp(P([[-90 + i * 30, 0], [-75 + i * 30, 0], [-60 + i * 30, 0], [-60 + i * 30, 175], [-75 + i * 30, 175], [-90 + i * 30, 175], [-90 + i * 30, 0]]), f), IN))
+  }, 6)
+  bold(() => { r('B', B('584,262! 616,196 690,164! 810,164! 884,196 916,262! 840,296 750,306 660,296'), IN); r('O', B('712,166! 700,124 750,50! 800,124 788,166!'), IN) }, 4)
 }),
 scene('dragonflylamp', 'Dragonfly Lamp', () => {
-  bg('Y', W); each(12, i => g(i % 2 ? 'O' : 'Y', SEC(750, -500, 0, 2300, 40 + i * 8.4, 48.4 + i * 8.4))); cuts('0,330 750,240 1500,330', '0,820 750,730 1500,820'); each(3, i => at('df', [330, 1170, 750][i], [620, 620, 830][i], [1, 1, 1.25][i], 0, () => { for (const f of [1, -1]) at('w', 0, 0, [f, 1], 0, () => { g('K', B('16,-60! 130,-180 290,-200 320,-130 200,-50 20,-10!')); g('M', B('16,10! 180,0 290,60 260,130 140,110 20,50!')); ink(L('30,-40 240,-140'), 7); ink(L('30,24 220,80'), 7) }); each(6, k => g(k % 2 ? 'U' : 'G', Q(-24 + k * 2, 60 + k * 50, 48 - k * 4, 50))); g('G', B('-36,-70 0,-96 36,-70 40,30 24,64 -24,64 -40,30')); g('R', E(-36, -106, 32)); g('R', E(36, -106, 32)) })); each(7, i => g(i % 2 ? 'R' : 'P', E(110 + i * 213, 1370, 84))); each(6, i => g('G', PET(216 + i * 213, 1440, -90, 0, 170, 74)))
+  field(['ULU', 'LUL', 'ULU'], ['-20,-20 1520,-20', '-20,420 1520,390', '-20,960 1520,980'], [[[300, 260], [1210, 1250]], [[90, 60], [1420, 1450]], [[180, 210], [430, 450], [1070, 1050], [1330, 1300]]])
+  field(['BOB'], ['-20,1370 1520,1370'], [[[260, 200], [1240, 1300]]])
+  bold(() => { const base = B('690,860! 700,1000 680,1100 610,1200 560,1290 580,1360 640,1410! 860,1410! 920,1360 940,1290 890,1200 820,1100 800,1000 810,860!'); cut('G', base, () => { side('M', '500,1215 750,1250 1000,1215', 0, -900); side('G', '560,1070 750,1090 950,1070', 0, -900); side('K', '500,1330 750,1370 1000,1330', 0, 400); r('Y', D('M750 1096 C676 1190 676 1270 750 1366 C824 1270 824 1190 750 1096Z'), IN) }) }, 4)
+  // the stepped foot
+  bold(() => { r('B', RR(520, 1420, 460, 50, 16), IN); r('O', RR(580, 1376, 340, 48, 16), IN) }, 4)
+  const f = (x, y) => { const w = 130 + 575 * y / 760, u = Math.max(-1, Math.min(1, x / 560)); return [750 + w * (.62 * u + .38 * Math.sin(u * Math.PI / 2)), 170 + y + 90 * Math.cos(u * Math.PI / 2) * w / 700] }, Z = t => bend(B(t), f), row = (n, y0, y1, cs) => each(n, i => { const a = -560 + i * 1120 / n, b = a + 1120 / n; r(cs[i % cs.length], bend(P([[a, y0], [b, y0], [b, y1], [a, y1], [a, y0]]), f), IN) })
+  bold(() => {
+    r('Y', bend(P([[-560, 0], [560, 0], [560, 640], [-560, 640], [-560, 0]]), f), IN)
+    row(6, 0, 190, 'OY')
+    // panes that meet the insects at a wing tip or a tail, nothing behind them
+    for (const s of [1, -1]) for (const t of ['187,190 212,345', '374,190 374,330', '372,560 372,640', '187,440 187,640', '570,325 525,335']) ink(bend(L(t.replace(/(-?\d+),/g, (_, a) => a * s + ',')), f), IN); ink(bend(L('0,540 0,640'), f), IN)
+    row(12, 620, 690, 'RGR'); each(9, i => { const a = -560 + i * 1120 / 9, b = a + 1120 / 9; r('OP'[i % 2], Z(`${a},690! ${b},690! ${b},740 ${(a + b) / 2},785 ${a},740!`), IN) })
+    const fly = (x, y, k, fat = 1) => at('fly', 0, 0, 1, 0, () => { const h = (u, v) => f(x + k * u, y + k * v), Y = t => bend(D(t), h), mir = (t, s) => t.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, u, v) => u * s + ' ' + v)
+      for (const s of [1, -1]) { const wing = (o, c, ...parts) => cut(c, Y(mir(o, s)), () => parts.forEach(([c2, t]) => r(c2, Y(mir(t, s)), IN)))
+        wing('M8 20 C80 14 200 50 226 104 C240 146 190 158 140 136 C80 112 30 76 8 44Z', 'K', ['M', 'M84 -20 L84 200 L300 200 L300 -20Z'], ['U', 'M158 -20 L158 200 L300 200 L300 -20Z'])
+        wing('M8 -20 C60 -84 180 -126 236 -100 C268 -76 236 -34 180 -14 C120 6 50 16 8 16Z', 'M', ['K', 'M88 -160 L88 60 L320 60 L320 -160Z'], ['U', 'M168 -160 L168 60 L320 60 L320 -160Z']) }
+      cut('G', Y(`M${-21 * fat} 30 L${-15 * fat} 210 C${-13 * fat} 244 ${13 * fat} 244 ${15 * fat} 210 L${21 * fat} 30Z`), () => { for (const v of [92, 180]) r('U', Y(`M-60 ${v} L60 ${v} L60 ${v + 44} L-60 ${v + 44}Z`), IN) })
+      r('U', Y(`M0 -50 C${40 * fat} -40 ${36 * fat} 40 0 60 C${-36 * fat} 40 ${-40 * fat} -40 0 -50Z`), IN); r('R', Y(`M0 -112 C${46 * fat} -112 ${46 * fat} -44 0 -44 C${-46 * fat} -44 ${-46 * fat} -112 0 -112Z`), IN) })
+    fly(-370, 400, .77, 2); fly(370, 400, .77, 2); fly(0, 350, .84, 1.2)
+  }, 6)
+  bold(() => { cut('B', B('588,236! 596,176 640,138 750,120 860,138 904,176 912,236! 750,284'), () => { r('O', D('M690 100 C660 160 650 220 652 320 L848 320 C850 220 840 160 810 100Z'), IN); r('B', D('M730 100 C716 160 712 220 712 320 L788 320 C788 220 784 160 770 100Z'), IN) }); r('G', E(750, 105, 42), IN) }, 4)
 }),
 scene('glassheron', 'Heron in Leaded Glass', () => {
-  rows('PSOPK', [[0, 0, 0, 0], [260, 200, 270, 220], [520, 470, 540, 480], [760, 720, 760, 730], [1010, 960, 1020, 980], [1520, 1520, 1520, 1520]]); cuts('300,0 260,240 340,480 300,740 350,960 300,1500', '1230,0 1180,240 1260,500 1200,740 1250,990 1200,1500'); g('Y', E(1040, 330, 180)); at('h', 720, 760, 1.4, 0, () => { g('E', B('-90,-10 20,-90 170,-40 300,90 360,220! 220,200 40,190 -60,130')); g('U', B('10,-30! 150,10 270,120 330,200! 190,170 60,130 0,60')); g('S', T('-60,50 -150,-60 -80,-190 -140,-310 -110,-380', [56, 40, 32, 30, 36])); g('U', B('-140,-400! -90,-440 90,-400! 0,-370 -80,-364!')); g('O', B('-140,-400! -330,-370 -140,-356!')); eye(-104, -388, 8); ink(L('20,190 0,560'), 15); ink(L('100,196 130,380 100,560'), 15) }); each(6, i => { const x = [110, 220, 330, 1180, 1290, 1400][i]; g('G', B(`${x - 30},1520! ${x - 20},1100 ${x + (i % 2 ? 50 : -30)},${760 + i * 61 % 170}! ${x + 26},1100 ${x + 34},1520!`)); }); each(3, i => g('M', SEC(560 + i * 190, 1400, 0, 84, 20, 340)))
+  field(['PSP', 'SOS', 'PSP'], ['-20,-20 1520,-20', '-20,550 1520,550', '-20,850 1520,850'], [[], [[1450, 1450]], []])
+  // two long clouds drift across the morning, cut into panes
+  const c1 = B('-30,226! -30,120! 10,74 80,72 118,116! 134,58 220,34 286,62 304,112! 350,92 400,112 412,152! 452,154 470,190 444,226!'), c2 = B('930,326! 896,290 920,240 984,236! 1006,184 1064,172 1106,200! 1130,128 1230,104 1300,150 1314,186! 1370,146 1440,160 1462,206! 1500,190 1530,200! 1530,326!')
+  cut('K', c1, () => { r('M', D('M-40 176 C60 140 140 190 230 160 C320 140 380 180 480 170 L480 260 L-40 260Z'), W); lead('118,116 128,146 122,168', W); lead('304,112 296,140 300,153', W) }, W)
+  cut('K', c2, () => { r('M', D('M880 290 C980 250 1060 290 1160 250 C1280 210 1400 260 1540 220 L1540 340 L880 340Z'), W); lead('1106,200 1112,230 1106,264', W); lead('1314,186 1322,210 1318,230', W) }, W)
+  lead('226,-20 222,30', W); lead('700,-20 690,90 660,206', W); lead('1236,-20 1226,40 1226,98', W)
+  const S1 = E(780, 860, 440); bold(() => g('Y', S1), 3); within(S1, () => { side('S', '200,550 1500,550', 0, 300, W); side('O', '200,850 1500,850', 0, 600, W) }); ink(S1, W)
+  field(['UKUK', 'KMKM'], ['-20,1140 1520,1140', '-20,1246 1520,1246'], [[[280, 280], [640, 640], [1140, 1140]], [[430, 430], [1000, 1000]]])
+  // cattails on double stems, each with its own height; one leaf at either side is broken over
+  bold(() => { for (const [t, x, y, a, h] of [['96,1510 88,1240 96,980 102,740', 102, 620, 2, 236], ['206,1510 226,1240 226,1040 216,840', 215, 772, -3, 200], ['1322,1510 1300,1250 1290,1000 1296,800', 1297, 640, 2, 262]]) {
+    r('G', T(t, [19, 18, 17, 16], 0, 1, false), IN); at('tail', x, y, 1, a, () => { ink(O('0,-90 0,-150 6,-196'), 11); r('B', D(`M0 -112 C30 -112 42 -92 42 -60 L42 ${h - 150} C42 ${h - 112} 28 ${h - 96} 0 ${h - 96} C-28 ${h - 96} -42 ${h - 112} -42 ${h - 150} L-42 -60 C-42 -92 -30 -112 0 -112Z`), IN) }) } }, 4)
+  bold(() => {
+    r('M', D('M250 1510 C250 1300 286 1080 330 960 L384 976 C340 1100 318 1300 320 1510Z'), IN); r('G', D('M330 960 L394 898 C444 948 456 1030 440 1098 C424 1044 406 1000 384 976Z'), IN)
+    r('M', D('M1352 1510 C1350 1300 1364 1090 1384 950 L1438 954 C1424 1100 1420 1300 1422 1510Z'), IN); r('G', D('M1384 950 L1448 892 C1492 950 1500 1060 1474 1160 C1466 1080 1456 1010 1438 954Z'), IN) }, 4)
+  // it wades: both legs bend back at the joint, thin shanks go down into the water, reeds and water hide the feet
+  const leg = (thigh, joint, foot) => oneGA('O', [T([thigh, joint], [16, 13], 0, 1, true), E(...joint, 17, 21), T([joint, [(joint[0] + foot[0]) / 2 + 3, (joint[1] + foot[1]) / 2], foot], [14, 11, 14], 0, 1, false)], 9)
+  leg([884, 1080], [912, 1210], [892, 1520]); leg([752, 1080], [792, 1212], [650, 1520])
+  bold(() => { for (const t of ['M806 1010 C806 1080 850 1140 886 1182 C898 1192 916 1190 922 1176 C946 1120 978 1080 984 1010Z', 'M654 990 C660 1060 716 1130 764 1184 C776 1194 794 1192 800 1178 C814 1120 832 1080 826 1010Z']) { const th = D(t), x = t.startsWith('M8') ? 134 : 0; cut('S', th, () => { r('M', D(`M${724 + x} 960 C${734 + x} 1040 ${764 + x} 1100 ${776 + x} 1200 L${900 + x} 1200 L${900 + x} 960Z`), IN) }) } }, 5)
+  bold(() => {
+    r('M', D('M900 1010 C1000 1080 1090 1140 1196 1176 C1206 1130 1180 1080 1120 1030Z'), IN)
+    const body = D('M520 262 C560 214 650 206 700 262 C760 330 744 430 706 510 C672 580 680 640 780 676 C900 700 1010 830 1110 1050 C1000 1080 860 1085 740 1046 C600 1000 520 880 528 750 C535 640 620 570 634 470 C644 400 620 360 560 350 L520 338Z')
+    cut('S', body, () => { side('M', '400,500 720,560', 0, 700); side('S', '400,640 720,690', 0, 700); side('M', '400,800 720,790', 0, 700); side('S', '400,980 800,850', 0, 700)
+      r('K', D('M648 200 C700 280 690 400 660 480 C630 560 596 640 604 750 C614 860 690 970 810 1100 L1200 1100 L1100 600 L760 600 L800 200Z'), IN) })
+    // the folded wing: long quills that end one behind the other, under two rows of coverts
+    const wing = D('M672 780 C664 690 760 640 850 672 C980 720 1090 880 1210 1100 C1060 1080 900 1040 790 960 C720 910 680 850 672 780Z')
+    cut('U', wing, () => {
+      r('K', D('M700 860 C850 940 960 1000 1050 1110 L1300 1110 L1100 500 L700 500Z'), IN); r('U', D('M700 780 C880 850 1020 950 1120 1110 L1300 1110 L1100 500 L700 500Z'), IN); r('K', D('M700 700 C900 740 1060 880 1170 1110 L1300 1110 L1100 500 L700 500Z'), IN)
+      const c1 = D('M560 560 L920 560 C980 700 940 860 800 1010 L560 1010Z'); r('M', c1, IN); within(c1, () => { side('U', '690,900 800,830 960,870', 0, -500); side('M', '660,800 800,745 980,770', 0, -500) }); ink(c1, IN)
+      const c2 = D('M560 560 L780 560 C850 680 820 800 690 910 L560 900Z'); r('K', c2, IN); within(c2, () => side('M', '640,790 740,750 860,780', 0, -500)); ink(c2, IN) })
+    // cap with its plume, and the bill
+    r('U', D('M520 262 C566 200 690 196 746 262 C804 326 870 366 980 386 C870 414 760 386 694 326 C644 282 590 262 520 262Z'), IN)
+    r('O', D('M522 262 L150 334 L522 340 C536 312 536 288 522 262Z'), IN); ink(L('530,302 150,334'), 5)
+  }, 5); dot(592, 302, 11)
+  const blade = (x, u, v, w, c, c2) => { const m = (x + u) / 2, y = (1530 + v) / 2; r(c, D(`M${x - w} 1530 C${x - w} ${y + 60} ${m - w - (u - x) * .2} ${y - 40} ${u} ${v} C${m - (u - x) * .1} ${y} ${x} ${y + 90} ${x} 1530Z`), IN); r(c2, D(`M${x + w} 1530 C${x + w} ${y + 60} ${m + w - (u - x) * .2} ${y - 40} ${u} ${v} C${m - (u - x) * .1} ${y} ${x} ${y + 90} ${x} 1530Z`), IN) }
+  bold(() => { [[60, 26, 960, 50], [160, 170, 1130, 54], [424, 446, 1200, 48], [1130, 1090, 1220, 50], [1460, 1476, 1190, 52], [1230, 1220, 1270, 52], [350, 330, 1270, 50], [110, 100, 1270, 52], [560, 590, 1392, 44], [668, 640, 1350, 46], [500, 470, 1330, 48], [740, 776, 1410, 44], [850, 826, 1390, 44], [916, 940, 1346, 46], [980, 1010, 1420, 42], [1050, 1034, 1390, 48], [1350, 1370, 1300, 54], [270, 260, 1290, 52]].forEach(([x, u, v, w], i) => blade(x, u, v, w, 'GM'[i % 2], 'MG'[i % 2])) }, 3)
 }),
 scene('glassfish', 'Two Fish Panel', () => {
-  each(6, j => each(5, i => g((i + j) % 3 ? 'K' : (i + j) % 2 ? 'M' : 'U', B([[i * 320 - 40, j * 260 - 20], [i * 320 + 120, j * 260 + 40], [i * 320 + 280, j * 260 - 20], [i * 320 + 280, j * 260 + 240], [i * 320 + 120, j * 260 + 300], [i * 320 - 40, j * 260 + 240]].map((p, k) => k % 3 === 1 ? p : Object.assign(p, { corner: true })))))); const f = (x, y, s, rot, c, c2, c3) => at('fish', x, y, s, rot, () => { g(c2, B('280,0! 400,-150 480,-160! 440,0 480,160! 400,150')); g(c2, B('-60,-140! 20,-270 180,-250! 160,-110!')); g(c2, B('-20,140! 40,250 150,230! 130,110!')); g(c, B('-360,10! -230,-130 0,-170 200,-90 300,0! 200,90 0,170 -230,130')); g(c3, B('-360,10! -290,-80 -200,-120! -160,0 -200,120! -290,90')); eye(-270, -20, 16); each(3, i => cuts(`${-80 + i * 110},${-150 + i * 24} ${-40 + i * 110},0 ${-80 + i * 110},${150 - i * 24}`)); cuts('-176,0 290,0') }); f(720, 470, 1.25, -8, 'O', 'Y', 'R'); f(800, 1060, 1.2, 172, 'P', 'S', 'L')
+  fan(750, 750, [160, 300, 690, 1300], [6, 12, 12], ['KM', 'UK', 'MK'], 30); g('M', E(750, 750, 160))
+  // the koi is drawn straight, head to the left, and bent along its way; q is its size, `fins` its fins one by one
+  const koi = (px, py, h0, q, turn, c, c2, c3, patch, fins, tailT, crown) => at('koi', 0, 0, 1, 0, () => {
+    const way = [[px, py, h0]]; for (let x = 0; x < 1500; x += 5) { const [a, b, h] = way.at(-1), k = (x < 700 * q ? 1 : x < 860 * q ? (860 * q - x) / 160 / q : 0) / turn; way.push([a + 5 * Math.cos(h), b + 5 * Math.sin(h), h - 5 * k]) }
+    const f = (x0, y0) => { const x = x0 * q, y = y0 * q, u = Math.max(0, Math.min(way.length - 2, x / 5)), i = Math.floor(u), t = u - i, [a, b, h] = way[i], [a2, b2] = way[i + 1], ex = Math.min(0, x); return [a + (a2 - a) * t - y * Math.sin(h) + ex * Math.cos(h), b + (b2 - b) * t + y * Math.cos(h) + ex * Math.sin(h)] }, Z = t => bend(D(t), f)
+    const hw = x => x < 300 ? 150 * Math.sqrt(1 - ((300 - x) / 312) ** 2) : 150 - 112 * ((x - 300) / 560) ** 1.25
+    // half the width of the back fin, which rides on the spine from the nape to behind the middle
+    const ridge = x => 34 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 236) / 384)) ** .7) ** .8
+    const xs = [0, 12, 40, 90, 150, 220, 300, 400, 500, 600, 700, 780, 860], body = B([f(-20, 0), ...xs.map(x => f(x, -hw(x))), f(894, 0), ...xs.toReversed().map(x => f(x, hw(x)))])
+    bold(() => {
+      // a paired fin: a narrow root in the side, rays that spread from it, and a hem that waves from ray to ray
+      const fin = (x, s, a0, a1, l0, l1, n) => { const [u, v] = f(x, s * (hw(x) - 26)), [a, b] = f(x - 8, 0), [a2, b2] = f(x + 8, 0); at('fin', u, v, [q, q * s], dir(a, b, a2, b2), () => {
+        const tip = k => pol(0, 0, l0 + (l1 - l0) * k + 26 * Math.sin(k * Math.PI), a0 + (a1 - a0) * k), hem = [[-24, 0], [tip(0)[0] * .5 - 16, tip(0)[1] * .5 + 4]]
+        for (let i = 0; i <= n; i++) { hem.push(Object.assign(tip(i / n), { corner: !i || i === n })); if (i < n) { const [p, e] = [i + .32, i + .72].map(k => tip(k / n)); hem.push([p[0] * 1.05, p[1] * 1.05], [e[0] * 1.045, e[1] * 1.045]) } }
+        hem.push([tip(1)[0] * .5 + 6, tip(1)[1] * .5 - 12], [26, 0]); hem[0].corner = hem.at(-1).corner = true
+        const sh = B(hem); cut(c2, sh, () => each(n - 1, i => { const p = tip((i + 1) / n), e = tip((i + .5) / n); r(i % 2 ? c2 : c3, B([[(i + 1) * 40 / n - 20, 0], [e[0] * .5 + p[0] * .04, e[1] * .5 + p[1] * .04], [p[0] * 1.2, p[1] * 1.2], [900, p[1] * 1.2], [900, -40], [(i + 1) * 40 / n - 20, -40]].map((v, j) => j === 1 ? v : Object.assign(v, { corner: true }))), IN) })) }) }
+      fins.forEach(a => fin(...a))
+      const tail = Z(tailT[0]); cut(c2, tail, () => { r(c3, Z('M820 0 C920 -40 1020 -110 1180 -160 L1180 160 C1020 110 920 40 820 0Z'), IN); r(c2, Z('M820 0 C920 -20 1020 -60 1180 -90 L1180 90 C1020 60 920 20 820 0Z'), IN); ink(bend(D('M820 0 L1200 0Z'), f), IN) })
+      // scales in rows that share the width of the body, so that whole and half ones end at its edge
+      cut(c, body, () => { const rows = [248]; while (rows.at(-1) < 640) rows.push(rows.at(-1) + 14 + hw(rows.at(-1)) * .32)
+        // every scale lies between two lines that run with the taper of the body from the fin to the edge
+        const q = (x, v) => v < 0 && ridge(x) < 6 ? v * hw(x) : ridge(x) + (hw(x) - ridge(x)) * v, scale = (col, x, l, a, b, s) => { const y = (e, v) => `${x + l * e} ${s * q(x + l * e, a + (b - a) * v)}`; r(col, Z(`M${y(-.7, 0)} L${y(.3, 0)} C${y(.78, 0)} ${y(1, .2)} ${y(1, .5)} C${y(1, .8)} ${y(.78, 1)} ${y(.3, 1)} L${y(-.7, 1)}Z`), IN) }
+        for (let i = rows.length - 1; i >= 0; i--) { const x = rows[i], l = 26 + hw(x) * .36, mid = i % 2 && ridge(x + l * .6) < 6, cuts = i % 2 ? [-.04, .27, .77, 1.3] : [mid ? 0 : -.04, .5, 1.1]
+          for (const s of [1, -1]) for (let k = mid ? 1 : 0; k + 1 < cuts.length; k++) scale(patch(i, s > 0 ? k + 3 : 2 - k, 6), x, l, cuts[k], cuts[k + 1], s)
+          if (mid) { const w = hw(x + l * .5) * .27; r(patch(i, 3, 6), Z(`M${x - 30} ${-w} L${x + l * .3} ${-w} C${x + l * .78} ${-w} ${x + l} ${-w * .6} ${x + l} 0 C${x + l} ${w * .6} ${x + l * .78} ${w} ${x + l * .3} ${w} L${x - 30} ${w}Z`), IN) } }
+        r(c, Z('M-60 -200 L190 -200 C230 -110 262 -60 262 0 C262 60 230 110 190 200 L-60 200Z'), IN); r(c3, Z(crown), IN) })
+      // the back fin follows the bend of the spine; its rays all slant towards the tail
+      const us = Array.from({ length: 13 }, (_, i) => 250 + i * 30), fold = B([Object.assign(f(238, 0), { corner: true }), ...us.map(x => f(x, -ridge(x))), Object.assign(f(622, 0), { corner: true }), ...us.toReversed().map(x => f(x, ridge(x)))])
+      bold(() => cut(c2, fold, () => [300, 366, 432, 498].forEach((x, i) => r(i % 2 ? c2 : c3, Z(`M${x} -60 C${x + 14} -20 ${x + 34} 20 ${x + 66} 60 L760 60 L760 -60Z`), IN))), 2)
+    }, 5)
+    for (const s of [1, -1]) { dot(...f(96, s * 90), 13 * q); dot(...f(16, s * 17), 5); const p = [[2, 46], [-16, 54], [-40, 58], [-62, 68], [-80, 90]].map(([u, v]) => f(u * .8, s * v)); ink(T(p, [6, 5, 4, 3, 1.5].map(v => v * q)), 3, true) }
+  })
+  koi(1212, 770, -96 * Math.PI / 180, 1, 470, 'O', 'Y', 'S', (i, k) => 'ORYOROY'[(i * 2 + k * 3) % 7], [[250, 1, 98, 28, 250, 210, 5], [262, -1, 92, 32, 232, 204, 5], [600, 1, 80, 24, 140, 120, 3], [606, -1, 74, 20, 128, 116, 3]],
+    ['M820 0 C900 -40 980 -130 1110 -196 C1170 -190 1160 -120 1110 -60 C1090 -30 1080 -14 1070 0 C1080 14 1090 30 1110 60 C1160 120 1170 190 1110 196 C980 130 900 40 820 0Z', 1], 'M36 0 C36 -40 90 -56 170 -78 C200 -50 206 -24 206 0 C206 24 200 50 170 78 C90 56 36 40 36 0Z')
+  koi(318, 700, 86 * Math.PI / 180, .88, 436, 'S', 'P', 'Y', (i, k, n) => i < 3 && k === 1 || i > 4 && k ? 'R' : 'S', [[236, 1, 70, 18, 226, 210, 4], [270, -1, 104, 38, 250, 200, 5], [664, 1, 70, 20, 128, 116, 2], [648, -1, 84, 20, 122, 118, 2]],
+    ['M820 0 C890 -40 960 -110 1060 -150 C1110 -160 1150 -152 1166 -124 C1130 -96 1100 -56 1090 -10 C1110 40 1150 110 1130 180 C1100 200 1050 180 1010 150 C940 100 880 40 820 0Z', -1], 'M56 0 C64 -44 110 -56 140 -62 C190 -66 214 -30 210 4 C206 50 176 60 150 50 C120 40 100 48 80 40 C62 32 54 18 56 0Z')
 }),
 scene('glassgrapes', 'Vineyard Window', () => {
-  rays(750, 300, 14, 'YSOS'); border('GL', 9, 90); g('B', T('90,250 500,190 1000,260 1410,200', [26, 26, 24, 22], 0, 1, false)); const vl = (x, y, k, a, c) => at('leaf', x, y, k, a, () => { g(c, B('0,0! -70,-30 -170,10! -150,-80 -190,-150! -110,-160 -70,-250! 0,-200 70,-250! 110,-160 190,-150! 150,-80 170,10! 70,-30')); ink(L('0,0 0,-190'), 7); ink(L('0,-60 -110,-120'), 7); ink(L('0,-60 110,-120'), 7) }); vl(420, 260, 1.05, 200, 'G'); vl(1080, 270, 1.05, 160, 'M'); vl(750, 240, .8, 180, 'G'); const gr = (x, y, n, c, c2) => at('grapes', x, y, 1, 0, () => each(n, j => each(n - j, i => g((i + j) % 2 ? c : c2, E((i - (n - 1 - j) / 2) * 112, j * 96, 59))))); gr(750, 640, 6, 'L', 'U')
+  // sky, hills, and the rows of the vineyard that run to one point
+  bg('Y', W); each(3, i => g('YSY'[i], Q([0, 560, 1180][i], -10, [560, 620, 330][i], 760)))
+  g('L', D('M-20 700 C200 600 380 610 560 690 C760 590 980 590 1140 670 C1280 620 1400 620 1520 660 L1520 1060 L-20 1060Z')); g('K', D('M-20 830 C220 770 440 790 750 830 C1060 790 1280 770 1520 830 L1520 1060 L-20 1060Z'))
+  const field2 = Q(-20, 940, 1540, 580); g('G', field2); within(field2, () => { const xs = [-2400, -1500, -800, -250, 250, 690, 1250, 1750, 2300, 3000, 3900]; for (let i = 0; i + 1 < xs.length; i++) g('GM'[i % 2], P([[850, 780], [xs[i], 1500], [xs[i + 1], 1500]])) }); ink(L('-20,940 1520,940'), W)
+  // rows of vines run to the same point: leafy bushes, each its own, the near ones before the far ones
+  const X0 = 850, Y0 = 780
+  for (const far of [-1850, -540, 460, 1500, 2700]) for (let u = far === 460 ? .7 : .3, n = 0; u < 1.4; u *= 1 + Math.min(.24, 215 / Math.hypot(far - X0, 720)), n++) {
+    const x = X0 + (far - X0) * u, y = Y0 + 720 * u, w = 125 * u * rnd(.95, 1.08), h = 210 * u * rnd(.94, 1.08); if (x < -w || x > 1500 + w || y - h > 1470) continue
+    const m = 6, on = (t, f) => [x + Math.cos(t) * w * f, y - h * .44 + Math.sin(t) * h * .54 * f], a0 = Math.PI * .86, step = Math.PI * 1.28 / m, p = [Object.assign(on(a0, .9), { corner: true })]
+    for (let i = 0; i < m; i++) { const k = rnd(1.08, 1.2), a = a0 + (i + .5) * step; p.push(on(a - step * .28, k), on(a + step * .28, k), Object.assign(on(a0 + (i + 1) * step, .9), { corner: true })) }
+    p.push([x + w * .5, y], [x - w * .5, y]); r(n % 2 ? 'M' : 'G', B(p), IN) }
+  // a vine leaf: five toothed lobes round a heart-shaped foot, a vein to every lobe and side veins to the teeth.
+  // kl and kr narrow its left and right half, as when it turns or folds along the midrib; b bends the midrib
+  const vine = (x, y, k, a, kl, kr, b, lens, c, c2) => at('vine', x, y, k, a, () => {
+    const f = ([u, v]) => { const s = v * (v < 0 ? kl : kr); return [u - Math.abs(s) * .06, s + b * (u / 400) ** 2] }, lobes = [-128, -58, 0, 58, 128], p = [[[34, 0], 1]], veins = []
+    lobes.forEach((t, i) => { const l = lens[i], out = i === 2 ? 15.5 : 17, tip = pol(0, 0, l, t)
+      const teeth = (k < .6 ? [[-out * 1.3, .7], [0, 1], [out * 1.3, .7]] : [[-out * 1.5, .66], [-out * .74, .85], [0, 1], [out * .74, .85], [out * 1.5, .66]])
+      if (i) p.push([pol(0, 0, Math.min(l, lens[i - 1]) * .5, (t + lobes[i - 1]) / 2), 0])
+      teeth.forEach(([o, m], j) => { if (j) { const [o2, m2] = teeth[j - 1]; p.push([pol(0, 0, l * ((m + m2) / 2 - .085), t + (o + o2) / 2 + (o + o2 < 0 ? -1.5 : 1.5)), 1]) } p.push([pol(0, 0, l * m, t + o), 1]) })
+      veins.push([[0, 0], pol(0, 0, l * .5, t + (i - 2) * 2), tip]); for (const s of [-1, 1]) if (l > 240 && k > .6) veins.push([pol(0, 0, l * .36, t + (i - 2) * 2), pol(0, 0, l * .62, t + s * out * .52), pol(0, 0, l * .87, t + s * out * .78)]) })
+    const way = []; p.forEach(([q], i) => { const n = p[(i + 1) % p.length][0], z = p[i][1] && p[(i + 1) % p.length][1] ? .1 : -.03, [u, v] = f(q), [u2, v2] = f(n), h = Math.hypot(u2 - u, v2 - v); way.push(Object.assign([u, v], { corner: true }), [(u + u2) / 2 + (v2 - v) * z, (v + v2) / 2 - (u2 - u) * z]) })
+    const sh = B(way), mid = [[0, 0], [lens[2] * .5, 0], [lens[2] * 1.3, 0]].map(f)
+    bold(() => cut(c, sh, () => { r(c2, [...O(mid), ['L', mid[2][0], 900], ['L', -400, 900], ['L', -400, 0], ['Z']], IN); veins.forEach(v => ink(O(v.map(f)), IN)) }), 5) })
+  // a bunch hangs from its stalk: every berry with its own place and size, the outer ones behind the inner ones
+  const bunch = (list, cs) => bold(() => list.forEach(([x, y, q], i) => r(cs[i * 2 % cs.length], E(x, y, q * 1.09, q * 1.13), IN)), 5)
+  // tendrils spring from the cane and wind up
+  const curl = (from, x, y, q, a0, turns, s) => { const n = Math.round(turns * 14), p = Array.from({ length: n }, (_, i) => pol(x, y, q * (1 - i / n * .84), a0 + s * i * 360 / 14)); ink(O([...from, ...p]), 11) }
+  curl([[724, 226], [708, 180], [716, 130]], 800, 100, 56, 180, 1.7, 1)
+  curl([[850, 250], [880, 320], [930, 356]], 948, 424, 62, -86, 1.7, 1)
+  // the cane, its side shoots and the stalks of the bunches are one piece of wood
+  const wood = [T('-60,330 120,300 300,330 480,300 660,236 860,226 1060,262 1260,236 1560,120', [44, 40, 42, 37, 38, 32, 32, 26, 22], 0, 1, true), T('664,240 680,286 688,330 690,420 680,520', [76, 44, 24, 17, 17], 0, 1, false), T('1170,250 1188,294 1196,336 1202,410 1200,500', [66, 40, 23, 16, 16], 0, 1, false),
+    T('350,316 376,372 392,440', [44, 19, 12], 0, 1, false), T('944,226 966,176 1004,134', [40, 17, 9], 0, 1, false), T('462,290 458,236 474,172', [44, 17, 9], 0, 1, false)]
+  oneGA('B', wood, 12)
+  for (const t of ['210,250 224,320 212,390', '560,220 580,268 604,330', '806,170 800,226 810,280']) within(wood[0], () => lead(t))
+  bunch([[1108, 560, 62], [1304, 560, 60], [1078, 664, 62], [1320, 668, 62], [1126, 768, 60], [1276, 776, 61], [1170, 868, 58], [1206, 552, 62], [1200, 660, 66], [1218, 968, 50], [1234, 872, 56], [1202, 762, 58]], 'ULLUL')
+  bunch([[560, 560, 76], [812, 566, 78], [470, 668, 78], [902, 684, 76], [508, 812, 78], [856, 818, 83], [540, 940, 78], [822, 950, 80], [586, 1078, 76], [788, 1090, 74], [690, 1330, 62], [640, 1210, 72], [742, 1216, 70], [686, 548, 78], [606, 690, 82], [760, 690, 84], [682, 826, 93], [688, 966, 84], [694, 1100, 74]], 'LUPLU')
+  vine(392, 440, .92, 118, 1, 1, 20, [236, 330, 400, 316, 226], 'G', 'M')
+  vine(1004, 134, .36, -30, .9, .75, -30, [230, 320, 390, 320, 230], 'M', 'G'); vine(474, 172, .38, -98, .8, 1, 30, [226, 310, 380, 330, 236], 'G', 'M')
+  vine(1392, 196, .98, 78, 1, .9, -40, [236, 320, 400, 330, 236], 'M', 'G')
 }),
 scene('glassmoontree', 'Tree under the Moon', () => {
-  rays(560, 520, 12, 'ULUK'); g('S', E(560, 520, 300)); g('Y', E(560, 520, 220)); g('B', B('760,1520! 800,1200 700,960 740,700! 850,700! 860,900 1000,1180 1000,1520!')); g('B', T('780,860 560,640 280,560', [40, 30, 14])); g('B', T('820,800 860,480 720,230', [38, 28, 13])); g('B', T('850,880 1070,660 1330,560', [40, 30, 14])); g('B', T('1060,680 1130,450 1090,260', [26, 20, 12])); each(18, i => { const [x, y, a] = [[280, 560, 180], [360, 590, 110], [430, 600, -110], [540, 640, -80], [600, 680, 120], [720, 230, -110], [760, 330, 170], [820, 430, -30], [860, 540, 20], [840, 620, 190], [1330, 560, 0], [1240, 590, 80], [1190, 610, -70], [1090, 260, -90], [1110, 360, 20], [1130, 450, 190], [1010, 720, 60], [960, 750, 100]][i]; g('ORGY'[i % 4], PET(x, y, a, 0, 180, 92)) }); rows2(); function rows2() { g('G', B('-20,1300! 400,1210 750,1290! 760,1520! -20,1520!')); g('G', B('1000,1290! 1250,1210 1520,1290! 1520,1520! 1000,1520!')); cuts('200,1250 240,1500', '480,1230 500,1500', '1240,1220 1230,1500') }
+  // the full moon stands free on the right; the panes of the night run out from it
+  const MX = 968, MY = 476, MR = 392, disc = E(MX, MY, MR); fan(MX, MY, [MR, 2100], [16], ['ULK'], 6); bold(() => g('Y', disc), 4)
+  within(disc, () => { side('S', '500,470 760,520 1000,440 1400,500', 0, 900, W); side('Y', '500,640 800,610 1060,680 1400,620', 0, 900, W) }); ink(disc, W)
+  field(['GMG', 'MGMG'], ['-20,1180 300,1150 760,1120 1100,1160 1520,1240', '-20,1310 300,1286 700,1262 1060,1290 1520,1370'], [[[190, 160], [760, 740], [1150, 1190]], [[260, 210], [840, 850], [1200, 1250]]])
+  // a fan of leaves grows from a point on the bough: its foot lies behind the wood
+  const tuft = (x, y, a, q, n, wide, cs) => at('tuft', x, y, 1, a, () => bold(() => each(n, i => { const w = wide / n, a0 = -wide / 2 + i * w, l = q * (.86 + .14 * Math.sin((i + .5) / n * Math.PI)), p = (k, b) => pol(0, 0, l * k, a0 + b * w).map(v => v.toFixed(1)).join(' ')
+    r(cs[i % cs.length], D(`M0 0 L${p(.76, 0)} C${p(.93, .02)} ${p(.99, .3)} ${p(1.04, .5)} C${p(.99, .7)} ${p(.93, .98)} ${p(.76, 1)}Z`), IN) }), 4))
+  const G = ['GMG', 'MGS', 'GMY', 'MGM']
+  const tufts = [[520, 372, -112, 216, 5, 104], [716, 338, -18, 176, 4, 92], [622, 330, -62, 212, 5, 110], [322, 424, -86, 190, 4, 88], [232, 396, -152, 176, 5, 112],
+    [560, 690, -100, 150, 4, 96], [776, 654, -24, 168, 5, 104], [676, 646, -84, 176, 5, 100], [330, 640, -76, 146, 4, 90], [134, 611, -160, 106, 4, 110], [216, 606, -104, 168, 5, 100],
+    [420, 958, -78, 150, 4, 90], [196, 948, -160, 160, 5, 110], [300, 934, -100, 178, 5, 96],
+    [880, 902, -104, 150, 5, 110], [1296, 846, -16, 170, 5, 108], [1020, 928, -88, 178, 5, 112], [1168, 896, -72, 196, 5, 98]]
+  tufts.forEach(([x, y, a, q, n, w], i) => tuft(x, y, a, q, n, w, G[i % 4]))
+  const wood = [['470,1220 484,1170 506,1110 552,1010 540,870 460,750 408,620 430,480 520,370 620,328 730,340', [44, 52, 60, 62, 56, 48, 40, 34, 27, 20, 12]],
+    ['548,1000 660,910 840,892 1000,926 1150,900 1306,842', [54, 40, 33, 27, 21, 11]], ['552,1010 430,960 310,930 184,950', [44, 29, 21, 11]], ['416,660 320,640 214,604 120,612', [34, 24, 18, 10]],
+    ['450,740 560,690 676,644 786,656', [38, 25, 19, 10]], ['420,520 330,424 224,394', [30, 21, 11]]]
+  oneGA('B', [...wood.map(([t, w]) => T(t, w)), D('M498 976 C440 1084 410 1254 300 1364 C250 1406 200 1430 150 1450 L150 1510 L780 1510 L770 1450 C680 1420 600 1370 560 1296 C536 1244 552 1110 640 972Z')], 11)
+  const collar = (n, u, b = 14) => { const [t, w] = wood[n], { p, t: v } = along(t, u), k = u * (w.length - 1), i = Math.floor(k), h = w[i] + (w[i + 1] - w[i]) * (k - i) + 4, q = o => [p[0] - v[1] * o - v[0] * b * (Math.abs(o) / h) ** 2, p[1] + v[0] * o - v[1] * b * (Math.abs(o) / h) ** 2]; lead([q(-h), q(-h / 2), q(0), q(h / 2), q(h)]) }
+  for (const [n, u] of [[0, .66], [0, .78], [1, .32], [1, .52], [1, .72], [2, .48], [3, .5], [4, .45], [5, .55], [0, .46]]) collar(n, u)
+  for (const t of ['250,1500 340,1370 424,1250 492,1120 530,1010 524,930 510,860 490,786', '570,1500 494,1360 482,1270 520,1180 600,1058']) lead(t)
+  { const top = '-20,1420 240,1396 480,1400 740,1430 960,1410 1240,1400 1520,1440', sh = [...O(top), ['L', 1520, 1520], ['L', -20, 1520], ['Z']]; r('G', sh, W); within(sh, () => { side('M', '300,1380 280,1520', 3000, 0, W); side('G', '740,1380 750,1520', 3000, 0, W); side('M', '1160,1380 1190,1520', 3000, 0, W) }); ink(sh, W) }
 }),
 scene('glassship', 'Galleon Roundel', () => {
-  each(4, i => at('c', [0, 1500, 1500, 0][i], [0, 0, 1500, 1500][i], 1, i * 90, () => { g('R', Q(-10, -10, 760, 760)); g('Y', PET(60, 60, 45, 0, 330, 150)) })); g('B', E(750, 750, 720)); each(24, i => g(i % 2 ? 'O' : 'Y', SEC(750, 750, 610, 700, i * 15, i * 15 + 15))); g('K', E(750, 750, 610)); each(5, i => g(i % 2 ? 'M' : 'S', SEC(750, 900, 0, 580, 200 + i * 28, 228 + i * 28))); at('ship', 750, 900, 1.15, 0, () => { for (const [x, h] of [[-190, 380], [0, 520], [190, 400]]) { ink(L([[x, -40], [x, -h - 30]]), 14); each(2, i => { const y0 = -60 - i * h * .44, y1 = y0 - h * .4, w = 96 - i * 20; g(i % 2 ? 'R' : 'S', B(`${x - w},${y0}! ${x},${y0 - 30} ${x + w},${y0}! ${x + w + 24},${(y0 + y1) / 2} ${x + w * .8},${y1}! ${x},${y1 - 10} ${x - w * .8},${y1}! ${x - w + 14},${(y0 + y1) / 2}`)) }) } g('B', B('-320,-60! -300,-130! -220,-130! -210,-50 220,-40 340,-110! 290,40 220,110! -230,110! -300,40')); g('Y', B('-316,-10! 0,20 320,-40! 300,16! 0,66 -306,40!')) }); each(3, i => g(i % 2 ? 'K' : 'U', B(Array.from({ length: 9 }, (_, k) => [750 - [590, 540, 420][i] + k * [590, 540, 420][i] / 4, 1010 + i * 100 + (k % 2 ? -30 : 20)]).concat([[750 + [420, 300, 130][i], 1230 + i * 60], [750 - [420, 300, 130][i], 1230 + i * 60]]).map((p, k) => k === 0 || k > 7 ? Object.assign(p, { corner: true }) : p))))
+  each(4, i => at('spandrel', 750, 750, 1, i * 90, () => { g(i % 2 ? 'U' : 'G', Q(-760, -760, 761, 761)); g('Y', SEC(-760, -760, 0, 270, 0, 90)); each(3, k => g('RO'[k % 2], SEC(-760, -760, 0, 270, k * 30, k * 30 + 30))); g('Y', SEC(-760, -760, 0, 120, 0, 90)) }))
+  bold(() => each(12, i => g(i % 2 ? 'O' : 'R', SEC(750, 750, 610, 710, i * 30 + 15, i * 30 + 45))), 3)
+  const sea = E(750, 750, 610); g('K', sea)
+  within(sea, () => {
+    // the sun behind the jib, its rays all over the sky, and the horizon
+    fan(1080, 462, [0, 1500], [11], ['KSM'], 2); bold(() => g('Y', E(1080, 462, 112)), 3)
+    g('M', Q(60, 945, 1400, 500)); ink(L('1200,945 1190,1200'), W)
+    const mast = (x, y, w) => r('B', RR(x - w, y, w * 2, 990 - y, 8), IN)
+    const flag = (x, y, k) => r('R', D(`M${x} ${y} C${x + 40 * k} ${y - 26 * k} ${x + 66 * k} ${y + 26 * k} ${x + 128 * k} ${y - 4 * k} C${x + 108 * k} ${y + 18 * k} ${x + 108 * k} ${y + 34 * k} ${x + 122 * k} ${y + 54 * k} C${x + 66 * k} ${y + 76 * k} ${x + 44 * k} ${y + 28 * k} ${x} ${y + 56 * k}Z`), IN)
+    // a square sail: it hangs from its yard, bellies to the right, and its corners reach the ends of the next yard
+    const sail = (x, y, w, h, v, cs, mark) => { const b = h * .2 + 14, u = f => `${x + w * f} ${y} C${x + w * f + b} ${y + h * .3} ${x + w * f + b} ${y + h * .72} ${x + v * f} ${y + h}`, rev = f => `C${x + w * f + b} ${y + h * .72} ${x + w * f + b} ${y + h * .3} ${x + w * f} ${y}`
+      cut(cs[0], D(`M${u(1)} Q${x + b * .5} ${y + h * .8} ${x - v} ${y + h} ${rev(-1)}Z`), () => { r(cs[1], D(`M${u(.36)} L${x - v * .36} ${y + h} ${rev(-.36)}Z`), IN); if (mark) { r('S', STAR(x + b * .74, y + h * .45, 42, 4, .44), IN) } })
+      r('B', RR(x - w - 16, y - 11, 2 * w + 32, 22, 9), IN) }
+    bold(() => { r('B', T('960,866 1130,776 1292,692', [21, 20, 14]), IN) }, 3)
+    bold(() => {
+      cut('S', D('M884 396 C1020 468 1156 570 1264 692 C1180 672 1080 674 970 706Z'), () => { side('Y', '900,560 1000,552 1150,490 1400,380', 0, 400); side('S', '900,640 1040,622 1220,560 1400,480', 0, 400) })
+    }, 4)
+    bold(() => { mast(380, 366, 16); flag(396, 376, .64); mast(866, 286, 17); flag(883, 294, .66); mast(630, 196, 18); flag(648, 206, 1)
+      sail(866, 384, 58, 100, 78, 'SO'); sail(866, 500, 78, 148, 100, 'SO'); sail(866, 664, 100, 134, 112, 'SO')
+      // the lateen: its yard falls from the peak aft to the deck before the mast, well clear of the mainsail
+      cut('Y', D('M272 478 L486 744 C420 716 350 712 286 726 C262 640 258 556 272 478Z'), () => { side('S', '230,560 300,572 380,560 560,520', 0, 400); side('Y', '230,650 330,646 460,664 600,690', 0, 400) }); r('B', T('256,458 380,612 506,768', [8, 13, 8]), IN)
+      sail(630, 300, 74, 118, 98, 'YR'); sail(630, 434, 98, 170, 126, 'YR'); sail(630, 620, 126, 184, 140, 'YR', 1)
+    }, 4)
+    // the hull: a high stern, the waist, the forecastle and the beak under the bowsprit
+    bold(() => {
+      const hull = D('M246 772 L424 752 L434 816 L560 828 L570 886 L806 890 L816 840 L1070 800 C1072 890 1040 960 1016 1020 C1004 1060 1000 1110 1000 1170 L330 1170 C314 1050 296 920 246 772Z')
+      const y = (x, b) => b - .00026 * (x - 640) ** 2, line = b => Array.from({ length: 12 }, (_, i) => `${200 + i * 90},${y(200 + i * 90, b)}`).join(' ')
+      cut('B', hull, () => { side('O', line(934), 0, 900); side('Y', line(1008), 0, 900); side('B', line(1052), 0, 900); lead('820,836 812,920'); lead('440,820 446,910'); })
+      each(3, i => r('Y', RR(286 + i * 48, 798 - i * 6, 37, 54, 14), IN)); each(2, i => r('Y', RR(850 + i * 66, 854 - i * 3, 38, 40, 9), IN))
+      each(7, i => { const x = 372 + i * 96; at('port', x, y(x, 971), 1, Math.atan(-.00052 * (x - 640)) * 180 / Math.PI, () => r('R', Q(-21, -19, 42, 38), IN)) })
+    }, 5)
+    // three rows of crested waves; from every crest a lead runs down to the next row
+    const row = (c, c2, x, y, steps, a) => bold(() => { let t = `M${x} ${y}`, u = x; const tops = []; for (const q of steps) { t += ` C${u + q * .16} ${y + a * 1.1} ${u + q * .62} ${y + a * 1.2} ${u + q} ${y}`; u += q; tops.push(u) } const sh = D(t + ` L${u} 1500 L${x} 1500Z`)
+      cut(c, sh, () => tops.slice(0, -1).forEach((v, i) => side(i % 2 ? c : c2, `${v},${y} ${v - 26},${y + 60} ${v - 20},${y + 260}`, 900, 0, W)), W) }, 2)
+    row('U', 'K', 130, 1068, [206, 176, 210, 190, 204, 186, 260], 44); row('K', 'M', 200, 1156, [236, 196, 224, 190, 208, 260], 50); row('U', 'K', 310, 1250, [236, 206, 196, 300], 50)
+  }); ink(sea, MAIN)
 }),
 scene('prairieglass', 'Prairie Window', () => {
-  bg('S', W); each(3, k => { const x = k * 500; [[0, 0, 60, 1500, 'Y'], [440, 0, 60, 1500, 'Y'], [60, 0, 60, 330, 'G'], [380, 0, 60, 330, 'G'], [120, 0, 260, 90, 'S'], [120, 90, 110, 240, 'M'], [270, 90, 110, 240, 'M'], [230, 90, 40, 1100, 'O']].forEach(([a, b, w, h, c]) => g(c, Q(x + a, b, w, h))); each(4, j => { const y = 360 + j * 190; for (const f of [1, -1]) { const X = v => x + 250 + f * v; g(['R', 'O', 'Y', 'G'][(j + k) % 4], P([[X(20), y + 130], [X(20), y + 30], [X(170), y - 20 + 40], [X(170), y + 100 + 40]].map(([a, b], n) => [a, n < 2 ? b + 30 : b - 60 + 30]))) } }); each(3, j => { g(j % 2 ? 'G' : 'R', NG(x + 250, 1180 + j * 0, 0.1, 4)) }); g('G', P([[x + 250, 1120], [x + 400, 1290], [x + 250, 1460], [x + 100, 1290]])); g('Y', P([[x + 250, 1200], [x + 330, 1290], [x + 250, 1380], [x + 170, 1290]])); g('R', Q(x + 222, 1262, 56, 56)) })
+  bg('S', W); const q = (c, x, y, w, h) => g(c, Q(x, y, w, h)), M = (c, ...p) => { g(c, P(p)); g(c, P(p.map(([x, y]) => [1500 - x, y]))) }
+  // the centre: a stem with branches that rise to the frame
+  each(4, i => { const y = 1130 - i * 215, c = ['G', 'M', 'G', 'O', 'R'][i], lo = [[720, y - 20], [560, y - 124], [560, y - 24], [720, y + 80]], hi = [[560, y - 124], [400, y - 228], [400, y - 128], [560, y - 24]]; M(c, ...lo); M(['M', 'G', 'O', 'Y', 'O'][i], ...hi) })
+  for (const [y0, y1, c] of [[0, 90, 'G'], [90, 150, 'R'], [150, 380, 'Y'], [380, 440, 'O'], [440, 760, 'G'], [760, 1210, 'R'], [1210, 1270, 'O'], [1270, 1500, 'G']]) q(c, 720, y0, 60, y1 - y0)
+  for (const f of [0, 1]) { const X = (x, w) => f ? 1500 - x - w : x; q('Y', X(400, 160), 0, 160, 90); q('O', X(560, 160), 0, 160, 90); q('S', X(400, 100), 1270, 100, 230); q('Y', X(500, 60), 1270, 60, 60); q('G', X(500, 60), 1330, 60, 170); q('M', X(560, 160), 1270, 160, 230)
+    // the side lights: steps of squares on long bars
+    q('B', X(340, 60), -10, 60, 1520); q('S', X(0, 340), 0, 340, 1500); q('G', X(0, 70), 0, 70, 300); q('M', X(70, 270), 0, 270, 120); q('Y', X(70, 70), 120, 70, 180); q('R', X(270, 70), 120, 70, 70)
+    q('R', X(0, 70), 300, 70, 70); q('Y', X(0, 70), 370, 70, 560); q('G', X(270, 70), 190, 70, 470); q('O', X(270, 70), 660, 70, 70); q('M', X(200, 70), 440, 70, 220); q('R', X(200, 70), 660, 70, 70)
+    const V = (c, ...p) => g(c, P(p.map(([x, y]) => [f ? 1500 - x : x, y]))); V('G', [70, 930], [205, 830], [340, 930], [340, 1040], [205, 940], [70, 1040]); V('O', [70, 1040], [205, 940], [340, 1040], [340, 1110], [205, 1010], [70, 1110]); V('G', [70, 1110], [205, 1010], [340, 1110], [340, 1220], [205, 1120], [70, 1220]); ink(L([[X(205, 0), 730], [X(205, 0), 1500]]), W)
+    q('R', X(0, 70), 930, 70, 110); q('Y', X(70, 70), 1360, 70, 140); q('M', X(270, 70), 1290, 70, 210); }
+  for (const x of [340, 400, 1100, 1160]) ink(L([[x, 0], [x, 1500]]), MAIN); for (const x of [720, 780]) ink(L([[x, 0], [x, 1500]]), W + 2)
 }),
 scene('decofan', 'Deco Sunburst', () => {
-  bg('U', W); each(3, k => { const y = 1500 - k * 0, R1 = [1300, 960, 600][k], R0 = [980, 620, 280][k], n = [11, 9, 7][k]; each(n, i => g([['R', 'O'], ['Y', 'S'], ['O', 'R']][k][i % 2], SEC(750, 1420, R0, R1, 180 + i * 180 / n, 180 + (i + 1) * 180 / n))); g('E', SEC(750, 1420, R0 - 24, R0 + 12, 180, 360)) }); g('Y', SEC(750, 1420, 0, 256, 180, 360)); g('U', Q(-10, 1420, 1520, 90)); each(6, i => cuts(`${250 * i + 125},1420 ${250 * i + 125},1500`)); for (const f of [0, 1]) at('corner', f ? 1500 : 0, 0, [f ? -1 : 1, 1], 0, () => { g('K', B('-10,-10! 330,-10! 300,150 190,270 -10,330!')); g('M', B('-10,-10! 200,-10! 170,100 100,170 -10,200!')); g('S', SEC(0, 0, 0, 96, 0, 90)) })
+  bg('U', W); const X = 750, Y = 1130, st = (a, b, q, c) => g(c, SEC(X, Y, 0, q, a, b))
+  each(11, i => { const a = 180 + i * 180 / 11, b = a + 180 / 11, long = i % 2 === 1; st(a, b, 2200, long ? 'Y' : 'U'); if (!long) st(a, b, 950, 'O'); st(a, b, long ? 740 : 580, long ? 'R' : 'S') })
+  bold(() => { each(5, i => st(180 + i * 36, 216 + i * 36, 410, i % 2 ? 'Y' : 'O')); st(180, 360, 250, 'R'); each(3, i => st(180 + i * 60, 240 + i * 60, 150, 'YOY'[i])) }, 4)
+  const cl = (x, y, q) => bold(() => ['K', 'S', 'U'].forEach((c, i) => g(c, E(x, y, q * [1, .68, .36][i]))), 3)
+  for (const f of [0, 1]) at('side', f ? 1500 : 0, 0, [f ? -1 : 1, 1], 0, () => { cl(90, 960, 200); cl(390, 1080, 180); cl(130, 1180, 230)
+    bold(() => { each(5, i => g('OY'[i % 2], SEC(0, 0, 0, 330, i * 18, i * 18 + 18))); g('R', SEC(0, 0, 0, 170, 0, 90)); g('S', SEC(0, 0, 0, 95, 0, 90)) }, 3) })
+  bold(() => g('U', Q(-20, 1130, 1540, 390)), 3); each(10, i => g('MK'[i % 2], Q(i * 150, 1130, 150, 76)))
+  // a frieze of open fans, each on its stepped foot
+  each(5, i => { const x = 150 + i * 300; bold(() => { each(5, k => g('OSYSO'[k], SEC(x, 1440, 0, 200, 180 + k * 36, 216 + k * 36))); g('R', SEC(x, 1440, 0, 84, 180, 360)) }, 1) })
+  g('G', Q(-20, 1440, 1540, 90)); each(5, i => g('M', Q(75 + i * 300, 1440, 150, 80)))
 }),
 scene('glassautumn', 'Falling Maple', () => {
-  rows('KMYSO', [[0, 0, 0, 0], [280, 330, 250, 320], [600, 560, 640, 570], [900, 950, 880, 960], [1200, 1160, 1240, 1170], [1520, 1520, 1520, 1520]]); cuts('360,0 420,300 330,600 400,920 340,1190 400,1500', '780,0 720,300 800,600 730,910 800,1200 740,1500', '1150,0 1200,280 1120,600 1190,930 1130,1190 1180,1500'); const ml = (x, y, k, a, c, c2) => at('maple', x, y, k, a, () => { const h = '0,140! 20,40! 110,70! 90,30! 190,-40! 150,-60! 170,-130! 100,-110! 80,-150! 50,-90! 60,-220! 30,-200! 0,-270!'; const R = B(h + ' 0,140!'); g(c, R); g(c2, F(R)); ink(L('0,120 0,230'), 13); ink(L('0,20 100,-70'), 7); ink(L('0,20 -100,-70'), 7) }); ml(420, 400, 1.25, -20, 'R', 'O'); ml(1040, 640, 1.4, 24, 'O', 'Y'); ml(470, 1090, 1.2, 40, 'Y', 'O'); ml(1190, 1230, .85, -30, 'R', 'P')
+  // the wind: long courses that rise to the right
+  field(['KMK', 'MSM', 'SKS', 'KMS'], ['-20,-20 1520,-20', '-20,120 330,340 900,330 1520,140', '-20,760 420,800 940,660 1520,450', '-20,1180 440,1260 1000,1130 1520,860'], [[[520, 560], [1130, 1160]], [[230, 60], [1230, 1260]], [[150, 200], [1430, 1400]], [[390, 360], [870, 890]]])
+  // Half a leaf, from the stalk to its point: teeth with the hollow between two of them; the edges sag a little (third number).
+  const five = [[0, 0, 0], [96, 66, 14], [214, 100, 10], [226, 44, 16], [374, 34, 16], [272, -20, 18], [196, -84, 18], [322, -138, 10], [446, -140, 14], [432, -204, 18], [566, -310, 20], [452, -324, 20], [408, -444, 18], [326, -374, 18], [150, -300, 20], [172, -384, 6], [290, -506, 14], [202, -536, 18], [170, -646, 16], [92, -652, 20], [0, -800, 26]]
+  const three = [[0, 0, 0], [120, 56, 12], [262, 20, 14], [236, -56, 14], [416, -126, 14], [376, -206, 14], [540, -380, 18], [350, -376, 18], [150, -300, 20], [160, -440, 6], [286, -570, 14], [160, -604, 14], [0, -830, 22]]
+  const turn = l => l.slice(0, -1).reverse().map((p, i) => [p[0], p[1], l[l.length - 1 - i][2]])
+  // a leaf: its left and right side can be narrower (sx), and it bends sideways by b
+  const maple = (x, y, k, a, cs, stalk, v3, [sl, sr], b) => at('maple', x, y, k, a, () => bold(() => {
+    const half = v3 ? three : five, to = f => ([u, v]) => [u * f * (f > 0 ? sr : sl) + b * (v / 800) ** 2, v], tip = [0, v3 ? -830 : -800]
+    const way = (l, f) => l.slice(1).map((p, i) => { const [c, d] = to(f)(l[i]), [e, h] = to(f)(p), s = p[2] * f * (l === half ? 1 : -1), n = Math.hypot(e - c, h - d); return `Q${(c + e) / 2 + (h - d) / n * -s} ${(d + h) / 2 + (e - c) / n * s} ${e} ${h}` }).join(' ')
+    const back = [...turn(half)], sh = D('M0 0 ' + way(half, 1) + ' ' + way([half.at(-1), ...back], -1) + 'Z')
+    r('B', T(stalk, [13, 14, 15, 19].map(v => v / k), 0, 1, false), IN)
+    const rib = Array.from({ length: 13 }, (_, i) => to(1)([0, tip[1] * i / 12]))
+    cut(cs[0], sh, () => { for (const f of [1, -1]) { const t = to(f), far = p => t(p).map(q => q * 2.4), c = f > 0 ? cs : [cs[1], cs[2], cs[0]], A = v3 ? [540, -380] : [566, -310], C = [374, 34], up = [rib.at(-1)[0] * 1.3, -1500], v = (p, q) => ink(L([t(p), t(q)]), IN), in1 = ([u, w], s) => [u * s, w * s]
+      r(c[0], P([...rib, up, [f * 1400, -1500], far(A)]), IN); r(c[1], P([[0, 0], far(A), [f * 1600, 0], v3 ? [f * 900, 900] : far(C)]), IN); if (!v3) r(c[2], P([[0, 0], far(C), [f * 200, 900], [0, 900]]), IN)
+      if (v3) { v([0, -410], [286, -570]); if ((f > 0 ? sr : sl) > .6) { v(in1(A, .42), [416, -126]); v([0, 0], [262, 20]) } }
+      else { v([0, -350], [290, -506]); v([0, -470], [170, -646]); v(in1(A, .46), [408, -444]); v(in1(A, .58), [446, -140]); v([0, 0], [150, -300]); v(in1(C, .38), [214, 100]) } } })
+  }, 5))
+  maple(262, 432, .5, -24, 'YOS', '0,-20 10,90 0,190 -50,280', 1, [.95, 1.05], 60)
+  maple(1280, 1392, .47, 24, 'OYR', '0,-20 10,80 0,160 -60,330', 1, [1, .5], -120)
+  maple(786, 1016, 1.08, -12, 'ROP', '0,-20 0,130 -30,250 -90,330', 0, [1, 1], 30)
+  // a pair of winged keys
+  const wing = D('M-8 4 C10 -52 70 -62 112 -34 C190 -92 300 -104 372 -52 C404 -16 384 44 330 60 C250 74 170 50 108 34 C70 54 20 46 -8 4Z')
+  at('keys', 236, 1424, .68, 0, () => bold(() => { for (const [a, c, c2] of [[-130, 'S', 'O'], [-62, 'Y', 'O']]) at('key', 0, 0, a < -90 ? [1, -1] : 1, a, () => { cut(c, wing, () => { lead('60,-10 220,-34 420,-20'); lead('60,20 200,16 380,40') }); r('G', E(56, -6, 58, 36, -6), IN) }) }, 5))
 }),
 scene('glasspeaks', 'Alpine Triptych', () => {
-  rays(1060, 420, 14, 'KMKS'); g('Y', E(1060, 420, 150)); g('L', P('-20,1060 330,360 700,1060')); g('U', P('330,360 420,700 380,1060 700,1060')); g('S', P('330,360 210,600 300,560 350,640 410,560 460,610')); g('E', P('480,1060 900,560 1300,1060')); g('L', P('900,560 960,820 930,1060 1300,1060')); g('S', P('900,560 760,730 850,700 900,770 960,700 1030,722')); rows('GMGU', [[1010, 980, 1030, 990], [1130, 1180, 1110, 1150], [1270, 1240, 1290, 1250], [1390, 1400, 1370, 1400], [1520, 1520, 1520, 1520]]); cuts('250,1000 200,1260 260,1500', '600,990 650,1240 590,1500', '1130,1010 1190,1270 1130,1500'); each(5, i => { const x = [130, 420, 880, 1150, 1390][i], y = [1330, 1210, 1240, 1370, 1230][i], h = [420, 270, 260, 400, 330][i]; at('t', x, y, h / 300, 0, () => { g('B', Q(-16, -50, 32, 50)); each(3, k => { g('G', P([[0, -290 + k * 70 - 10], [-90 - k * 20 + 40, -190 + k * 70], [0, -190 + k * 70]].map(([a, b]) => [a - 0, b]))); g('M', P([[0, -290 + k * 70 - 10], [90 + k * 20 - 40, -190 + k * 70], [0, -190 + k * 70]])) }) }) }); each(2, i => g('B', Q(488 + i * 500, -10, 24, 1520)))
+  // three lancets of true arcs in a wall of plain panes; one landscape runs behind all three
+  const X0 = [48, 470, 1082], wide = [370, 560, 370], top = [590, 480, 590], arch = (x, w, y) => { const q = w * .8, a = Math.acos((q - w / 2) / q) * 180 / Math.PI, up = Array.from({ length: 13 }, (_, i) => pol(x + q, y, q, 180 + a * i / 12)), dn = Array.from({ length: 12 }, (_, i) => pol(x + w - q, y, q, 360 - a + a * (i + 1) / 12)); return P([[x, 1430], ...up, ...dn, [x + w, 1430]]) }
+  const A = X0.map((x, i) => arch(x, wide[i], top[i]))
+  for (const [x, w] of [[-10, 454], [444, 612], [1056, 460]]) g('E', Q(x, -10, w, 1530)); for (const x of [-10, 1056]) { g('S', Q(x, 420, 454, 500)); g('E', Q(x, 920, 454, 600)) }
+  for (const x of [444, 1056]) ink(L([[x, -10], [x, 1510]]), W); for (const x of [233, 750, 1267]) ink(L([[x, 1430], [x, 1510]]), W); ink(L('750,0 750,300'), W)
+  for (const x of [233, 1267]) { ink(L([[x, -10], [x, 330]]), W); for (const f of [0, 180]) ink(L([pol(x, 150, 90, f), [f ? (x < 750 ? -10 : 1056) : (x < 750 ? 444 : 1510), 150]]), W)
+    bold(() => g('U', E(x, 150, 108)), 3); each(8, i => at('star', x, 150, 1, i * 45 + (x > 750 ? 0 : 22.5), () => r('Y', D('M0 0 C32 -27 62 -30 94 0 C62 30 32 27 0 0Z'), IN))); g('O', E(x, 150, 32), IN) }
+  const all = A.flat(), poly = (c, t, w = W) => g(c, P(t), w)
+  bold(() => A.forEach(a => g('K', a)), 5)
+  within(all, () => {
+    fan(848, 442, [0, 1300], [12], ['KS'], 14); g('Y', E(848, 442, 122), 12)
+    // the lower peaks to both sides, each with a lit and a shaded face under snow
+    poly('L', '-60,830 60,690 190,520 250,610 330,700 460,800 460,1000 -60,1000'); poly('U', '190,520 250,610 330,700 460,800 460,1000 230,1000 170,860 225,740 185,640'); poly('S', '190,520 100,638 128,668 152,636 176,690 196,650 230,700 252,642 272,635')
+    lead('190,520 186,600 197,652', W)
+    poly('L', '1040,900 1130,720 1200,620 1290,500 1340,590 1400,650 1520,760 1520,1000 1040,1000'); poly('U', '1290,500 1340,590 1400,650 1520,760 1520,1000 1330,1000 1270,850 1325,730 1282,630'); poly('S', '1290,500 1216,600 1232,646 1262,616 1284,682 1312,640 1344,690 1360,642 1378,628')
+    lead('1290,500 1282,590 1312,640', W)
+    // the great peak
+    poly('L', '690,262 640,368 598,410 560,520 520,580 430,690 330,770 210,850 -40,960 -40,1100 1540,1100 1540,980 1300,900 1190,820 1085,748 960,640 900,560 826,500 780,410 735,360')
+    poly('U', '690,262 735,360 780,410 826,500 900,560 960,640 1085,748 1190,820 1300,900 1540,980 1540,1100 800,1100 700,880 768,740 690,600 725,470')
+    poly('S', '690,262 640,368 598,410 566,506 604,560 636,500 664,590 696,540 735,620 766,540 800,590 826,500 780,410 735,360'); lead('690,262 712,380 696,540', W)
+    lead('604,560 560,760 420,960', W); lead('800,590 880,720 1010,960', W)
+    // woods on the far shore, then the lake; the peak lies in it upside down, broken by long waves
+    course('G', '-20,872 140,850 300,890 480,868 640,900 760,890 940,872 1120,900 1300,868 1520,890', 0, 900, ['120,800 110,1100', '560,800 575,1100', '940,800 930,1100', '1380,800 1390,1100'], W)
+    // the lake holds the same peak upside down, half as deep: one outline, one snow line, cut across by three long waves
+    const flip = t => t.split(' ').map(q => { const [x, y] = q.split(',').map(Number); return [x, 930 + (930 - y) * .5] })
+    const wave = (y, j) => Array.from({ length: 7 }, (_, i) => `${-60 + i * 270},${y + (i + j) % 2 * 14 - 7}`).join(' ')
+    const ys = [950, 1050, 1186]; ys.forEach((y, j) => { side('KUKU'[j], wave(y, j), 0, 700, W); const q = O(wave(y, j)); within([...q, ['L', 1560, 1600], ['L', -60, 1600], ['Z']], () => {
+      poly('L', flip('690,262 640,368 598,410 560,520 520,580 430,690 330,770 210,850 210,1000 1190,1000 1190,820 1085,748 960,640 900,560 826,500 780,410 735,360'))
+      poly('U', flip('690,262 735,360 780,410 826,500 900,560 960,640 1085,748 1190,820 1190,1000 760,1000 700,880 768,740 690,600 725,470'))
+      poly('S', flip('690,262 640,368 598,410 566,506 604,560 636,500 664,590 696,540 735,620 766,540 800,590 826,500 780,410 735,360')) }); ink(q, W) })
+    const bank = O('-20,944 150,944 390,1060 540,1270 750,1350 950,1280 1110,1070 1340,944 1520,944'); const land = [...bank, ['L', 1520, 1500], ['L', -20, 1500], ['Z']]; g('G', land); within(land, () => { side('M', '660,900 540,1500', 3000, 0, W); side('M', '840,900 960,1500', 3000, 0, W) }); ink(bank, W)
+  })
+  // two firs to each side, on banks of snow that rise in front of their trunks, with boulders on the nearest one
+  const fir = (x, y, h, n = 4) => bold(() => { const tw = Math.max(40, h * .08); r('B', Q(x - tw / 2, y - h * .26, tw, h * .26 + 30), IN); each(n, i => { const b = y - h * .2 - (n - 1 - i) * h * .54 / (n - 1), w = h * (.11 + .1 * i / (n - 1)), t = Math.max(b - h * .29, y - h), e = u => `${x + u * w}`
+    r(i % 2 ? 'M' : 'G', D(`M${x} ${t} C${e(.2)} ${b - h * .16} ${e(.55)} ${b - h * .05} ${e(1)} ${b} Q${e(.8)} ${b + h * .034} ${e(.52)} ${b + h * .014} Q${e(.28)} ${b + h * .06} ${x} ${b + h * .03} Q${e(-.28)} ${b + h * .06} ${e(-.52)} ${b + h * .014} Q${e(-.8)} ${b + h * .034} ${e(-1)} ${b} C${e(-.55)} ${b - h * .05} ${e(-.2)} ${b - h * .16} ${x} ${t}Z`), IN) }) }, 3)
+  const drift = (a, c, t) => within(a, () => bold(() => r(c, [...O(t), ['L', O(t).at(-1).at(-2), 1520], ['L', O(t)[0][1], 1520], ['Z']], W), 1))
+  const stone = (t, face) => bold(() => { r('E', D(t), IN); lead(face) }, 3)
+  drift(A[0], 'M', '20,925 140,912 260,922 440,934'); drift(A[0], 'S', '20,1110 140,1090 260,1100 440,1150'); fir(328, 1262, 300, 3); drift(A[0], 'K', '20,1300 180,1320 328,1264 440,1276'); fir(196, 1372, 600); drift(A[0], 'S', '20,1352 196,1360 330,1380 440,1350')
+  drift(A[2], 'M', '1060,936 1200,925 1340,912 1480,925'); drift(A[2], 'S', '1060,1160 1200,1130 1340,1096 1480,1100'); fir(1170, 1270, 312, 3); drift(A[2], 'K', '1060,1286 1170,1274 1316,1326 1480,1302'); fir(1310, 1372, 530); drift(A[2], 'S', '1060,1360 1180,1380 1310,1360 1480,1352')
+  within(A[0], () => stone('M250 1450 C244 1396 268 1352 314 1346 C360 1342 394 1378 402 1450Z', '314,1346 328,1392 306,1450'))
+  within(A[2], () => stone('M1100 1450 C1102 1388 1130 1350 1176 1348 C1220 1350 1246 1388 1250 1450Z', '1176,1348 1160,1394 1184,1450'))
+  A.forEach(a => ink(a, MAIN + 4))
 }),
 scene('glasswave', 'The Glass Sea', () => {
-  rays(1100, 380, 15, 'YSOP'); g('R', E(1100, 380, 170)); each(5, i => g(['U', 'K', 'M', 'K', 'U'][i], B(`-20,${520 + i * 200}! ${160 + i * 40},${260 + i * 200} ${480 + i * 40},${170 + i * 210} ${730 + i * 20},${330 + i * 190}! ${600 + i * 20},${380 + i * 200} ${620 + i * 30},${600 + i * 180} ${900 + i * 20},${760 + i * 170} 1200,${720 + i * 180} 1520,${600 + i * 200}! 1520,1520! -20,1520!`))); each(4, i => cuts(`${100 + i * 90},${360 + i * 210} ${260 + i * 80},${620 + i * 200} ${440 + i * 90},${860 + i * 180}`)); each(4, i => cuts(`${1130 + i * 40},${770 + i * 170} ${1090 + i * 60},${900 + i * 170} ${1150 + i * 40},${960 + i * 170}`)); each(6, i => g('S', E([760, 830, 700, 880, 800, 940][i], [330, 420, 250, 540, 620, 440][i], 44 - i * 3)))
+  // the low sun on the right, its rays, and the far sea in long waves
+  fan(1230, 900, [150, 1050, 1900], [16, 16], ['YSO', 'SOY'], 8); g('R', E(1230, 900, 150), 12)
+  ;[['U', '500,900 760,900 1000,900 1540,900'], ['K', '500,980 760,972 980,996 1200,972 1380,992 1540,976'], ['M', '500,1060 800,1070 1010,1048 1230,1080 1400,1056 1540,1070'], ['U', '500,1150 820,1140 1060,1164 1280,1138 1540,1156']].forEach(([c, t], i) => course(c, t, 0, i === 3 ? 160 : 130, [['1010,860 1030,1020'], ['1330,920 1310,1100'], ['980,1000 1010,1200', '1440,1000 1450,1200'], []][i], W))
+  // the wave: its back, the lip that falls forward, and the hollow; the bands rise side by side under the foam
+  const body = D('M-30 1010 C150 880 250 640 390 470 C530 300 760 190 950 236 C1080 270 1160 340 1190 430 C1110 414 1030 404 940 420 C760 440 640 590 652 780 C664 960 800 1110 1080 1230 L1080 1268 L-30 1268Z')
+  const above = (cs, ls) => ls.forEach((l, i) => { const q = O(l), a = q[0].slice(1), b = q.at(-1).slice(-2), n = ls[i + 1] && O(ls[i + 1]), X = n ? n.at(-1).at(-2) + 100 : 2000, Y = n ? n[0][2] - 40 : -500; r(cs[(i + 1) % cs.length], [...q, ['L', X, b[1]], ['L', X, Y], ['L', a[0], Y], ['Z']], IN) }) // the glass from each lead to the next
+  const band = (cs, t, ls) => { const sh = D(t + ' L1300 1500 L-30 1500Z'); r(cs[0], sh, IN); within(sh, () => above(cs, ls)) }
+  bold(() => cut('U', body, () => {
+    above('UL', ['60,860 150,960 200,1110', '250,600 320,690 390,760'])
+    band('KU', 'M-30 1240 C190 1090 300 830 420 660 C540 500 740 380 960 380 L1300 380', ['130,1080 190,1160 270,1240', '270,860 340,900 450,960', '430,620 480,670 560,740'])
+    band('MK', 'M160 1300 C300 1130 380 920 480 750 C580 590 760 430 960 400 L1300 400', ['330,1030 420,1060 520,1120', '480,740 540,770 620,790'])
+    band('SM', 'M380 1300 C450 1140 480 960 550 800 C620 640 780 450 960 410 L1300 400', ['400,1190 560,1130 760,1110 940,1100', '470,1010 560,1000 800,1060', '560,780 620,740 720,740'])
+  }), 6)
+  // the foam: scallops along the lip, and fingers that shoot forward from it and curl back
+  const C = (x, y) => Object.assign([x, y], { corner: true })
+  const base = [[296, 622], [396, 574], [474, 506], [560, 446], [656, 396], [752, 364], [852, 360], [952, 378], [1050, 404], [1130, 436], [1206, 440]]
+  const edge = []; base.forEach((b, i) => { edge.push(C(...b)); const e = base[i + 1]; if (!e) return; const l = Math.hypot(e[0] - b[0], e[1] - b[1]), h = l * .36, n = [-(e[1] - b[1]) / l * h, (e[0] - b[0]) / l * h]; for (const k of [.2, .5, .8]) edge.push([b[0] + (e[0] - b[0]) * k + n[0] * (k === .5 ? 1 : .74), b[1] + (e[1] - b[1]) * k + n[1] * (k === .5 ? 1 : .74)]) })
+  const foam = B([...edge, [1190, 350], [1100, 256], [980, 208], [830, 192], [680, 230], [537, 328], [434, 416], [352, 520]])
+  bold(() => {
+    const claw = (t, k = 1) => r('S', T(t, [40, 38, 33, 24, 7].map(q => q * k)), IN)
+    r('M', D('M790 350 L910 470 C930 540 980 520 1010 500 C1050 580 1130 600 1164 560 C1220 600 1290 560 1310 500 C1360 480 1380 420 1360 370 L1180 290Z'), IN)
+    claw('800,350 898,424 910,490 858,534', .78); claw('930,380 1008,466 1012,556 934,604', .92); claw('1060,400 1156,500 1160,600 1076,664'); claw('1160,370 1288,450 1318,560 1242,670'); claw('1140,290 1290,300 1396,380 1424,490', .92)
+    cut('S', foam, () => { [[2, 420, 380], [4, 590, 220], [6, 790, 150], [8, 1030, 170]].forEach(([i, x, y], k) => { const [u, v] = base[i]; r('LS'[k % 2], P([[u, 900], [u, v], [x + (x - u) * 2, y + (y - v) * 2], [u + 420, -400], [u + 420, 900]]), IN) }) })
+  }, 6)
+  const drop = (x, y, q, a) => at('drop', x, y, q / 30, a, () => r('K', D('M66 0 C36 -10 22 -30 -4 -30 C-24 -30 -34 -14 -34 0 C-34 14 -24 30 -4 30 C22 30 36 10 66 0Z'), IN))
+  bold(() => { drop(1254, 160, 32, 125); drop(1424, 232, 26, 146); drop(1424, 86, 22, 128); drop(1436, 640, 26, 250); drop(876, 774, 21, 262) }, 3)
+  // two near swells with cusped crests
+  const row = (c, c2, x, y, steps, a) => bold(() => { let t = `M${x} ${y}`, u = x; const tops = []; for (const q of steps) { t += ` C${u + q * .16} ${y + a * 1.1} ${u + q * .62} ${y + a * 1.2} ${u + q} ${y}`; u += q; tops.push(u) }
+    cut(c, D(t + ` L${u} ${y + 222} L${x} ${y + 222}Z`), () => tops.slice(0, -1).forEach((v, i) => side(i % 2 ? c : c2, `${v},${y} ${v - 36},${y + 80} ${v - 24},${y + 300}`, steps[i + 1] + 20, 0, W)), W) }, 5)
+  row('U', 'K', -120, 1190, [300, 340, 310, 360, 330, 340], 70); row('M', 'U', -240, 1330, [330, 370, 340, 380, 330, 400], 70)
 }),
 scene('glasscat', 'Cat in the Bay Window', () => {
-  each(3, j => each(5, i => g((i * 2 + j) % 3 === 0 ? 'Y' : (i + j) % 2 ? 'K' : 'M', P([[i * 300 - 10, j * 420 + (i % 2 ? 60 : 0) - 70], [i * 300 + 300, j * 420 + (i % 2 ? 0 : 60) - 70], [i * 300 + 300, j * 420 + 420 + (i % 2 ? 0 : 60) - 70], [i * 300 - 10, j * 420 + 420 + (i % 2 ? 60 : 0) - 70]])))); g('G', B('-20,1010! 300,930 600,1040 900,940 1200,1040 1520,960! 1520,1260! -20,1260!')); cuts('300,930 330,1250', '760,980 740,1250', '1200,1040 1180,1250'); g('B', Q(-10, 1240, 1520, 90)); g('O', Q(-10, 1330, 1520, 190)); cuts('300,1330 300,1500', '750,1330 750,1500', '1200,1330 1200,1500'); at('cat', 700, 1240, 1.75, 0, () => { g('E', T('110,-40 220,-40 270,-150 230,-260', [32, 30, 26, 18])); g('E', B('-120,0! -140,-170 -70,-300 50,-300 130,-170 130,0!')); g('L', B('-30,0! -60,-130 0,-230 60,-130 40,0!')); g('E', B('-110,-290 -130,-390 -130,-490! -70,-450 50,-450 110,-490! 110,-390 90,-290 0,-240')); g('P', P('-112,-456 -76,-436 -108,-410')); g('P', P('92,-456 56,-436 88,-410')); g('Y', B('-84,-370! -50,-396 -20,-366! -50,-346')); g('Y', B('66,-370! 34,-396 4,-366! 34,-346')); eye(-52, -370, 8, 14); eye(36, -370, 8, 14); g('R', P('-26,-326 10,-326 -8,-306')) })
+  bg('S', W)
+  // the bay: a wide window in the middle, one on each side that turns towards us
+  const sash = (p, cs, cols, rows2) => { const at2 = (u, v) => { const a = [p[0][0] + (p[1][0] - p[0][0]) * u, p[0][1] + (p[1][1] - p[0][1]) * u], b = [p[3][0] + (p[2][0] - p[3][0]) * u, p[3][1] + (p[2][1] - p[3][1]) * u]; return [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v] }; bold(() => each(rows2.length - 1, j => each(cols, i => g(cs[(i + j) % cs.length], P([at2(i / cols, rows2[j]), at2((i + 1) / cols, rows2[j]), at2((i + 1) / cols, rows2[j + 1]), at2(i / cols, rows2[j + 1])])))), 3) }
+  for (const f of [0, 1]) at('side', f ? 1500 : 0, 0, [f ? -1 : 1, 1], 0, () => sash([[60, -60], [330, 60], [330, 1070], [60, 1180]], 'KM', 1, [0, .27, .51, .75, 1])); sash([[385, 60], [1115, 60], [1115, 1070], [385, 1070]], 'YKM', 3, [0, .25, .5, .75, 1])
+  g('B', P([[330, 1130], [1170, 1130], [1500, 1270], [1540, 1270], [1540, 1340], [-40, 1340], [-40, 1270], [0, 1270]])); bold(() => g('O', Q(-20, 1340, 1540, 190)), 2); each(5, i => { const x = 150 + i * 300; g('Y', P([[x - 150, 1420], [x, 1346], [x + 150, 1420], [x, 1494]])) })
+  for (const f of [0, 1]) at('drape', f ? 1500 : 0, 0, [f ? -1 : 1, 1], 0, () => bold(() => { const c = D('M-20 -20 L300 -20 C290 260 220 520 100 720 C130 900 150 1080 160 1270 L-20 1270Z'); cut('R', c, () => { r('P', D('M-20 -20 L205 -20 C205 260 150 520 70 720 C92 900 104 1080 108 1300 L-20 1300Z'), IN); r('R', D('M-20 -20 L105 -20 C110 260 90 520 36 720 C48 900 54 1080 56 1300 L-20 1300Z'), IN) }); r('Y', D('M-20 690 C40 720 90 712 128 680 L142 744 C100 780 40 788 -20 764Z'), IN) }, 3))
+  // the cat sits half turned to the right: chest and forelegs to the left, back and haunch to the right, the head tilted
+  const M = (c, t) => both(c, D(t)), one = (c, t) => r(c, D(t), IN)
+  { const way = '1030,1200 1100,1262 1190,1266 1254,1206 1268,1112 1230,1030 1166,996', tw = [38, 40, 41, 40, 37, 33, 24]; bold(() => cut('O', T(way, tw), () => each(5, i => r('B', T(way, [60, 60], .27 + i * .15, .34 + i * .15, false), IN))), 5) }
+  bold(() => {
+    const body = D('M600 520 C566 630 540 720 552 824 C562 906 584 980 584 1060 C584 1140 574 1200 574 1262 L1040 1284 C1110 1270 1136 1200 1128 1120 C1116 1000 1070 906 1016 820 C968 744 930 640 900 520Z')
+    cut('O', body, () => { // stripes that run from the spine round the flank and thin out towards the belly
+      one('B', 'M930 640 C990 660 1010 690 1000 716 C950 716 910 734 874 778 C878 722 890 670 930 640Z'); one('B', 'M1060 800 C980 800 920 830 884 896 C940 872 1000 868 1090 890Z'); one('B', 'M1100 926 C1010 906 940 930 900 992 C960 972 1040 972 1130 1010Z')
+      one('B', 'M520 730 C566 734 600 754 622 794 C590 790 560 792 520 806Z'); one('B', 'M520 850 C576 846 610 864 634 902 C600 902 566 910 530 926Z') })
+    // the haunch: a round thigh over the long hind paw
+    const thigh = D('M872 1262 C850 1120 910 1000 1010 994 C1090 996 1132 1070 1130 1160 C1128 1230 1090 1280 1040 1284 L900 1284Z')
+    cut('O', thigh, () => { one('B', 'M1160 1040 C1090 1040 1020 1050 976 1108 C1040 1096 1100 1100 1160 1118Z'); one('B', 'M1160 1158 C1100 1146 1040 1150 1000 1194 C1050 1192 1100 1198 1150 1222Z') })
+    one('S', 'M846 1268 C850 1232 890 1218 944 1222 C1010 1226 1066 1248 1070 1276 C1070 1298 1050 1306 1020 1306 L886 1306 C858 1304 844 1290 846 1268Z')
+    // the far foreleg, then the near one, that starts at the shoulder; both end in round paws
+    const far = D('M586 1024 C630 1010 676 966 712 890 L712 1262 L574 1262 C574 1200 584 1140 584 1060Z'); cut('O', far, () => { one('B', 'M560 1040 C620 1066 670 1062 730 1034 L730 1082 C670 1108 620 1110 560 1088Z'); one('B', 'M560 1138 C620 1160 670 1158 730 1132 L730 1176 C670 1200 620 1202 560 1182Z') })
+    const near = D('M694 900 C740 860 800 790 872 742 C880 860 868 960 850 1060 C842 1130 846 1200 850 1262 L704 1262 C704 1150 700 1020 694 900Z'); cut('O', near, () => { one('B', 'M680 1000 C750 1032 810 1026 880 990 L880 1040 C810 1074 750 1080 680 1050Z'); one('B', 'M680 1106 C750 1134 810 1130 870 1100 L870 1146 C810 1176 750 1180 680 1154Z') })
+    // the white bib
+    one('S', 'M612 560 L888 560 C900 660 884 740 836 806 C808 846 780 880 752 938 C734 906 722 896 700 884 C694 914 686 930 672 950 C628 880 596 740 612 560Z')
+    one('S', 'M560 1262 C556 1224 588 1204 636 1206 C686 1208 710 1228 710 1262 C710 1296 684 1312 634 1312 C586 1312 562 1296 560 1262Z')
+    one('S', 'M696 1268 C694 1226 726 1206 776 1206 C828 1206 860 1228 862 1266 C862 1302 832 1320 778 1320 C724 1320 698 1304 696 1268Z')
+  }, 5); for (const t of ['612,1262 608,1284 612,1308', '660,1262 662,1284 658,1308', '752,1266 748,1290 752,1316', '806,1266 808,1290 804,1316', '892,1264 884,1284 888,1302', '936,1266 930,1286 934,1302']) lead(t, 5)
+  at('head', 742, 470, 1, -7, () => at('head', -750, -470, 1, 0, () => {
+  bold(() => {
+    const X = 750, head = D('M750 238 C800 238 830 246 856 262 L960 130 C986 210 990 290 984 350 C1010 400 1010 470 980 520 C930 600 850 630 750 630 C650 630 570 600 520 520 C490 470 490 400 516 350 C510 290 514 210 540 130 L644 262 C670 246 700 238 750 238Z')
+    cut('O', head, () => { r('B', D('M716 200 L784 200 C782 270 772 320 750 360 C728 320 718 270 716 200Z'), IN); M('B', 'M812 200 L870 200 L862 270 C850 310 836 330 816 350 C816 310 816 260 812 200Z'); M('B', 'M1040 420 C990 416 940 426 900 452 C940 466 990 466 1040 470Z'); M('B', 'M1040 510 C990 500 940 500 896 512 C930 536 980 550 1040 560Z') })
+    M('P', 'M948 180 C964 230 966 280 958 322 C936 300 912 284 886 272Z')
+  }, 5)
+  for (const f of [1, -1]) { r('Y', E(750 + f * 104, 396, 56, 46), IN); ink(E(750 + f * 104, 396, 17, 38), 2, true) }
+  r('S', D('M750 470 C790 452 850 470 850 520 C850 572 790 584 750 556 C710 584 650 572 650 520 C650 470 710 452 750 470Z'), IN); r('P', D('M706 462 C730 446 770 446 794 462 C790 486 770 500 750 512 C730 500 710 486 706 462Z'), IN); ink(L('750,512 750,556'), 5)
+  for (const f of [1, -1]) for (const [y, v] of [[508, f > 0 ? 486 : 440], [528, f > 0 ? 536 : 474]]) ink(O(`${750 + f * 70},${y} ${750 + f * 180},${(y + v) / 2 - 6} ${750 + f * 310},${v}`), 4)
+  }))
 }),
 scene('gothictulips', 'Gothic Tulip Arch', () => {
-  bg('U', W); each(2, i => cuts(i ? '1500,300 1180,330' : '0,300 320,330', i ? '1500,800 1330,800' : '0,800 170,800')); g('E', B('150,1520! 150,720 380,330 750,60! 1120,330 1350,720 1350,1520!')); g('K', B('220,1520! 220,740 420,390 750,150! 750,1520!')); g('M', B('1280,1520! 1280,740 1080,390 750,150! 750,1520!')); cuts('220,900 480,820 750,900 1020,820 1280,900', '230,1230 500,1170 750,1230 1000,1170 1270,1230'); each(3, i => { const x = [440, 750, 1060][i], y = [720, 520, 720][i]; g('G', T(`${x},${y + 100} ${x},1200 750,1520`, [16, 16, 20], 0, 1, false)); at('t', x, y, 1.6, 0, () => { g(['O', 'R', 'O'][i], B('0,-130! -44,-40 0,90! 44,-40')); g(['Y', 'P', 'Y'][i], B('-70,-110! -100,-20 -60,70 0,100! -10,10')); g(['Y', 'P', 'Y'][i], B('70,-110! 100,-20 60,70 0,100! 10,10')) }) }); each(4, i => g(i % 2 ? 'M' : 'G', B([[[560, 1300], [360, 1080], [320, 860]], [[640, 1400], [540, 1200], [570, 960]], [[860, 1400], [960, 1200], [930, 960]], [[940, 1300], [1140, 1080], [1180, 860]]][i].map((p, k) => k === 2 ? Object.assign(p, { corner: true }) : p).concat([[[480, 1080], [750, 1500]], [[640, 1180], [750, 1500]], [[860, 1180], [750, 1500]], [[1020, 1080], [750, 1500]]][i].map((p, k) => k ? Object.assign(p, { corner: true }) : p))))); g('Y', E(750, 290, 60))
+  each(3, j => each(2, i => g('UK'[(i + j) % 2], Q(i * 750, j * 400 - 20, 760, 420)))); for (const f of [0, 1]) { lead(f ? '1500,0 750,400' : '0,0 750,400', W); lead(f ? '1500,780 1250,380' : '0,780 250,380', W) } g('U', Q(-10, 1180, 1520, 340))
+  function arcs(x, y, q, a, b) { return Array.from({ length: 24 }, (_, i) => ['L', ...pol(x, y, q, a + (b - a) * (i + 1) / 24)]) }
+  const arch = q => { const a = q - 1240, X0 = 130 - a; return [['M', X0, 1520], ['L', X0, 1130], ...arcs(1370, 1130, q, 180, 180 + Math.acos(620 / q) * 180 / Math.PI), ...arcs(130, 1130, q, 360 - Math.acos(620 / q) * 180 / Math.PI, 360), ['L', 1370 + a, 1520], ['Z']] }, O1 = arch(1240), I = arch(1130); bold(() => g('S', O1), 4)
+  within(O1, () => { within(Q(0, -100, 750, 1700), () => { each(4, i => g('SO'[i % 2], SEC(1370, 1130, 1100, 1260, 180 + i * 17, 197 + i * 17))) }); within(Q(750, -100, 750, 1700), () => each(4, i => g('SO'[i % 2], SEC(130, 1130, 1100, 1260, 343 - i * 17, 360 - i * 17)))); for (const x of [120, 1230]) { g('O', Q(x, 1130, 160, 200)); g('S', Q(x, 1330, 160, 200)) } }); ink(O1, W)
+  bold(() => g('K', I), 3)
+  within(I, () => { fan(750, 1560, [0, 620, 1700], [20, 20], ['MK', 'KM'], 9) })
+  bold(() => { r('G', T('750,700 756,1000 750,1420', [17, 17, 20], 0, 1, false), IN); r('G', T('508,1080 534,1250 650,1430', [16, 16, 19], 0, 1, false), IN); r('G', T('992,1040 966,1230 850,1430', [16, 16, 19], 0, 1, false), IN)
+    leaf(640, 1450, -127, 440, 140, 'G', 'M', -46); leaf(860, 1450, -53, 440, 140, 'M', 'G', 46); leaf(706, 1430, -96, 350, 84, 'M', 'G', -16); leaf(794, 1430, -84, 350, 84, 'G', 'M', 16) }, 4)
+  within(I, () => bold(() => course('B', '100,1400 420,1335 750,1365 1080,1335 1400,1400', 0, 300, ['330,1200 300,1600', '560,1200 550,1600', '757,1300 757,1600', '940,1200 950,1600', '1170,1200 1200,1600', '100,1460 420,1425 750,1445 1080,1425 1400,1460']), 2)); ink(I, W + 4)
+  // the middle one stands closed; the outer ones lean away and let a petal fall open, one more than the other
+  const side1 = (x, y, k, a, open) => at('tulip', x, y, [k * open, k], a, () => bold(() => { r('P', B('-30,120! -80,20 -60,-90 -20,-190! 40,-120 80,-20 40,120!'), IN); r('P', B('30,120! 40,0 80,-110 132,-160! 160,-80 150,40 60,140!'), IN); cut('R', B('0,165! -96,152 -146,70 -140,-20 -156,-80 -192,-108! -150,-136 -100,-120 -62,-60 -20,60!'), () => side('P', '0,165 -90,60 -110,-60 -220,-140', -400, 300)); cut('R', B('0,165! 90,160 150,90 156,-10 130,-110! 60,-60 -20,10 -56,80!'), () => side('O', '0,165 60,60 130,-120', 600, 0)) }, 5))
+  side1(508, 990, .88, -6, 1); side1(990, 950, .88, 6, -1)
+  at('tulip', 750, 610, 1.16, 0, () => bold(() => { r('O', B('-20,120! -90,20 -84,-90 -52,-180! 0,-130 52,-180! 84,-90 90,20 20,120!'), IN); for (const f of [1, -1]) cut('R', B(`0,165! ${f * 100},150 ${f * 150},60 ${f * 146},-60 ${f * 146},-160! ${f * 70},-90 ${f * 20},20 0,165!`), () => side('P', `0,165 ${f * 110},60 ${f * 150},-180`, f * 600, 0)); r('O', B('0,-120! -66,-30 -74,70 0,168! 74,70 66,-30'), IN) }, 5))
 }),
 scene('glasspoppies', 'Poppies in Glass', () => {
-  rows('YSYO', [[0, 0, 0, 0], [420, 360, 430, 370], [780, 830, 760, 820], [1130, 1090, 1150, 1100], [1520, 1520, 1520, 1520]]); cuts('250,0 300,400 230,800 280,1110 240,1500', '640,0 600,390 660,790 610,1110 650,1500', '1010,0 1060,410 990,790 1040,1130 1000,1500', '1300,0 1260,390 1310,820 1270,1110 1310,1500'); const pp = (x, y, k, a) => at('poppy', x, y, k, a, () => { g('O', B('-90,-40 -110,-140 0,-170 110,-140 90,-40 0,20')); g('R', B('-20,10! -100,-90 -190,-50 -200,60 -120,130 -20,100')); g('R', B('20,10! 100,-90 190,-50 200,60 120,130 20,100')); g('P', B('0,20! -90,100 -60,190 0,200 60,190 90,100')); g('E', E(0, 10, 46)); each(6, i => ink(L([pol(0, 10, 50, i * 60), pol(0, 10, 78, i * 60)]), 8)) }); g('G', T('420,560 460,1000 400,1520', [15, 15, 18], 0, 1, false)); g('G', T('1010,780 980,1100 1060,1520', [15, 15, 18], 0, 1, false)); g('G', T('1210,330 1260,900 1200,1520', [14, 14, 16], 0, 1, false)); pp(430, 480, 1.35, -8); pp(980, 780, 1.4, 10); pp(1200, 260, .95, 0); at('pod', 700, 1090, 1, 0, () => { g('G', T('0,60 10,300 -20,500', [14, 14, 14], 0, 1, false)); g('M', E(0, 0, 70, 90)); g('G', B('-70,-80! 0,-60 70,-80! 60,-120 -60,-120!')) }); each(4, i => g('G', B([[[440, 1300], [300, 1200], [160, 1000], [330, 1080]], [[410, 1420], [560, 1330], [620, 1200], [520, 1240]], [[1030, 1350], [900, 1280], [800, 1330], [900, 1380]], [[1220, 1300], [1330, 1180], [1420, 1000], [1370, 1240]]][i].map((p, k) => k % 2 ? p : Object.assign(p, { corner: true })))))
+  // a round-headed light with a border of blocks; the ground in quiet courses
+  const top = (q, y) => [['M', 750 - q, 1520], ['L', 750 - q, y], ...D(`M${750 - q} ${y} C${750 - q} ${y - q * .5523} ${750 - q * .5523} ${y - q} 750 ${y - q} C${750 + q * .5523} ${y - q} ${750 + q} ${y - q * .5523} ${750 + q} ${y}`).slice(1), ['L', 750 + q, 1520], ['Z']], rim = top(715, 750), light = top(620, 750)
+  for (const f of [0, 1]) g('U', P([[750, -10], [f * 1510 - 5, -10], [f * 1510 - 5, 1510], [750, 1510]])); for (const f of [1, -1]) lead(`${750 + f * 480},270 ${750 + f * 760},-10`, W)
+  g('S', rim); within(rim, () => { each(10, i => g('OS'[i % 2], SEC(750, 750, 500, 800, 180 + i * 18, 198 + i * 18))); for (const x of [10, 1300]) each(4, i => g('OS'[i % 2], Q(x, 750 + i * 195, 190, 195))) }); ink(rim, W)
+  bold(() => g('K', light), 3); within(light, () => field(['MKM', 'KMK', 'MKM', 'KMK'], ['0,100 1500,100', '0,420 700,360 1500,440', '0,680 700,800 1500,760', '0,1150 700,1110 1500,1180'], [[[560, 540], [980, 1000]], [[300, 280]], [[300, 330], [830, 820]], [[430, 420], [1308, 1314]]])); ink(light, W)
+  const stem = (t, w = 17) => r('G', T(t, [w, w, w + 3], 0, 1, false), IN), petal = (c, t, draw) => cut(c, B(t), draw)
+  // a poppy leaf: pointed lobes in pairs on a bent rib, a lead to the point of each
+  const lobes = '0,.05! .1,.08 .2,.24 .35,.38! .36,.2 .42,.13 .5,.33 .68,.42! .68,.2 .76,.1 .88,.1 1,0!'.split(' ').map(q => [...q.replace('!', '').split(',').map(Number), q.endsWith('!')])
+  const blade = (x, y, a, l, wide, b, c, c2) => at('blade', x, y, 1, a, () => { const f = (u, v) => [u * l - v * b * l * u * 1.6, v * l * wide + b * l * u * u]
+    const half = s => B([...lobes.map(([u, v, k]) => Object.assign(f(u, s * v), k ? { corner: true } : {})), ...Array.from({ length: 9 }, (_, i) => f(.9 - i / 10, 0)), Object.assign(f(0, 0), { corner: true })])
+    bold(() => { for (const s of [1, -1]) { const sh = half(s); cut(s > 0 ? c : c2, sh, () => { for (const [i, r0] of [[3, .1], [7, .42]]) ink(L([f(r0, 0), f(lobes[i][0], s * lobes[i][1])]), IN) }) } }, 5) })
+  blade(466, 1440, 212, 385, .58, .1, 'G', 'M'); blade(950, 1420, -58, 312, .54, .08, 'M', 'G')
+  // a ripe capsule, a nodding bud, and the stalks
+  bold(() => { stem('1212,740 1246,920 1246,1160 1190,1540'); stem('316,946 304,846 376,800 440,890 472,1160 490,1540'); stem('956,1080 940,1250 930,1540'); stem('690,740 676,1080 745,1540', 20) }, 4)
+  at('pod', 2, 172, 1, 0, () => bold(() => { const pod = D('M1148 420 C1112 480 1124 560 1186 590 L1234 590 C1296 560 1308 480 1272 420Z'); cut('M', pod, () => { r('G', D('M1186 400 C1168 480 1176 560 1196 600 L1224 600 C1244 560 1252 480 1234 400Z'), IN) }); r('S', B('1120,398! 1150,366 1210,352 1270,366 1300,398! 1284,428 1254,420 1234,440 1210,424 1186,440 1166,420 1136,428'), IN) }, 4))
+  at('bud', -16, 100, 1, 0, () => bold(() => { r('R', D('M332 846 C300 900 296 1010 334 1064 C366 1010 364 900 332 846Z'), IN); r('G', D('M326 832 C262 850 226 930 246 1004 C258 1044 292 1060 322 1058 C290 990 296 900 332 846Z'), IN); r('M', D('M334 832 C398 846 436 920 420 996 C410 1040 376 1062 344 1060 C374 990 366 900 332 846Z'), IN) }, 5))
+  // from the side: two petals behind, one on each side, one in front
+  at('side', 978, 980, .82, 12, () => bold(() => {
+    petal('P', '-100,-40! -140,-170 -84,-236 -20,-210 30,-246 100,-222 150,-160 110,-40!', () => lead('10,-20 20,-260'))
+    petal('R', '10,116! -110,84 -200,-10 -226,-120 -186,-176 -130,-150 -80,-70 -20,40!', () => lead('0,100 -120,-10 -210,-160')); petal('R', '-10,116! 110,86 190,10 232,-84 206,-150 152,-140 100,-70 30,40!', () => lead('0,100 120,0 226,-130'))
+    petal('O', '0,120! -90,70 -142,-30 -120,-106 -60,-92 -10,-130 60,-98 124,-116 150,-30 90,74', () => { lead('-20,100 -50,-20 -56,-120'); lead('20,100 56,-10 60,-120'); r('L', B('-66,140 -54,60 0,40 54,60 66,140'), IN) })
+    r('G', D('M-40 112 C-20 100 20 100 40 112 C36 140 20 154 0 154 C-20 154 -36 140 -40 112Z'), IN) }, 5))
+  // the open flower, a little turned: one petal behind, one on each side, and the front one with its edge rolled over
+  at('open', 690, 518, .91, -6, () => { bold(() => {
+    const dark = B('-150,30 -110,-60 -20,-90 80,-78 150,-10 140,90 60,140 -60,142 -130,100')
+    petal('O', '-70,40! -170,-60 -262,-160 -274,-262 -216,-318 -150,-308 -100,-352 -20,-362 34,-326 96,-356 172,-334 206,-282 268,-250 270,-160 190,-60 70,40!', () => { lead('-60,0 -120,-150 -220,-330'); lead('-6,0 -20,-170 30,-340'); lead('50,0 120,-150 210,-300') })
+    petal('R', '-10,70! -110,-50 -220,-130 -310,-136 -372,-76 -358,-10 -398,56 -370,134 -300,160 -256,212 -170,214 -60,160!', () => { lead('0,40 -200,-20 -380,-20'); lead('0,60 -160,80 -300,170') })
+    petal('R', '10,70! 120,-40 226,-136 320,-116 364,-44 350,28 386,92 344,170 272,184 228,232 150,222 60,160!', () => { lead('0,40 200,-10 370,10'); lead('0,60 170,90 290,190') })
+    petal('P', '-104,60! -190,120 -248,210 -226,296 -164,318 -118,368 -40,352 12,390 90,356 136,370 204,322 242,240 204,140 104,60! 0,40', () => { lead('-30,60 -90,180 -130,300'); lead('30,60 60,180 70,300'); side('O', '-300,190 -236,222 -150,238 -96,286 -20,270 30,306 104,276 150,290 210,232 300,200', 0, 500) })
+    r('L', dark, IN); r('G', E(0, 34, 66, 50), IN)
+  }, 6); within(E(0, 34, 66, 50), () => each(4, i => ink(L([pol(0, 34, 90, 10 + i * 45), pol(0, 34, 90, 190 + i * 45)]), 5))); each(18, i => { const a = i * 20 * Math.PI / 180, q = i % 2 ? 1 : 1.2; dot(90 * q * Math.cos(a), 34 + 70 * q * Math.sin(a), 7) }) })
 }),
 scene('glassowl', 'Night Owl Window', () => {
-  rays(750, 560, 16, 'ULUU'); g('Y', E(750, 560, 440)); cuts('330,430 460,620 330,720', '1170,430 1040,620 1170,720'); g('B', B('-20,1180! 400,1140 1100,1210 1520,1150! 1520,1280! 1100,1330 400,1270 -20,1310!')); at('owl', 750, 760, 1.35, 0, () => { g('B', B('-230,60 -200,-250! -150,-360! -80,-300 80,-300 150,-360! 200,-250! 230,60 170,300 0,390 -170,300')); g('S', B('-130,60 0,0 130,60 120,250 0,330 -120,250')); each(3, j => each(3 - j % 2, i => g((i + j) % 2 ? 'O' : 'Y', PET((i - (2 - j % 2) / 2) * 76, 60 + j * 74, 90, 0, 90, 66, .4)))); for (const f of [1, -1]) { const m = t => f > 0 ? B(t) : F(B(t)); g('L', m('140,-60! 250,40 250,220 170,330! 130,180')); g('S', E(f * 86, -160, 96)); g('O', E(f * 86, -160, 62)); eye(f * 86, -160, 30) } g('R', B('0,-130! 34,-90 0,-30! -34,-90')); each(2, k => each(3, i => g('O', RR(-140 + k * 170 + i * 38, 300, 36, 80, 17)))) }); each(6, i => g(i % 2 ? 'G' : 'M', PET([120, 330, 260, 1180, 1390, 1270][i], [1210, 1190, 1290, 1200, 1210, 1300][i], [-70, -110, 70, -70, -110, 110][i], 0, 230, 110)))
+  fan(750, 560, [470, 1700], [14], ['ULK'], 12); bold(() => g('Y', E(750, 560, 470)), 3); within(E(750, 560, 470), () => side('S', '250,700 700,560 1300,640', 0, 900, W)); ink(E(750, 560, 470), W)
+  const M = (c, t, w = IN) => { const b = B(t); r(c, b, w); r(c, F(b), w) }
+  at('tail', 750, 0, 1, 0, () => bold(() => { M('B', '10,1150! 20,1330 60,1420 110,1380 110,1150!'); r('O', B('-45,1150! -48,1360 0,1460 48,1360 45,1150!'), IN) }, 5))
+  bold(() => { ink(O('1160,1230 1240,1080 1330,1010'), 16); ink(O('300,1250 220,1100 130,1040'), 16) }, 4)
+  bold(() => { cut('B', B('-20,1270! 200,1190 500,1195 800,1220 1100,1180 1520,1080! 1520,1200! 1120,1300 800,1330 480,1300 220,1310 -20,1390!'), () => { side('O', '-20,1330 240,1240 520,1260 820,1270 1110,1240 1520,1140', 0, 900); lead('330,1150 370,1350'); lead('1190,1100 1230,1330') }); }, 4)
+  bold(() => { leaf(1330, 1010, -35, 190, 100, 'G', 'M', 10); leaf(1265, 1060, -110, 180, 95, 'M', 'G', -10); leaf(130, 1040, -160, 0 + 170, 95, 'G', 'M', 10); leaf(200, 1085, -85, 190, 100, 'M', 'G', -10); leaf(260, 1290, 110, 200, 105, 'G', 'M', 10); leaf(1250, 1240, 70, 200, 105, 'M', 'G', 10) }, 3)
+  at('owl', 750, 0, 1, 0, () => {
+    bold(() => {
+      const body = B('-190,560! -265,720 -285,900 -230,1080 -120,1190 0,1215 120,1190 230,1080 285,900 265,720 190,560!'); cut('S', body, () => { r('S', body, IN); scallops('S', 'Y', -260, 640, 540, 560, 128, 1.05) })
+      for (const f of [1, -1]) { const X = t => t.replace(/(-?\d+),/g, (_, a) => a * f + ','), wing = B(X('170,570! 270,650 325,790 325,950 270,1110 200,1230! 160,1130 150,980 165,820 140,690')); cut('B', wing, () => { side('L', X('100,900 210,870 350,900'), 0, -900); side('B', X('100,740 220,720 340,750'), 0, -900); r('L', B(X('232,872! 246,1000 200,1240! 330,1240! 400,900! 330,882!')), IN); r('B', B(X('286,872! 296,1000 236,1220! 400,1220! 400,900!')), IN) }) }
+      cut('B', B('0,300! -90,270 -170,190 -240,170! -250,260 -235,330 -262,440 -245,560 -160,640 -60,665 0,690! 60,665 160,640 245,560 262,440 235,330 250,260 240,170! 170,190 90,270'), () => { r('L', B('0,330! -80,290 -260,140! -300,300 0,470! 300,300 260,140! 80,290'), IN) })
+      for (const f of [1, -1]) { r('S', E(f * 122, 460, 122, 130), IN); within(E(f * 122, 460, 122, 130), () => { for (const a of [60, 180, 300]) ink(L([[f * 122, 460], pol(f * 122, 460, 200, f > 0 ? a - 30 : 210 - a)]), IN) }); ink(E(f * 122, 460, 122, 130), IN); r('O', E(f * 112, 452, 68), IN) }
+      r('Y', B('0,430! -44,500 -30,570 0,630! 30,570 44,500'), IN)
+    }, 5)
+    for (const f of [1, -1]) { ink(E(f * 108, 452, 40), 2, true); r('S', E(f * 94, 438, 12), 2) }
+    bold(() => each(6, i => r('O', B(`${[-138, -96, -54, 46, 88, 130][i]},1165 ${[-158, -112, -68, 30, 74, 122][i]},1240 ${[-140, -94, -48, 48, 94, 140][i]},1290! ${[-116, -74, -30, 66, 110, 158][i]},1240 ${[-114, -72, -30, 70, 112, 154][i]},1190`), IN)), 2)
+  })
 }),
 scene('glassdove', 'Dove of Peace', () => {
-  rays(700, 700, 18, 'KMUK'); each(12, i => g(i % 2 ? 'Y' : 'O', PET(700, 700, i * 30, 430, 700, 150, .5))); g('L', E(700, 700, 450)); at('dove', 700, 730, 1.4, 0, () => { g('S', B('150,30! 330,-20 380,40! 350,90 390,150! 300,150 160,120!')); g('S', B('-250,-60 -200,-130 -120,-110 -30,-40 150,10 190,90 60,170 -120,130 -200,30')); g('O', P('-250,-80 -330,-50 -240,-30')); eye(-190, -70, 10); each(4, i => g(i % 2 ? 'K' : 'M', B(`${-40 + i * 44},${-10 + i * 12}! ${-90 + i * 70},${-200 + i * 20} ${-30 + i * 100},${-330 + i * 50}! ${30 + i * 80},${-180 + i * 40} ${40 + i * 40},${-4 + i * 16}!`))); each(3, i => g('G', PET(-330 - i * 36, -30 + i * 30, 150 - i * 40, 0, 90, 44))) }); each(4, i => g('R', PET([0, 1500, 1500, 0][i], [0, 0, 1500, 1500][i], 45 + i * 90, 0, 330, 170)))
+  // light from the upper left, clouds below
+  fan(-30, -30, [0, 250], [24], ['Y']); [-10, 2.5, 14, 24, 33, 50, 62, 82].forEach((a, i, l) => g('KMS'[i % 3], SEC(-30, -30, 250, 2300, a, l[i + 1] ?? 95))); ink(E(-30, -30, 250), 12); g('O', E(-30, -30, 150))
+  const cl = (c, t, ls) => bold(() => cut(c, D(t), () => ls.forEach(l => lead(l, W)), W), 2)
+  cl('U', 'M620 1540 C600 1420 720 1370 790 1400 C820 1290 980 1270 1040 1350 C1100 1284 1280 1270 1340 1346 C1400 1296 1500 1310 1540 1350 L1540 1540Z', ['1040,1350 1060,1420 1040,1560', '1340,1346 1370,1420 1340,1560'])
+  cl('L', 'M-40 1300 C40 1230 170 1260 190 1350 C290 1290 420 1340 430 1430 C520 1390 640 1430 660 1540 L-40 1540Z', ['190,1350 170,1430 190,1560', '430,1430 410,1480 420,1560'])
+  // a long feather from its root to its round tip
+  const quill = (c, [x, y], [u, v], w) => at('quill', x, y, 1, dir(x, y, u, v), () => { const l = Math.hypot(u - x, v - y), h = w / 2, e = Math.min(l * .5, h * 2); r(c, D(`M0 ${-h * .7} C${l * .3} ${-h * .9} ${l * .6} ${-h} ${l - e} ${-h} C${l - e * .35} ${-h} ${l} ${-h * .55} ${l} 0 C${l} ${h * .55} ${l - e * .35} ${h} ${l - e} ${h} C${l * .6} ${h} ${l * .3} ${h * .9} 0 ${h * .7}Z`), IN) })
+  // the far wing
+  bold(() => {
+    ;[[[525, 470], [856, 240]], [[510, 430], [806, 168]], [[495, 395], [735, 104]], [[480, 360], [645, 58]], [[466, 335], [544, 44]]].forEach(([a, b], i) => quill('KM'[i % 2], a, b, 104))
+    ;[[[525, 500], [716, 366]], [[510, 460], [690, 292]], [[495, 420], [638, 238]], [[480, 390], [576, 206]]].forEach(([a, b], i) => quill('LU'[i % 2], a, b, 100))
+    r('S', D('M440 660 C396 560 390 420 420 316 C430 276 446 244 470 218 C500 246 512 290 500 330 C548 344 566 384 552 426 C596 446 604 486 586 520 L640 700Z'), IN)
+  }, 5)
+  bold(() => {
+    // tail, body, and the near wing that opens out of the shoulder: one contour around all
+    ;[[1340, 965], [1171, 1230], [1358, 1056], [1260, 1202], [1329, 1141]].forEach((b, i) => quill('KKMMK'[i], [900, 950], b, 108))
+    const body = D('M256 618 C268 552 332 516 398 532 C456 546 494 604 566 654 C690 734 820 812 900 860 C960 892 1030 906 1100 908 C1136 930 1132 964 1097 985 C1122 1014 1108 1046 1068 1059 C1080 1098 1052 1124 1004 1128 C850 1130 660 1096 524 1006 C430 940 384 850 372 772 C362 726 322 712 274 700Z'); cut('S', body, () => { course('Y', '383,752 450,820 560,910 740,992 900,1020 1140,1080', -300, 500, ['590,850 540,930 470,1040', '740,900 730,1000 700,1140', '900,900 910,1000 880,1180']); lead('520,540 470,660 330,800') })
+    ;[[[810, 724], [1100, 776]], [[830, 690], [1160, 712]], [[820, 610], [1220, 616]], [[830, 530], [1290, 510]], [[850, 450], [1340, 396]], [[880, 370], [1360, 280]], [[900, 292], [1376, 148]]].forEach(([a, b], i) => quill('KM'[i % 2], a, b, 122))
+    ;[[[720, 720], [960, 772]], [[720, 620], [980, 660]], [[740, 520], [1010, 540]], [[770, 420], [1060, 420]], [[830, 330], [1120, 306]]].forEach(([a, b], i) => quill('LU'[i % 2], a, b, 122))
+    const arm = D('M500 700 C500 560 560 420 670 330 C776 252 890 222 1000 184 C1064 164 1112 180 1104 220 C1098 250 1070 264 1040 266 C1020 330 950 366 900 370 C910 430 870 480 820 490 C840 550 800 600 762 604 C790 660 760 720 716 726 C750 790 720 850 690 880 C600 880 510 800 500 700Z'); cut('S', arm, () => { course('M', '680,960 626,780 640,620 740,470 880,352 1120,200', -500, -500, ['440,560 520,570 700,640', '560,330 640,400 760,520', '760,180 820,270 900,400']) })
+  }, 5)
+  // an olive twig held in the bill
+  bold(() => { ink(O('128,640 180,690 226,770 244,880 236,990 250,1090'), 13); for (const [x, y, a, q, l, b] of [[134, 646, 214, 10, 112, 8], [240, 850, 172, 34, 146, -10], [244, 880, 22, 34, 150, 10], [237, 985, 158, 34, 150, 8], [238, 1020, 34, 34, 150, -8], [250, 1088, 84, 8, 160, 8]]) { ink(L([[x, y], pol(x, y, q + 8, a)]), 9); leaf(...pol(x, y, q, a), a, l, 82, 'G', 'M', b) } }, 3)
+  bold(() => { r('Y', D('M272 690 C236 700 200 694 180 684 C200 712 240 722 282 712Z'), IN); r('O', D('M258 622 C220 630 176 652 150 694 C196 690 240 694 278 690 C262 670 256 646 258 622Z'), IN) }, 4)
+  r('O', E(336, 616, 28), IN); dot(336, 616, 14)
 }),
 scene('glasspear', 'Pears on the Branch', () => {
-  each(5, j => each(4, i => g(['K', 'M', 'S'][(i + j * 2) % 3], Q(i * 375, j * 300, 375, 300)))); g('B', T('-20,260 480,300 960,230 1520,320', [44, 42, 38, 30], 0, 1, false)); const pr = (x, y, k, a, c, c2) => at('pear', x, y, k, a, () => { ink(L('0,-270 0,-190'), 16); g(c, B('0,-210! -70,-190 -80,-70 -170,40 -170,190 -80,280 0,290! 0,40')); g(c2, B('0,-210! 70,-190 80,-70 170,40 170,190 80,280 0,290! 0,40')) }); pr(420, 640, 1.2, 4, 'Y', 'O'); pr(1000, 760, 1.35, -6, 'G', 'Y'); each(7, i => { const [x, y, a] = [[250, 270, 120], [380, 290, 60], [640, 290, 100], [760, 270, -60], [860, 250, 70], [1190, 260, 60], [1330, 290, 100]][i]; g(i % 2 ? 'M' : 'G', PET(x, y, a, 0, 300, 150)); ink(L([pol(x, y, 40, a), pol(x, y, 230, a)]), 7) }); g('O', Q(-10, 1330, 1520, 180)); each(4, i => cuts(`${300 + i * 300},1330 ${300 + i * 300},1500`))
+  // an oval light in a square frame
+  bg('U', W); const V = E(750, 750, 650, 690)
+  for (const a of [35, 55, 125, 145, 215, 235, 305, 325]) ink(L([pol(750, 750, 600, a), pol(750, 750, 1200, a)]), W)
+  for (const [x, y, a] of [[1500, 1500, 180], [0, 1500, 270]]) { each(3, i => g('YOY'[i], SEC(x, y, 150, 270, a + i * 30, a + i * 30 + 30))); g('G', SEC(x, y, 0, 150, a, a + 90)) }
+  bold(() => g('K', V), 4); within(V, () => { fan(700, 880, [0, 1400], [14], ['KM'], 3) }); ink(V, W)
+  // every pear has an outline of its own; leads run down over it as the form turns ; the calyx is seen edge on, low on the round,
+  // and short ones cross the outer pieces round the belly. t: the long leads from left to right, n: the short ones
+  const pear = (x, y, k, a, cs, b, t, n, cx, cy, gl) => at('pear', x, y, k, a, () => bold(() => { const sh = D(b), wide = O(t[0]), right = [...O(t[1]), ['L', 700, 290], ['L', 700, -300], ['Z']], left = [...wide, ['L', -700, 290], ['L', -700, -300], ['Z']]
+    cut(cs[1], sh, () => { r('Y', D(gl), IN); r(cs[0], left, IN); r(cs[2], right, IN); within(left, () => side(cs[3], n[0], 0, 700)); within(right, () => side(cs[4], n[1], 0, 700)); ink(wide, IN); ink(O(t[1]), IN) })
+    at('calyx', cx, cy, [1 / k ** .7, .4 / k ** .7], 0, () => ink(STAR(0, 0, 40, 5, .5, 90), 3, true)) }, 5))
+  const twig = (t, w) => bold(() => r('B', T(t, w, 0, 1, false), IN), 4), lf = (x, y, a, l, w, c, b) => { const q = pol(x, y, 48, a - b * 1.2); ink(O([pol(x, y, -14, a - b * 2), pol(x, y, 10, a - b * 1.6), q]), 14); bold(() => leaf(...q, a, l - 44, w, c, c === 'G' ? 'M' : 'G', b), 4) }
+  twig('980,320 1034,400 1066,510', [21, 17, 21]); twig('664,320 706,450 696,620', [23, 18, 23]); twig('300,390 312,460 334,560', [20, 16, 20])
+  pear(1112, 730, .92, -9, 'SYOYS', 'M-8 -286 C44 -290 72 -250 78 -196 C86 -120 176 -70 196 40 C214 160 128 262 14 266 C-110 268 -204 190 -200 70 C-196 -40 -104 -90 -86 -180 C-78 -232 -56 -282 -8 -286Z', ['-26,-300 -44,-160 -118,-10 -118,130 -76,280', '18,-300 36,-160 96,-10 98,130 50,280'], ['-230,40 -160,66 -100,60 20,40', '-40,-50 80,-20 140,-6 220,-40'], -24, 238, 'M-50 -190 C-10 -120 10 20 -20 90 C-44 130 -80 150 -130 160 L-240 60 L-120 -160Z')
+  pear(306, 742, .8, 7, 'SYOYS', 'M6 -270 C56 -268 84 -226 88 -176 C94 -96 190 -20 194 104 C196 214 104 282 -6 280 C-118 278 -196 206 -190 96 C-184 -14 -92 -84 -82 -172 C-76 -226 -46 -272 6 -270Z', ['-16,-300 -30,-150 -92,0 -92,130 -44,300', '24,-300 40,-150 98,0 104,130 72,300'], ['-230,20 -150,40 -80,30 20,10', '-40,70 80,96 150,104 220,80'], 20, 252, 'M-40 -190 C4 -110 30 20 4 100 C-20 140 -60 156 -110 166 L-220 60 L-110 -160Z')
+  pear(690, 926, 1.22, 3, 'SYOYS', 'M-6 -290 C52 -294 84 -248 86 -190 C90 -110 206 -46 212 92 C216 214 116 290 0 288 C-118 286 -214 206 -210 86 C-206 -36 -108 -96 -92 -186 C-84 -244 -62 -286 -6 -290Z', ['-26,-300 -46,-170 -126,-10 -128,130 -76,310', '20,-300 44,-170 118,-10 122,130 80,310'], ['-240,96 -170,120 -100,112 20,80', '-40,-20 90,16 160,30 230,4'], 10, 262, 'M-50 -200 C-14 -120 10 20 -14 96 C-36 140 -84 164 -140 176 L-250 60 L-130 -170Z')
+  ink(V, W + 4)
+  // leaves in clusters on short spurs, each with its own size and turn; one is folded along its midrib
+  const L1 = (c, c2, x, y, a, up, dn, mid, stalk) => { ink(O(stalk), 13); at('blade', x, y, 1, a, () => bold(() => { r(c, D(up), IN); r(c2, D(dn), IN); if (mid) ink(D(mid), IN) }, 4)) }
+  // a: lies open; b: bends down; c: folded, the near half laid over
+  const A1 = ['M0 0 C30 -70 120 -108 200 -76 C250 -56 286 -22 330 10 C230 16 100 14 0 0Z', 'M0 0 C100 14 230 16 330 10 C270 50 210 82 140 78 C70 72 24 44 0 0Z']
+  const B1 = ['M0 0 C50 -66 130 -78 190 -40 C230 -12 246 30 262 84 C200 40 100 6 0 0Z', 'M0 0 C100 6 200 40 262 84 C190 96 120 92 70 66 C34 48 10 28 0 0Z']
+  const C1 = ['M0 0 C30 -110 150 -140 226 -84 C260 -58 280 -30 296 0 C200 30 90 40 0 0Z', 'M0 0 C60 -62 150 -72 214 -40 C250 -24 276 -12 296 0 C220 62 80 66 0 0Z']
+  L1('M', 'G', 356, 250, -158, ...A1, 0, '430,330 400,290 356,256'); L1('G', 'M', 474, 262, -48, ...B1, 0, '440,330 452,296 474,262'); L1('M', 'G', 428, 236, -100, ...C1.map(q => q.replace(/-?\d+/g, v => Math.round(v * .7))), 0, '440,330 436,280 428,236')
+  L1('G', 'M', 960, 262, -34, ...A1, 0, '890,336 916,290 960,262'); L1('M', 'G', 866, 246, -122, ...B1.map(q => q.replace(/-?\d+/g, v => Math.round(v * .86))), 0, '890,336 884,290 866,246')
+  L1('G', 'M', 474, 420, 74, ...B1, 0, '452,330 468,370 474,420'); L1('M', 'G', 868, 386, 82, ...C1.map(q => q.replace(/-?\d+/g, v => Math.round(v * .72))), 0, '838,330 848,360 868,386'); L1('G', 'M', 1236, 330, 48, ...C1.map(q => q.replace(/-?\d+/g, v => Math.round(v * .86))), 0, '1200,264 1212,300 1236,330')
+  const way = '-40,470 100,430 220,396 330,366 520,328 720,318 900,336 1060,306 1230,250 1380,214 1540,150', wide = [58, 52, 46, 42, 36, 34, 28, 26, 22, 20, 18]
+  bold(() => cut('B', T(way, wide, 0, 1, false), () => { for (const [u, v] of [[110, 136], [286, 306], [566, 552], [760, 786], [1010, 992], [1330, 1310]]) lead(`${u},100 ${(u + v) / 2 + 8},340 ${v},560`) }), 4)
 }),
 scene('glasscompass', 'Compass Rose', () => {
-  each(4, i => at('q', 750, 750, 1, i * 90, () => { g(i % 2 ? 'M' : 'K', Q(0, 0, 760, 760)); })); g('B', E(750, 750, 660)); each(32, i => g(i % 2 ? 'S' : 'R', SEC(750, 750, 570, 640, i * 11.25, i * 11.25 + 11.25))); g('U', E(750, 750, 570)); each(8, i => { const a = i * 45 + 22.5; g('L', P([pol(750, 750, 110, a - 40), pol(750, 750, 400, a), pol(750, 750, 0, a)])); g('K', P([pol(750, 750, 110, a + 40), pol(750, 750, 400, a), pol(750, 750, 0, a)])) }); each(4, i => { const a = i * 90 + 45; g('O', P([pol(750, 750, 150, a - 45), pol(750, 750, 480, a), [750, 750]])); g('Y', P([pol(750, 750, 150, a + 45), pol(750, 750, 480, a), [750, 750]])) }); each(4, i => { const a = i * 90 - 90; g('R', P([pol(750, 750, 170, a - 45), pol(750, 750, 560, a), [750, 750]])); g('S', P([pol(750, 750, 170, a + 45), pol(750, 750, 560, a), [750, 750]])) }); g('Y', E(750, 750, 70))
+  each(4, i => at('corner', 750, 750, 1, i * 90 + 45, () => { g(i % 2 ? 'M' : 'G', P([[0, 0], [1100, -1100], [1100, 1100]])); bold(() => { for (const f of [1, -1]) r('O', B(`770,${f * 10}! 830,${f * 40} 890,${f * 90} 900,${f * 150}! 840,${f * 160} 780,${f * 120} 755,${f * 30}!`), IN); r('Y', B('740,0! 800,-34 880,-62 940,-48 1015,0! 940,48 880,62 800,34'), IN); r('R', RR(742, -72, 46, 144, 16), IN) }, 3) }))
+  bold(() => each(24, i => g('SR'[i % 2], SEC(750, 750, 575, 670, i * 15 - 7.5, i * 15 + 7.5))), 4); g('U', E(750, 750, 575))
+  within(E(750, 750, 575), () => { g('K', B(Array.from({ length: 32 }, (_, i) => pol(750, 750, i % 2 ? 478 : 432, i * 11.25)))) }); ink(E(750, 750, 575), W)
+  bold(() => g('S', E(750, 750, 330)), 1); g('B', E(750, 750, 245))
+  const pt = (a, q, q0, c, c2) => { g(c, P([[750, 750], pol(750, 750, q0, a - 45), pol(750, 750, q, a)])); g(c2, P([[750, 750], pol(750, 750, q0, a + 45), pol(750, 750, q, a)])) }
+  bold(() => each(4, i => pt(i * 90 + 45, 470, 175, 'O', 'Y')), 3); bold(() => each(4, i => pt(i * 90, 560, 165, 'R', 'S')), 4)
+  bold(() => g('Y', E(750, 750, 84)), 2); g('U', E(750, 750, 40))
 }),
 scene('glassrooster', 'Rooster at Sunrise', () => {
-  rays(1130, 950, 18, 'YOYP', 0, 360); g('R', E(1130, 950, 230)); g('G', B('-20,1200! 400,1120 900,1210 1520,1130! 1520,1520! -20,1520!')); cuts('260,1150 220,1500', '620,1160 650,1500', '1010,1210 1000,1500', '1290,1170 1320,1500'); at('ro', 620, 780, 1.45, 0, () => { each(6, i => g('UGLUGL'[i], PET(120, 40, -100 + i * 21, 0, 400 - i * 14, 110, .65))); ink(L('-20,230 -30,400'), 16); ink(L('60,230 70,400'), 16); g('O', B('-170,-40 -90,-80 60,-60 180,60 160,190 40,260 -90,240 -190,120')); g('B', B('-40,40! 70,20 160,100! 120,190 0,180')); g('Y', B('-160,-280 -80,-310 -20,-220 10,-80 50,20! -20,10! -60,70! -110,20! -170,40! -190,-110')); g('R', B('-180,-280! -200,-390! -140,-350! -110,-430! -70,-350! -20,-380! -30,-280 -90,-310')); g('O', P('-186,-270 -280,-230 -180,-210')); g('R', B('-180,-200! -140,-190 -130,-110 -170,-80 -200,-130')); eye(-120, -250, 13) })
+  fan(600, 600, [450, 1900], [14], ['MK'], 4); bold(() => g('Y', E(600, 600, 450)), 3); field(['GMG', 'MGM'], ['-20,1200 350,1150 900,1190 1520,1120', '-20,1370 500,1350 1000,1375 1520,1340'], [[[250, 210], [1260, 1300]], [[180, 160], [800, 820], [1270, 1290]]])
+  // the tail: a fan of short feathers, and over it the long sickles that arch from the rump
+  bold(() => { r('U', D('M880 760 C880 600 900 470 1000 340 C1070 270 1130 270 1160 350 C1230 380 1270 440 1260 520 C1310 590 1300 680 1240 730 C1270 830 1230 890 1160 900 C1120 960 1040 960 960 900Z'), IN)
+    const w = [30, 44, 52, 47, 32, 9]; [['930,850 1040,840 1130,890 1180,980 1170,1090', 'O'], ['930,810 1060,740 1190,750 1290,830 1330,950 1300,1070', 'G'], ['920,780 1020,620 1150,550 1290,580 1380,690 1390,830', 'L'], ['910,760 960,540 1070,400 1220,350 1350,410 1400,540', 'G'], ['890,740 880,500 960,300 1110,190 1260,200 1340,300', 'O']].forEach(([t, c]) => r(c, T(t, w), IN)) }, 5)
+  // shank, spur and toes; the feathered thigh covers their top
+  const leg = (x, y) => bold(() => { r('Y', T([[x + 6, y - 26], [x + 60, y - 2], [x + 98, y + 14]], [20, 17, 8]), IN); r('Y', T([[x + 30, y - 76], [x + 70, y - 80], [x + 98, y - 100]], [16, 14, 5]), IN); r('Y', T([[x - 6, y - 240], [x + 42, y - 142], [x + 28, y - 80], [x, y - 16]], [22, 27, 21, 24]), IN); r('Y', T([[x, y - 24], [x - 80, y - 16], [x - 156, y + 10]], [21, 19, 9]), IN); r('Y', T([[x + 8, y - 20], [x - 30, y + 20], [x - 74, y + 56]], [23, 19, 9]), IN) }, 4)
+  leg(868, 1306); leg(626, 1384)
+  bold(() => {
+    r('B', D('M740 940 C750 1030 790 1090 830 1140 C846 1170 880 1172 896 1140 C940 1080 960 1000 950 900Z'), IN); lead('860,1000 880,1080 864,1160')
+    // from the bill over crown, neck, back and rump, and back under the belly and the full breast
+    cut('R', D('M404 300 C420 236 500 212 556 256 C620 310 630 420 690 510 C760 600 860 640 960 660 C1020 690 1010 780 980 850 C930 960 830 1030 720 1046 C590 1056 470 990 416 880 C368 780 372 640 410 540 C430 480 428 430 414 390Z'), () => { r('O', D('M340 780 C480 830 580 940 610 1100 L300 1100Z'), IN); lead('760,900 780,960 760,1100'); lead('880,860 930,900 1000,900') })
+    const thigh = D('M526 1006 C556 936 640 900 706 908 C776 918 806 970 784 1040 C768 1092 734 1146 694 1190 C678 1224 620 1222 606 1190 C566 1130 526 1076 526 1006Z'); cut('B', thigh, () => { r('S', D('M610 860 C570 1010 610 1120 640 1240 L664 1240 C700 1110 740 1000 720 860Z'), IN) })
+    // the folded wing: long quills under a row of coverts under the shoulder
+    const wing = D('M520 720 C560 610 700 600 810 660 C910 716 960 800 1030 890 C920 930 770 930 660 876 C570 830 510 790 520 720Z')
+    cut('U', wing, () => { r('K', D('M560 860 C760 830 900 850 1060 930 L1100 500 L500 500Z'), IN); r('U', D('M560 800 C760 776 900 800 1060 900 L1100 500 L500 500Z'), IN); r('K', D('M560 740 C760 720 900 750 1060 880 L1100 500 L500 500Z'), IN)
+      const c1 = D('M400 600 L760 560 C840 640 850 720 800 780 C790 840 740 870 690 870 C660 900 600 900 560 900 L400 900Z'); cut('Y', c1, () => { lead('600,800 700,780 820,790'); lead('600,720 720,710 860,700') }); r('G', D('M400 560 L690 560 C730 640 720 700 670 740 C660 800 600 830 540 830 L400 830Z'), IN) }); ink(wing, W + 2)
+    // the cape: long neck feathers with their points over breast and shoulder
+    const tips = [[360, 744], [462, 812], [542, 832], [620, 800], [722, 690]], edge = tips.slice(1).map((p, i) => { const a = tips[i], n = [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], q = [n[0] + (480 - n[0]) * .24, n[1] + (420 - n[1]) * .24]; return `Q${a[0] + (q[0] - a[0]) * .5} ${a[1] + (q[1] - a[1]) * .5} ${q[0]} ${q[1]} Q${n[0] * .2 + p[0] * .8} ${n[1] * .2 + p[1] * .8 - 34} ${p[0]} ${p[1]}` }).join(' ')
+    const cape = D(`M416 392 C430 440 426 500 408 550 C396 600 376 680 360 744 ${edge} C722 620 704 540 690 510 C630 420 620 310 556 256 L440 300Z`); cut('O', cape, () => { tips.slice(0, -1).forEach((a, i) => { const p = tips[i + 1], n = [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], q = [n[0] + (480 - n[0]) * .24, n[1] + (420 - n[1]) * .24]; r('YOYOYO'[i], D(`M${q[0]} ${q[1]} C${q[0] - 6 + i * 4} ${q[1] - 120} ${462 + i * 27} 520 ${446 + i * 30} 400 L${456 + i * 24} 330 L1000 200 L1000 1000 L${q[0]} 1000Z`), IN) }); ink(cape, IN) })
+    // comb, wattles, face and hooked bill
+    r('R', D('M396 322 C390 288 394 258 408 234 C414 214 422 200 432 190 C448 202 456 218 464 236 C466 196 476 160 496 130 C518 150 528 182 532 212 C542 172 558 142 586 118 C604 144 608 178 604 214 C622 184 646 164 678 154 C684 188 676 222 654 254 C678 248 704 252 726 266 C708 304 668 324 622 322 L530 350 L420 350Z'), IN)
+    r('R', D('M470 396 C440 420 432 480 452 520 C474 548 506 528 510 486 C514 450 504 420 490 392Z'), IN); r('R', D('M424 384 C388 420 378 484 402 520 C428 546 458 522 460 480 C462 444 454 410 446 384Z'), IN)
+    r('R', D('M402 306 C440 270 520 262 556 300 C580 336 560 388 520 402 C480 414 440 408 416 392Z'), IN); r('S', E(544, 378, 27, 38, 12), IN)
+    r('Y', D('M424 350 C392 354 366 354 342 352 C356 372 392 384 430 378Z'), IN); r('O', D('M412 298 C382 294 342 312 316 352 C350 360 388 360 426 356 C434 336 428 314 412 298Z'), IN)
+  }, 5); r('Y', E(474, 326, 28), IN); dot(470, 326, 14)
 }),
 scene('glassbutterfly', 'Butterfly Transom', () => {
-  rays(750, 760, 20, 'KMSM'); each(4, i => cuts([`0,380 420,340`, `1500,380 1080,340`, `0,1130 420,1180`, `1500,1130 1080,1180`][i])); for (const f of [1, -1]) { const m = t => { const b = B(t); return f > 0 ? b.map(([o, ...v]) => [o, ...v.map((q, i) => i % 2 ? q : 750 + q)]) : b.map(([o, ...v]) => [o, ...v.map((q, i) => i % 2 ? q : 750 - q)]) }; g('E', m('30,700! 150,420 400,200 640,190 660,350 560,600 330,760 40,800!')); g('O', m('80,680! 180,460 300,350! 330,620! 180,710')); g('Y', m('330,320! 440,250 560,240! 540,380 370,570!')); g('R', m('400,560! 560,400 610,300! 610,420 530,560 380,660!')); g('E', m('40,820! 260,800 470,900 480,1100 350,1230 180,1140 60,960')); g('L', m('90,850! 260,840 330,900! 240,1040 130,960')); g('P', m('360,910! 430,960 430,1080! 300,1050')); g('K', m('260,1070! 410,1110 340,1190 210,1130')) } g('B', B('716,560 750,520 784,560 800,760 780,1040 750,1130 720,1040 700,760')); cuts('710,700 750,716 790,700', '706,840 750,856 794,840', '720,960 750,974 780,960'); ink(O('740,530 690,380 600,320'), 11); ink(O('760,530 810,380 900,320'), 11)
+  fan(750, 740, [0, 520, 1400], [16, 16], ['KM', 'MK'], 11.25)
+  // a wing: the same outline three times, smaller towards the root, and veins that run out from the root
+  const root = [775, 700], small = (sh, k) => sh.map(([o, ...v]) => [o, ...v.map((q, i) => root[i % 2] + (q - root[i % 2]) * k)])
+  const wing = (sh, cs, veins, k1, k2, spot) => { const two = (c, s, w = IN) => both(c, s, w)
+    bold(() => { two(cs[0], sh); for (const f of [0, 1]) { const S = s => f ? F(s, 750) : s, at1 = (a, k) => { const d = hit(sh, ...root, a) * k; return pol(...root, d, a) }, X = p => f ? [1500 - p[0], p[1]] : p
+      within(S(sh), () => { const all = [veins[0] - 40, ...veins, veins.at(-1) + 40]; for (let i = 0; i + 1 < all.length; i++) r(cs[0][0], P([X(root), X(pol(...root, 1500, all[i])), X(pol(...root, 1500, all[i + 1]))]), IN) })
+      within(S(small(sh, k1)), () => { const all = [veins[0] - 40, ...veins, veins.at(-1) + 40]; for (let i = 0; i + 1 < all.length; i++) r(cs[1][i % cs[1].length], P([X(root), X(pol(...root, 1500, all[i])), X(pol(...root, 1500, all[i + 1]))]), IN) })
+      ink(S(small(sh, k1)), IN); r(cs[2], S(small(sh, k2)), IN); ink(S(sh), IN)
+      for (const [a, q] of spot) r(cs[3], E(...X(at1(a, (1 + k1) / 2)), q), IN) } }, 5) }
+  wing(D('M775 700 C900 690 1090 690 1200 760 C1310 840 1300 990 1200 1090 C1130 1160 1020 1250 930 1230 C850 1190 800 960 775 700Z'), ['R', 'OYO', 'P', 'S'], [22, 38, 54], .76, .4, [[16, 23], [30, 24], [46, 24], [62, 24]])
+  wing(D('M775 700 C800 560 960 330 1190 230 C1290 190 1380 200 1384 280 C1390 440 1330 600 1210 690 C1110 760 920 760 775 700Z'), ['U', 'LPLP', 'K', 'Y'], [-36, -22, -8], .78, .4, [[-41, 24], [-29, 25], [-15, 25]])
+  // body and feelers
+  for (const f of [1, -1]) { ink(D(`M${750 + f * 14} 560 C${750 + f * 30} 440 ${750 + f * 90} 330 ${750 + f * 180} 290`), 10); dot(750 + f * 186, 288, 17) }
+  bold(() => { cut('B', D('M750 700 C796 740 800 900 750 1090 C700 900 704 740 750 700Z'), () => { for (const y of [800, 880, 960]) lead(`690,${y - 8} 750,${y + 8} 810,${y - 8}`) }); r('O', E(750, 690, 50, 78), IN); r('R', E(750, 586, 44, 42), IN) }, 5)
+  border('GY', 5, 72, 'R')
 }),
 scene('glasskeltic', 'Celtic Knot Window', () => {
-  bg('G', W); each(4, i => at('c', [0, 1500, 1500, 0][i], [0, 0, 1500, 1500][i], 1, i * 90, () => { g('Y', SEC(0, 0, 0, 230, 0, 90)); g('R', SEC(0, 0, 0, 120, 0, 90)) })); g('U', E(750, 750, 660)); const loop = k => { const p = Array.from({ length: 73 }, (_, i) => { const t = i / 72 * Math.PI * 2, q = 400 + 170 * Math.cos(3 * t + k * Math.PI); return [750 + q * Math.cos(t), 750 + q * Math.sin(t)] }); return p }; each(2, k => { const p = loop(k); each(6, s2 => { const a = s2 * 12, seg = p.slice(a, a + 13), off = (o) => seg.map(([x, y], i) => { const n = p[Math.min(72, a + i + 1)], b = p[Math.max(0, a + i - 1)], dx = n[0] - b[0], dy = n[1] - b[1], l = Math.hypot(dx, dy); return [x - dy / l * o, y + dx / l * o] }); g(k ? 'O' : 'Y', P([...off(38), ...off(-38).reverse()])) }) }); g('R', E(750, 750, 150)); each(3, i => g('M', PET(750, 750, i * 120 - 90, 10, 140, 90))); each(6, i => g('K', E(...pol(750, 750, 400, i * 60 + 0), 44)))
+  // A band is a closed way of arcs: at(u, o) is its point u (0 to 1), o units beside the middle line. Bands lie over and under in turn.
+  const RAD = Math.PI / 180, weave = (ways, w, cs, lw) => {
+    const M = 720, dirOf = (f, u) => { const a = f(u - .0004, 0), b = f(u + .0004, 0), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }, X = ways.map(() => [])
+    const P0 = ways.map(f => Array.from({ length: M + 1 }, (_, i) => f(i / M, 0)))
+    ways.forEach((f, A) => ways.forEach((e, D) => { if (D < A) return; for (let i = 0; i < M; i++) for (let j = A === D ? i + 3 : 0; j < M; j++) { if (A === D && i + M - j < 3) continue; const a = P0[A][i], b = P0[A][i + 1], p = P0[D][j], q = P0[D][j + 1]; if (Math.abs(a[0] - p[0]) > 14 || Math.abs(a[1] - p[1]) > 14) continue; const n = (b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0]); if (Math.abs(n) < 1e-9) continue; const s = ((p[0] - a[0]) * (q[1] - p[1]) - (p[1] - a[1]) * (q[0] - p[0])) / n, t = ((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / n; if (s < 0 || s >= 1 || t < 0 || t >= 1) continue; const c = { a: [A, (i + s) / M], b: [D, (j + t) / M] }; X[A].push({ u: c.a[1], c, me: 'a' }); X[D].push({ u: c.b[1], c, me: 'b' }) } }))
+    // along every band the crossings alternate; the first band sets the turn, the others follow it
+    const todo = [0]; const done = new Set(); X.forEach(l => l.sort((p, q) => p.u - q.u)); X[0][0].c.top = X[0][0].me
+    while (todo.length) { const A = todo.shift(); if (done.has(A)) continue; done.add(A); const l = X[A], k0 = l.findIndex(x => x.c.top), up = l[k0].c.top === l[k0].me; l.forEach((x, k) => { const over = ((k - k0) % 2 === 0) === up; x.c.top = over ? x.me : x.me === 'a' ? 'b' : 'a'; todo.push(x.c.a[0], x.c.b[0]) }) }
+    // each piece runs from one crossing where it dives to the next; its ends are cut along the edge of the band above
+    const C = p => Object.assign([...p], { corner: true }), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+    ways.forEach((f, A) => { const l = X[A].filter(x => x.c.top !== x.me); l.forEach((x, i) => {
+      const y = l[(i + 1) % l.length], u0 = x.u, u1 = y.u + (y.u <= x.u ? 1 : 0), F1 = (u, o) => f(((u % 1) + 1) % 1, o)
+      const other = z => { const [B1, v] = z.me === 'a' ? z.c.b : z.c.a; return { e: (t, o) => ways[B1](((t % 1) + 1) % 1, o), v, w: w[B1] } }
+      const near = (o, p, off) => { let best = o.v, h = .13; for (let r1 = 0; r1 < 6; r1++) { let m = 1e9, at1 = best; for (let k = -36; k <= 36; k++) { const t = best + h * k / 36, q = dist(o.e(t, off), p); if (q < m) { m = q; at1 = t } } best = at1; h /= 8 } return best }
+      const cutAt = (z, from, to, off) => { const o = other(z); let p = from, q = to; for (let k = 1; k < 90; k++) { const m = from + (to - from) * k / 90; if (dist(F1(m, off), o.e(near(o, F1(m, off), 0), 0)) >= o.w) { q = m; break } p = m } for (let k = 0; k < 24; k++) { const m = (p + q) / 2, t = near(o, F1(m, off), 0); dist(F1(m, off), o.e(t, 0)) < o.w ? p = m : q = m } return q }
+      const L0 = cutAt(x, u0, u0 + (u1 - u0) * .8, w[A]), R0 = cutAt(x, u0, u0 + (u1 - u0) * .8, -w[A]), L1 = cutAt(y, u1, u1 - (u1 - u0) * .8, w[A]), R1 = cutAt(y, u1, u1 - (u1 - u0) * .8, -w[A])
+      const run = (a, b, off) => { const ks = (f.corners || []).flatMap(k => [k, k + 1]).filter(k => k > a + .002 && k < b - .002), out = []; let from = a; for (const to of [...ks, b]) { let len = 0; for (let k = 0; k < 30; k++) len += dist(F1(from + (to - from) * k / 30, off), F1(from + (to - from) * (k + 1) / 30, off)); const n = Math.max(1, Math.round(len / 34)); for (let k = 0; k <= n; k++) { const p = F1(Math.min(to - (k === n && to !== b ? 1e-7 : 0), from + (to - from) * k / n), off); k === 0 && from !== a || out.push(k === n || k === 0 ? C(p) : p) } from = to } return out }
+      const hem = (z, p, q) => { const o = other(z), s = dist(o.e(near(o, p, o.w), o.w), p) < dist(o.e(near(o, p, -o.w), -o.w), p) ? 1 : -1, a = near(o, p, s * o.w), b = near(o, q, s * o.w); return [1, 2].map(k => o.e(a + (b - a) * k / 3, s * o.w)) }
+      const left = run(L0, L1, w[A]), right = run(R0, R1, -w[A]).reverse(); r(cs[A][i % cs[A].length], B([...left, ...hem(y, left.at(-1), right[0]), ...right, ...hem(x, right.at(-1), left[0])]), lw) }) })
+  }
+  const corner = (k, a) => at('corner', 750, 750, 1, a, () => { g(k ? 'U' : 'G', P([[0, 0], [0, -760], [-760, -760], [-760, 0]])); ink(L([[-400, -400], [-760, -760]]), W); ink(L([[-560, -630], [-360, -760]]), W); ink(L([[-630, -560], [-760, -360]]), W); bold(() => { g('Y', E(-630, -630, 96)); each(4, k => ink(L([pol(-630, -630, 50, k * 90), pol(-630, -630, 96, k * 90)]), W)); g('R', E(-630, -630, 50)) }, 2) })
+  each(4, i => corner(i % 2, i * 90))
+  bold(() => g('S', E(750, 750, 706)), 5)
+  each(16, i => g('M', P([...Array.from({ length: 13 }, (_, k) => pol(750, 750, 598 + 57 * Math.sin(k * Math.PI / 12), (i + k / 12) * 22.5)), ...Array.from({ length: 11 }, (_, k) => pol(750, 750, 598 - 57 * Math.sin((k + 1) * Math.PI / 12), (i + 1 - (k + 1) / 12) * 22.5))])))
+  const wave = f0 => (u, o) => { const n = 8, pt = t => pol(750, 750, 598 + 57 * Math.sin((n * t + f0) * 2 * Math.PI), t * 360), p = pt(u), a = pt(u - 1e-4), b = pt(u + 1e-4), l = dist2(a, b); return [p[0] - (b[1] - a[1]) / l * o, p[1] + (b[0] - a[0]) / l * o] }
+  function dist2(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]) }
+  weave([wave(.005), wave(.505)], [25, 25], ['UK', 'KU'], 12); ink(E(750, 750, 706), 14)
+  bold(() => g('K', E(750, 750, 490)), 4); each(3, i => { ink(L([[750, 750], pol(750, 750, 126, 90 + i * 120)]), W); ink(L([pol(750, 750, 318, 90 + i * 120), pol(750, 750, 490, 90 + i * 120)]), W) })
+  // the triquetra: three half circles from point to point, and a ring laced through them
+  const C0 = 270, R = 374, tri = (u, o) => { const k = Math.min(2, Math.floor(u * 3)), t = u * 3 - k, q = R + o, s = C0 / 2 + Math.sqrt(q * q - .75 * C0 * C0), a0 = Math.atan2(s / 2 - C0, s * Math.sqrt(3) / 2) / RAD, a = a0 - t * (180 + 2 * a0), c = pol(750, 750, C0, 90 + 120 * k); return pol(...c, q, a + 120 * k) }
+  tri.corners = [0, 1 / 3, 2 / 3]
+  weave([tri, (u, o) => pol(750, 750, 316 + o, u * 360)], [28, 28], ['ROP', 'Y'], 12)
+  bold(() => each(3, i => g('GMS'[i], SEC(750, 750, 0, 54, i * 120 - 30, i * 120 + 90), IN)), 3)
 }),
 ]
