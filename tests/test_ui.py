@@ -762,7 +762,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         elif name == "first": pass
         elif name == "finished": a.jump("rocket", "numbers")
         elif name == "editor": a.jump("turtle", "numbers")
-        elif name == "start-over": a.jump("turtle", "numbers"); a.press("clear")
+        elif name == "start-over": a.jump("turtle", "numbers"); a.press("clear"); self.assertTrue(a.has("question"))
         elif name == "window": a.view.resize(540, 720); QTest.qWait(200)
         elif name != "library": a.jump(*name.rsplit("-", 1))
         QTest.qWait(200); a.shot(name + ".png")
