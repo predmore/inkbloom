@@ -36,7 +36,7 @@ process, no network, no idle timers, no animation.
   with your name takes the place of the colors.
 - **Pen only**, for a hand that rests on the picture: a button below it. When on, only the pen colors; fingers and palms do
   nothing on the picture and still work every button. A finger's tap there is answered in the status line. Off at first, and kept for each person.
-- **Undo, Redo, Start over**: 200 steps, kept across restarts. Start over can be undone too.
+- **Undo, Redo, Start over**: 200 steps, kept across restarts. Start over stands at the left, away from a resting right hand, asks first, and can be undone too.
 - **Autosave after every tap**, separately for each person, drawing and mode.
 - **Fits its window**: full screen, on its side, or in an AppLoad window. The picture gets the room; type and controls
   stay readable and large enough for a finger.

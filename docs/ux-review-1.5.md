@@ -26,6 +26,7 @@ was 100 px wide on a screen of 1620.
 | Whose picture is it? | Everyone has a medal, a color with their first letter. The list of people is a wall with the latest picture of each; an empty frame waits for the next person. Where a picture has no room it is a list of names, as before. |
 | What does a finished picture get? | By numbers nothing is left to pick, so the plaque takes the place of the palette: a seal, who colored it in how many colors, and a way to another picture. In free color one may always go on, so the palette stays and the seal stands above it. |
 | Fourteen colors and an eraser | Two rows of seven, edge to edge with the picture. The eraser is no color and stands apart. A picked color has a black ring with white between, which holds on black and on white too. By numbers a color with nothing left has a check. Fewer colors take the room of two rows, so the picture does not move when the mode changes. |
+| Start over | Stands at the left end of the row below the picture, because the wrist of a right hand rests at the right (found by a reader on a real tablet). It asks first, in a card on the picture. Cancel is the black one and on the side of the wrist; a tap beside the two answers does nothing, and every other control takes the question away. On its side the controls all stand right of the picture; there it is the leftmost of its row. |
 | Picks | Three pictures of a set instead of one, to show a mood and not a drawing. |
 | An empty list | Says how it fills and leads to all pictures, without filters that have nothing to filter. |
 
