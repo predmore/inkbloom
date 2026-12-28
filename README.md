@@ -2,7 +2,7 @@
 
 An offline tap-to-fill coloring book for the reMarkable Paper Pro. It runs in
 [AppLoad](https://github.com/asivery/rm-appload) (a xovi extension) and is plain QML and JavaScript: no helper
-process, no network, no idle timers, no animation.
+process, no network, no idle timers, no animation. It opens at once and fills in what takes longer: [the start](#the-start).
 
 | Library | A category | Coloring by numbers | Free color |
 |---|---|---|---|
@@ -120,7 +120,8 @@ The drawings are built in parallel, and one that has not changed is not built ag
   they are (`tests/areas.json`); no two drawings share more than a third of their shapes. `tools/similar.py` compares how all drawings look, pair by pair.
 - `tests/test_ui.py`: the packaged `resources.rcc`, driven with mouse and touch events and checked by pixels: restarts
   and a kill right after a tap, Pen only with a pen, fingers and a resting hand, two people, the change from 1.3, damaged files, all ways to find a picture, typing a name, the
-  geometry of every screen in ten window sizes, no redraw while idle, bounded memory. For each of the 521 drawings it
+  geometry of every screen in ten window sizes, no redraw while idle, bounded memory, and the start: taps, closing, hiding and
+  resizing at every moment of it. For each of the 521 drawings it
   finds every enclosed white shape in the picture as drawn, checks that each is exactly one area, and finishes the
   drawing by numbers with one tap per area.
 - `tools/fonts.py` (only to change them) makes the two typefaces in `ui/fonts`, cut to Latin letters.
@@ -142,6 +143,30 @@ The reasons for the look: [docs/ux-review-1.5.md](docs/ux-review-1.5.md), for th
 
 Titles are set in a cut of [Young Serif](https://github.com/noirblancrouge/YoungSerif), everything else in one of
 [Source Sans](https://github.com/adobe-fonts/source-sans), both under the [SIL Open Font License](ui/fonts/OFL.txt).
+
+## The start
+
+AppLoad's window stands still until `main.qml` is read and built, so that does as little as it can. In order:
+
+1. The list of people is read, and the bar of the first screen is built: name, Switch, Close. That is the first frame.
+2. The catalog and the active person's index are read. A lost index is put together again from their drawings, a hundred at a time.
+3. The first screen is built between frames and shown in one piece, with empty frames where pictures go. Everything answers.
+4. Blank pictures are read on another thread, colored ones painted one at a time. They all appear together, because on paper each change is a flash.
+5. What a first start has to write is written. After that nothing runs, not even a timer.
+
+So the screen changes three times: the bar, the rest, the pictures. A tap at any moment first reads what is still missing of 2, then
+does what it says. The other screens are files of their own, read when they are opened, and fill their pictures as in 4.
+
+`.deps/venv/bin/python tools/startup.py [FOLDER ...]` measures it, and compares builds. On a PC, medians in milliseconds from the tap on
+the icon. Cold is the first opening after AppLoad has started or read its list again, when Qt compiles the files and keeps the
+result on disk; warm is any later one. Five covers are colored, or all twenty:
+
+| | first frame, 1.5.1 | now | every button, 1.5.1 | now | every picture, 1.5.1 | now | longest wait for an answer, 1.5.1 | now |
+|---|---|---|---|---|---|---|---|---|
+| cold, five | 540 | 203 | 540 | 409 | 663 | 512 | 115 | 103 |
+| warm, five | 110 | 18 | 110 | 65 | 231 | 163 | 114 | 24 |
+| cold, twenty | 570 | 206 | 570 | 386 | 992 | 726 | 416 | 77 |
+| warm, twenty | 147 | 18 | 147 | 66 | 566 | 407 | 415 | 28 |
 
 ## AppLoad conventions used
 

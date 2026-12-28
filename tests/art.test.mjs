@@ -49,3 +49,7 @@ test('released drawings never change their areas: saves refer to them', () => {
   const was = read('areas.json')
   for (const [id, sum] of Object.entries(was)) { const a = DRAWINGS.find(d => d.id === id); assert.ok(a, id + ' is gone'); assert.equal(areasOf(a), sum, id + ': its areas or colors changed') }
 })
+
+test('no path has a curve that ends where it began: a canvas that reads the path shows a speck there', () => {
+  for (const a of DRAWINGS) for (const r of a.regions.concat(a.inks)) for (const d of [r.d, r.clip || '']) assert.doesNotMatch(d, /(?:^| )(\S+ \S+) C \S+ \S+ \S+ \S+ \1(?: |$)/, `${a.id} ${r.id || 'ink'}`)
+})

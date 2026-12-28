@@ -319,6 +319,9 @@ function pack(art) {
   }
   return { ...art, regions: art.regions.map((r, i) => first.get(r.d) === i ? r : { ...r, d: [first.get(r.d)] }), inks: art.inks.map(k => ({ ...k, d: refer(k.d) })) }
 }
+// A curve that ends where it began, left over from joining outlines, is a speck a pixel wide. It never was on the screen,
+// because a canvas told to draw it does nothing; one that reads the path as a text (Geo.trace) would show it.
+const still = d => d.replace(/(?<!\S)(\S+ \S+)(?: C \S+ \S+ \S+ \S+ \1(?= |$))+/g, '$1')
 const root = new URL('..', import.meta.url), here = p => new URL(p, root)
 const source = ['tools/build-art.mjs', 'ui/Geo.js'].map(f => fs.readFileSync(here(f), 'utf8')).join('')
 const stamp = d => crypto.createHash('sha1').update(source).update(JSON.stringify([d.id, d.key, !!d.modern, d.items])).digest('hex')
@@ -330,6 +333,7 @@ if (!isMainThread) {
     const d = all.get(id)
     try {
       const { art, dropped, slivers } = build(d)
+      for (const r of art.regions.concat(art.inks)) { r.d = still(r.d); if (r.clip) r.clip = still(r.clip) }
       const packed = JSON.stringify(pack(art)); if (JSON.stringify(G.unpack(JSON.parse(packed))) !== JSON.stringify(art)) throw Error(id + ': does not come back from its file')
       fs.writeFileSync(here(`${OUT}/art/${id}.ini`), '[a]\nt=' + JSON.stringify(packed) + '\n')
       parentPort.postMessage({ id, meta: { stamp: stamp(d), n: art.regions.length, dropped, slivers, px: art.regions.concat(art.inks).reduce((s, r) => s + r.box[2] * r.box[3], 0) / S / S, least: Math.min(...art.regions.map(r => r.labels[0][2])) } })

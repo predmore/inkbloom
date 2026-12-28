@@ -115,7 +115,7 @@ Item {
                 id: sheet
                 width: page.grid.size; height: width
                 Picture { id: pic; objectName: "thumb"; anchors.fill: parent; u: page.u; store: page.store; art: card.modelData }
-                Bar { visible: pic.colored; attached: true; u: page.u; parts: Logic.spectrum(pic.fills); total: card.drawing.areas; width: parent.width; y: parent.height; height: page.strip }
+                Bar { visible: pic.colored; attached: true; u: page.u; parts: Logic.spectrum(pic.seen); total: card.drawing.areas; width: parent.width; y: parent.height; height: page.strip }
                 Rectangle { visible: area.pressed; anchors.fill: parent; color: "transparent"; border.color: "black"; border.width: 12 * page.u }
             }
             Label { objectName: "title-" + card.modelData; u: page.u; size: 29; serif: true; text: card.drawing.title; horizontalAlignment: Text.AlignLeft; y: card.words + 2 * page.u; height: 42 * page.u; width: heart.x - 6 * page.u; elide: Text.ElideRight }
