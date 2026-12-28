@@ -758,32 +758,28 @@ scene('balloonmoon', 'Balloon to the Moon', () => {
   })
 }),
 scene('nebula', 'Birth of a Nebula', () => {
-  bg('U'); const X = 700, Y = 836
-  // a stream of gas along `way` ([x, y, width]), billows on its outer side; f 1: it turns against the clock, -1: with it
-  const stream = (way, f) => {
-    const at3 = t => { const i = Math.min(way.length - 2, Math.floor(t)), u = t - i, g = k => way[Math.max(0, Math.min(way.length - 1, k))], h = d => { const [a, b, c, e] = [g(i - 1)[d], g(i)[d], g(i + 1)[d], g(i + 2)[d]]; return .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u * u + (3 * b - a - 3 * c + e) * u * u * u) }; return [h(0), h(1), Math.max(8, h(2))] }
-    const N = way.length - 1, on = (t, u) => { const [x, y, w] = at3(t), a = at3(Math.max(0, t - .05)), b = at3(Math.min(N, t + .05)), l = f * Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x - (b[1] - a[1]) / l * u * w / 2, y + (b[0] - a[0]) / l * u * w / 2] } // u 1: outside, -1: inside
-    const run = (u, a, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => on(a + (b - a) * i / n, u))
-    // a layer: billows of different size along its outer edge from 0 to b, smooth inside; it thins out to a point at b
-    const layer = (u, b, sizes, h = .34) => { const e = t => { const q = Math.min(1, (b - t) / 2.6); return -1 + (u + 1) * q * (2 - q) }, out = []; let t = 0, i = 0; while (t < b - sizes[i % sizes.length] * .7) { out.push(on(t, e(t))); t += sizes[i++ % sizes.length] } out.push(on(b, -1)); const back = run(-1, 0, b, 60); return f > 0 ? [...PUFF(out.reverse(), h, false), ['L', ...back[0]], ...O(back).slice(1), ['Z']] : [...PUFF(out, h, false), ...O(back.reverse()).slice(1), ['Z']] }
-    return { N, on, layer, flow: (u, a, b) => ink(O(run(u, a, b, 8)), 4) }
+  // a butterfly nebula: the newborn star in the middle blows its cloud out into two wings, layer over layer
+  bg('U'); const X = 750, Y = 750, TURN = -20
+  stars([[90, 110, 1], [470, 120, .8], [760, 130, 1.1], [820, 1380, 1], [1420, 1010, .8], [330, 1390, .9], [1410, 1410, .9], [780, 330, .8]], 'S', 42)
+  for (const [x, y] of [[270, 60], [610, 60], [600, 260], [900, 60], [60, 400], [60, 760], [980, 1450], [1230, 1450], [560, 1440], [1450, 1180], [900, 1240], [660, 1270], [110, 1420]]) dot(x, y, 7)
+  // a wing: the distance of its edge from the star for a row of directions; q shrinks it to a layer nearer the star
+  const wing = (side, q, h, list) => PUFF([[X, Y], ...list.map(([a, d]) => pol(X, Y, d * q, a + TURN + (side < 0 ? 180 : 0)))].map((p, i, l) => Object.assign(p, { low: i === 0 || i === l.length - 1 })), h)
+  const right = [[-54, 180], [-50, 340], [-44, 500], [-34, 620], [-21, 690], [-7, 660], [6, 700], [19, 680], [31, 640], [42, 530], [50, 350], [54, 180]], left = [[-54, 180], [-51, 330], [-45, 480], [-35, 590], [-23, 680], [-10, 700], [4, 650], [17, 690], [30, 650], [41, 540], [49, 360], [54, 180]]
+  for (const [s, l] of [[1, right], [-1, left]]) {
+    bold(() => r('L', wing(s, 1, .36, l)), 6)
+    const turn = l.map(([a, d], i) => [a * .92, d * [1, .97, 1.04, .98][i % 4]])
+    pen(6, () => { r('K', wing(s, .82, .33, turn)); r('P', wing(s, .645, .31, l)); r('R', wing(s, .475, .29, turn)) })
+    // the inmost layer is lit: rays part it into panes
+    const core = wing(s, .31, .24, l); r('O', core); within(core, () => { for (const a of [-40, -13, 13, 40]) r('Y', SEC(X, Y, 0, 420, a - 7 + TURN + (s < 0 ? 180 : 0), a + 7 + TURN + (s < 0 ? 180 : 0)), 5) }); ink(core, 6)
   }
-  pen(4, () => { stars([[110, 130, 1.4], [420, 90, .8], [760, 80, 1.1], [90, 400, .7], [90, 1400, 1.1], [1130, 1410, 1.3]], 'S', 40) }); for (const [x, y] of [[250, 60], [250, 250], [590, 180], [930, 60], [60, 270], [60, 540], [1010, 1450], [60, 1240], [230, 1450], [1260, 1460]]) dot(x, y, 7)
-  // the light of the newborn star
-  r('Y', E(X, Y, 326)); pen(5, () => each(12, i => r('S', P([pol(X, Y, 100, i * 30 - 97.5), pol(X, Y, 326, i * 30 - 97.5), pol(X, Y, 326, i * 30 - 82.5), pol(X, Y, 100, i * 30 - 82.5)]))))
-  r('O', E(X, Y, 150)); r('Y', E(X, Y, 108)); bold(() => { r('O', TWINK(X, Y, 130, .3, 45)); r('S', TWINK(X, Y, 214, .22, 0)) }, 3); r('Y', E(X, Y, 32))
-  r('U', P('712,582 660,520 800,380 1510,60 1510,1300 1120,900 1000,660 850,590'))
-  // a smaller stream that rises from the other corner and curls the other way
-  { const s = stream([[1660, 1500, 270], [1440, 1270, 252], [1270, 1070, 236], [1180, 870, 208], [1186, 680, 170], [1290, 554, 134], [1420, 566, 108], [1484, 680, 90], [1430, 794, 70], [1316, 810, 24]], -1), body = s.layer(1, s.N, [.6, .8, .5, .7], .34)
-    bold(() => r('P', body), 5); within(body, () => pen(5, () => { r('L', s.layer(.3, s.N - .5, [.5, .7, .6, .8], .28)); r('M', s.layer(-.35, s.N - 1.2, [.7, .5, .6], .22)) })); ink(body, 6); pen(5, () => { star(1424, 1000, 42, 'S'); star(1336, 690, 34, 'Y') }) }
-  // the great stream: it comes in from the corner, sweeps once round the star and runs out above it
-  const s = stream([[1640, -20, 330], [1420, 90, 310], [1190, 176, 286], [960, 270, 262], [730, 366, 256], [500, 476, 262], [320, 650, 268], [252, 876, 272], [366, 1110, 270], [630, 1236, 258], [896, 1190, 240], [1070, 1026, 208], [1098, 810, 168], [990, 640, 124], [838, 566, 80], [700, 560, 20]], 1), N = s.N
-  const body = s.layer(1, N, [.8, .56, .9, .66, .5, .84, .6, .96, .56, .78], .36)
-  bold(() => r('L', body), 6)
-  within(body, () => pen(5, () => { r('K', s.layer(.42, N - .5, [.6, .84, .5, .76, .92, .58], .3)); r('P', s.layer(-.1, N - 1, [.72, .5, .84, .6, .48], .26)); r('R', s.layer(-.55, N - 1.7, [.5, .7, .6, .84], .2))
-    for (const q of [[-.8, 1.2, 3.4], [-.78, 5, 7.6], [-.8, 8.6, 10.4]]) s.flow(...q) })); ink(body, 6)
-  // stars that were born before it, large and small, along the stream
-  pen(5, () => { r('S', TWINK(282, 436, 46, .28)); r('S', TWINK(612, 1372, 58, .26)); [[716, 206, 38, 5], [1184, 1052, 34, 20], [160, 1096, 46, -12], [90, 800, 24, 10], [1120, 140, 28, 30], [930, 1310, 30, 8]].forEach(q => chub(q[0], q[1], q[2], 'Y', q[3])) })
+  // small stars that shine through the cloud, each in the middle of its layer
+  const edge = (l, a) => { let i = 1; while (i < l.length - 1 && l[i][0] < a) i++; const u = (a - l[i - 1][0]) / (l[i][0] - l[i - 1][0]); return l[i - 1][1] + (l[i][1] - l[i - 1][1]) * u }
+  pen(5, () => { for (const [s, k, a, q, c] of [[1, .955, -16, 34, 'Y'], [1, .95, 22, 32, 'S'], [1, .78, 4, 30, 'Y'], [1, .6, 20, 25, 'S'], [-1, .955, -4, 34, 'Y'], [-1, .95, 34, 30, 'S'], [-1, .735, 12, 28, 'Y'], [-1, .6, -12, 25, 'S']]) { const [x, y] = pol(X, Y, edge(s > 0 ? right : left, a) * k + 16, a + TURN + (s < 0 ? 180 : 0)); chub(x, y, q, c, a) } })
+  // two planets keep watch in the empty corners
+  bold(() => { r('M', E(250, 300, 92)); at('ringed', 1190, 1240, 1, -18, () => { r('S', E(0, 0, 196, 62)); r('U', E(0, 0, 146, 38)); r('O', E(0, 0, 100)); within(E(0, 0, 100), () => { r('Y', B('-120,-46! -40,-34 40,-50 120,-40! 120,-8! 30,-16 -40,-2 -120,-12!')) }); ink(E(0, 0, 100)); const front = [['M', -196, 0], ...O('-196,0 -170,34 -90,56 0,62 90,56 170,34 196,0').slice(1), ...O('196,0 146,0 110,26 50,37 0,38 -50,37 -110,26 -146,0 -196,0').slice(1), ['Z']]; r('S', front) }) }, 4)
+  ink(O('192,262 214,238 246,228'), 5); ink(E(276, 330, 18, 14), 5); ink(E(222, 348, 11), 5)
+  // the star: a round glow, long rays, a bright heart
+  bold(() => r('Y', E(X, Y, 150)), 4); bold(() => { r('O', TWINK(X, Y, 134, .3, 45)); r('S', TWINK(X, Y, 262, .12, 0)) }, 4); r('Y', E(X, Y, 34))
 }),
 scene('alienpicnic', 'Picnic on Another World', () => {
   bg('U'); world(215, 215, 112, { base: 'O', bands: [['Y', -.42], ['O', -.06]], rings: [['S', 1.8, 1.32]], flat: .3, a: -16, edge: 4 }); pen(4, () => stars([[90, 430, 1], [1010, 80, .9], [560, 90, .8]], 'S', 40)); for (const [x, y] of [[430, 100], [60, 60], [430, 330], [860, 130], [1440, 80], [1110, 200], [1440, 420], [170, 540]]) dot(x, y, 7)
