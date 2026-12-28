@@ -90,7 +90,7 @@ test('the palette has fourteen distinct colours; non-black fills contrast with i
 test('the palette follows the check on a real Paper Pro: the values, and colors that looked alike now lie apart', () => {
   const hex = Object.fromEntries(L.PALETTE.map(c => [c.id, c.hex]))
   eq(L.PALETTE.map(c => c.id), ['red', 'orange', 'yellow', 'sand', 'brown', 'rose', 'green', 'mint', 'sky', 'blue', 'lilac', 'grey', 'black', 'white'])   // saves hold these ids
-  eq([hex.red, hex.rose, hex.green, hex.mint, hex.sky, hex.grey], ['#ff0000', '#ff8dd6', '#65ae00', '#a1ffcb', '#009aff', '#667489'])
+  eq([hex.red, hex.rose, hex.green, hex.mint, hex.sky, hex.grey], ['#ff0000', '#ff8dd6', '#00be00', '#a1ffcb', '#009aff', '#667489'])
   const old = { red: '#ff0000', rose: '#ff369c', green: '#00be00', mint: '#65ffc0', sky: '#00cfff', grey: '#969696', sand: '#ffd473' }
   const lab = h => { // OKLab, times 100
     const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)

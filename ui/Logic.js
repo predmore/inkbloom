@@ -10,7 +10,7 @@ var PALETTE = [
     { id: "sand",   name: "Sand",   hex: "#ffd473" },
     { id: "brown",  name: "Brown",  hex: "#a35212" },
     { id: "rose",   name: "Rose",   hex: "#ff8dd6" },
-    { id: "green",  name: "Green",  hex: "#65ae00" },
+    { id: "green",  name: "Green",  hex: "#00be00" },
     { id: "mint",   name: "Mint",   hex: "#a1ffcb" },
     { id: "sky",    name: "Sky",    hex: "#009aff" },
     { id: "blue",   name: "Blue",   hex: "#0057ff" },
