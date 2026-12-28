@@ -120,7 +120,8 @@ The drawings are built in parallel, and one that has not changed is not built ag
   they are (`tests/areas.json`); no two drawings share more than a third of their shapes. `tools/similar.py` compares how all drawings look, pair by pair.
 - `tests/test_ui.py`: the packaged `resources.rcc`, driven with mouse and touch events and checked by pixels: restarts
   and a kill right after a tap, Pen only with a pen, fingers and a resting hand, two people, the change from 1.3, damaged files, all ways to find a picture, typing a name, the
-  geometry of every screen in ten window sizes, no redraw while idle, bounded memory. For each of the 521 drawings it
+  geometry of every screen in ten window sizes, no redraw while idle, bounded memory, and the start: taps, closing, hiding and
+  resizing at every moment of it. For each of the 521 drawings it
   finds every enclosed white shape in the picture as drawn, checks that each is exactly one area, and finishes the
   drawing by numbers with one tap per area.
 - `tools/fonts.py` (only to change them) makes the two typefaces in `ui/fonts`, cut to Latin letters.
