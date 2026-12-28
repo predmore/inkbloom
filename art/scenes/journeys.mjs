@@ -260,8 +260,8 @@ scene('biplane', 'Barnstorming Biplane', () => {
     }, 4)
     fuse('R', skin(S), 7)
     // ribs of the body, and a stripe behind the cockpit
-    for (const [x, y, a, b] of [[-560, -53, 43, 29]]) ink(O(Array.from({ length: 9 }, (_, i) => { const t = (-66 + i * 13) * Math.PI / 180; return p(x, y - a * Math.sin(-t), b * Math.cos(t)) })), 5)
-    bold(() => { r('Y', cq([p(-500, -100, 0), p(-570, -168, 0), p(-640, -212, 0), p(-710, -210, 0), p(-748, -160, 0), p(-756, -62, 0), p(-690, -88, 0), p(-600, -92, 0)], 0, 5)); ink(L([p(-684, -208, 0), p(-692, -92, 0)]), 5) }, 4)
+    for (const [x, y, a, b] of []) ink(O(Array.from({ length: 9 }, (_, i) => { const t = (-66 + i * 13) * Math.PI / 180; return p(x, y - a * Math.sin(-t), b * Math.cos(t)) })), 5)
+    bold(() => { r('Y', cq([p(-420, -106, 0), p(-490, -176, 0), p(-560, -222, 0), p(-630, -220, 0), p(-668, -170, 0), p(-676, -72, 0), p(-610, -92, 0), p(-520, -98, 0)], 0, 5)); ink(L([p(-604, -218, 0), p(-612, -98, 0)]), 5) }, 4)
     // a painted band along the side, narrowing with the body
     { const on = (s, a) => p(s[0], s[1] + s[2] * Math.sin(a * Math.PI / 180), s[3] * Math.cos(a * Math.PI / 180)); r('S', cq([...S.slice(0, 7).map(s => on(s, -24)), ...S.slice(0, 7).map(s => on(s, 14)).reverse()], 0, 6, 7, 13)) }
     // cockpit: the opening with its padded rim, the pilot in it, a small windscreen in front
@@ -691,7 +691,7 @@ scene('doubledecker', 'Garden Bus', () => {
         r(c, s([['M', x0 - 4, y0 - 4], ['L', x0 + w + 4, y0 - 4], ['L', x0 + w + 4, y0 + 30], ...[2, 1, 0].map(k => ['C', x0 + w * (k + .9) / 3, y0 + 52, x0 + w * (k + .1) / 3, y0 + 52, x0 + w * k / 3 - (k ? 0 : 4), y0 + 30]), ['Z']]))
         const pot = d => { r('O', P([[fx - 34, fy - 48], [fx + 34, fy - 48], [fx + 24, fy + 12], [fx - 24, fy + 12]])) }
         const bl = (x, y, q, n, k) => { r(k, PUFF(Array.from({ length: n }, (_, i) => pol(x, y, q * .8, i * 360 / n + x % 40)), .5)); dot(x, y, 8) }
-        if (kind === 0) { ink(O([[fx, fy - 40], [fx - 2, fy - 80]]), 6); bl(fx, fy - 90, 43, 7, 'Y'); pot() }
+        if (kind === 0) { ink(O([[fx, fy - 40], [fx - 2, fy - 70]]), 7); at('tu', fx, fy - 88, 1.12, 0, () => r('Y', B('-24,-28! -12,-14 0,-34! 12,-14 24,-28! 26,8 0,24 -26,8'))); pot() }
         if (kind === 1) { r('G', B([[fx - 14, fy - 40, 1], [fx - 44, fy - 58], [fx - 58, fy - 96, 1], [fx - 34, fy - 92], [fx - 20, fy - 78, 1], [fx - 22, fy - 106], [fx, fy - 134, 1], [fx + 22, fy - 106], [fx + 20, fy - 78, 1], [fx + 34, fy - 92], [fx + 58, fy - 96, 1], [fx + 44, fy - 58], [fx + 14, fy - 40, 1]].map(([a, b, k]) => Object.assign([a, b], { corner: !!k })))); pot() }
         if (kind === 2) { for (const [u, v] of [[-26, -78], [28, -84]]) { ink(L([[fx, fy - 40], [fx + u, fy + v]]), 6); at('tu', fx + u, fy + v - 12, 1, u * .4, () => { r('R', B('-24,-28! -12,-14 0,-34! 12,-14 24,-28! 26,8 0,24 -26,8')) }) } pot() }
         if (kind === 3) { ink(O([[fx, fy - 40], [fx + 4, fy - 80]]), 6); bl(fx + 4, fy - 86, 43, 5, 'S'); pot() }
