@@ -34,6 +34,8 @@ process, no network, no idle timers, no animation.
 - **By numbers**: each area takes only its matching color. A wrong tap changes nothing and names the right color.
   The two ways are two pictures of their own; switch between them below the picture. When every number is done, a plaque
   with your name takes the place of the colors.
+- **Pen only**, for a hand that rests on the picture: a button below it. When on, only the pen colors; fingers and palms do
+  nothing on the picture and still work every button. A finger's tap there is answered in the status line. Off at first, and kept for each person.
 - **Undo, Redo, Start over**: 200 steps, kept across restarts. Start over can be undone too.
 - **Autosave after every tap**, separately for each person, drawing and mode.
 - **Fits its window**: full screen, on its side, or in an AppLoad window. The picture gets the room; type and controls
@@ -88,7 +90,7 @@ Everything is in `/home/root/.config/inkbloom`; copy that folder to back it up.
 | File | What it holds |
 |---|---|
 | `inkbloom.ini` | the names of the people and who is coloring |
-| `artists/p1/index.ini` | one person's progress, favorites and last opened drawings |
+| `artists/p1/index.ini` | one person's progress, favorites, last opened drawings and Pen only |
 | `artists/p1/fox.ini` | one drawing of that person: colors and history of both modes |
 
 1.4 has new drawings under the old titles, so colors saved by earlier versions fit no area any more. The people of 1.3 and
@@ -117,8 +119,8 @@ The drawings are built in parallel, and one that has not changed is not built ag
 - `tests/art.test.mjs`, `tests/drawings.test.mjs`: every area of every drawing can be seen and hit; released areas stay as
   they are (`tests/areas.json`); no two drawings share more than a third of their shapes. `tools/similar.py` compares how all drawings look, pair by pair.
 - `tests/test_ui.py`: the packaged `resources.rcc`, driven with mouse and touch events and checked by pixels: restarts
-  and a kill right after a tap, two people, the change from 1.3, damaged files, all ways to find a picture, typing a name, the
-  geometry of every screen in nine window sizes, no redraw while idle, bounded memory. For each of the 521 drawings it
+  and a kill right after a tap, Pen only with a pen, fingers and a resting hand, two people, the change from 1.3, damaged files, all ways to find a picture, typing a name, the
+  geometry of every screen in ten window sizes, no redraw while idle, bounded memory. For each of the 521 drawings it
   finds every enclosed white shape in the picture as drawn, checks that each is exactly one area, and finishes the
   drawing by numbers with one tap per area.
 - `tools/fonts.py` (only to change them) makes the two typefaces in `ui/fonts`, cut to Latin letters.
@@ -150,8 +152,18 @@ Checked against rm-appload `df974a6` (loader source and its frontend-only exampl
 at a fixed path under `/home/root/.config`. Qt 6 opens no packaged file with XMLHttpRequest, so a drawing is read through
 `Settings` as well, from its own file in the package. No code was copied from them.
 
+### Pen and finger
+
+Pen only tells them apart by the kind of event, not by the name of a device. On the tablet a finger or a palm arrives as a
+touch event. The pen never does: AppLoad's own drawing surface (`FBController`) takes touch events as fingers and mouse
+events as the pen. So a `MultiPointTouchArea` that ignores the mouse lies over the picture while Pen only is on. It takes
+all touches, and the pen goes through to the `MouseArea` that colors in either setting. A handler for
+`PointerDevice.Stylus` alone would miss the pen if the tablet's platform plugin, which is not public, reports it as a plain mouse.
+The tests send the pen into Qt where a digitizer's plugin does (`QWindowSystemInterface::handleTabletEvent`), and as a plain mouse too.
+
 ## Limits
 
+- **Pen only is not tested on a tablet yet**, neither the pen's way into the app nor a real palm.
 - **1.5.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
   and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
 - **Colors on the panel**: rose, mint, sky and gray were changed after a look at a real Paper Pro, where the old ones ran

@@ -2,12 +2,13 @@
 taps with mouse and touch events, looks at pixels, and restarts in a new process to check the autosaves.
 Run through ./build.sh test.   python tests/test_ui.py list   names the tests;   python tests/test_ui.py drawings 2/8
 looks at every eighth drawing: each white shape of the line art is one area, and it can be finished by numbers."""
-import json, os, pathlib, re, subprocess, sys, tempfile, time, unittest
+import ctypes, json, os, pathlib, re, subprocess, sys, tempfile, time, unittest
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 os.environ["NUMPY_MADVISE_HUGEPAGE"] = "0"  # numpy asks for huge pages, which can stall for minutes in a container
 from PySide6.QtCore import Q_ARG, QMetaObject, QPoint, QPointF, QResource, QSettings, Qt, QUrl, qInstallMessageHandler
-from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage
+from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QInputDevice, QPointingDevice
+import PySide6, shiboken6
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
@@ -32,6 +33,19 @@ HEX = {"red": "#ff0000", "orange": "#ff7600", "sky": "#009aff", "yellow": "#ffff
 warnings = []
 qInstallMessageHandler(lambda kind, ctx, text: warnings.append(text) if "propagateSizeHints" not in text else None)
 app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+
+
+# The pen, sent in where Qt's own plugins for a digitizer send it (evdevtablet, xcb), so that Qt decides what the app gets to
+# see: a tablet event first and, as nothing takes that, a mouse event that belongs to the stylus. A platform must ask for this
+# second step; "offscreen" does not. Another platform may send a plain mouse instead, as tap() does. Not in PySide's API.
+_gui = ctypes.CDLL(str(pathlib.Path(PySide6.__file__).parent / "Qt/lib/libQt6Gui.so.6"))
+_tablet = getattr(_gui, "_ZN22QWindowSystemInterface17handleTabletEventEP7QWindowPK15QPointingDeviceRK7QPointFS7_6QFlagsIN2Qt11MouseButtonEEdiiddiS8_INS9_16KeyboardModifierEE")
+_xy = ctypes.c_double * 2
+getattr(_gui, "_ZN29QWindowSystemInterfacePrivate11TabletEvent27setPlatformSynthesizesMouseEb")(ctypes.c_bool(False))
+_tablet.restype = ctypes.c_bool
+_tablet.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(_xy), ctypes.POINTER(_xy), ctypes.c_int, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+STYLUS = QPointingDevice("pen", 77, QInputDevice.DeviceType.Stylus, QPointingDevice.PointerType.Pen, QInputDevice.Capability.Position | QInputDevice.Capability.Pressure, 1, 1)
+FINGERS = QTest.createTouchDevice()
 
 
 class App:
@@ -79,10 +93,22 @@ class App:
 
     def tap(self, x, y): QTest.mouseClick(self.view, Qt.LeftButton, Qt.NoModifier, QPoint(round(x), round(y))); self.settle()
 
-    def press(self, name):
-        i = self.find(name)
-        c = i.mapToScene(QPointF(i.width() / 2, i.height() / 2))
-        self.tap(c.x(), c.y())
+    def middle(self, name): i = self.find(name); return i.mapToScene(QPointF(i.width() / 2, i.height() / 2))
+    def press(self, name): c = self.middle(name); self.tap(c.x(), c.y())
+
+    def pen(self, at, down):
+        """The pen touches down or lifts at a point of the window."""
+        g = self.view.mapToGlobal(at)
+        _tablet(shiboken6.getCppPointer(self.view)[0], shiboken6.getCppPointer(STYLUS)[0], _xy(at.x(), at.y()), _xy(g.x(), g.y()), int(down), .5 * down, 0, 0, 0, 0, 0, 0); self.settle()
+    def pen_tap(self, at): self.pen(at, True); self.pen(at, False)
+
+    def fingers(self, **points):
+        """One touch event: fingers(press={0: point}, move={}, release={}, stay=[1])."""
+        e = QTest.touchEvent(self.view, FINGERS)
+        for what in ("press", "move", "release"): [getattr(e, what)(i, q.toPoint(), self.view) for i, q in points.get(what, {}).items()]
+        for i in points.get("stay", ()): e.stationary(i)
+        e.commit(); self.settle()
+    def finger_tap(self, at): self.fingers(press={0: at}); self.fingers(release={0: at})
 
     def home(self):
         for _ in range(5):
@@ -292,6 +318,66 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff"); self.assertEqual(a.pixel("lighthouse", "sky"), "#ffffff")
         QTest.touchEvent(a.view, dev).press(0, p, a.view).commit(); QTest.touchEvent(a.view, dev).release(0, p, a.view).commit(); a.settle()
         self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
+
+    def test_pen_and_finger_both_color_unless_told_otherwise(self):
+        a = self.start(); a.open("lighthouse", "free"); a.press("swatch-red"); self.assertFalse(a.find("pen-only").property("chosen")); self.assertFalse(a.has("palm-rest"))
+        a.pen_tap(a.spot("lighthouse", "sun")); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
+        a.finger_tap(a.spot("lighthouse", "sky")); self.assertEqual(a.pixel("lighthouse", "sky"), HEX["red"])
+
+    def test_pen_only_takes_the_pen_and_no_finger_on_the_picture(self):
+        a = self.start(); a.open("lighthouse", "free"); sun, sky = a.spot("lighthouse", "sun"), a.spot("lighthouse", "sky")
+        a.finger_tap(a.middle("pen-only")); self.assertTrue(a.find("pen-only").property("chosen")); self.assertEqual(a.find("pen-only").property("note"), "On")
+        a.finger_tap(a.middle("swatch-red")); self.assertIn("with the pen", a.status())
+        a.finger_tap(sun); self.assertEqual(self.stored("p1", "lighthouse", "free"), {}); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff"); self.assertIn("Pen only is on", a.status())
+        a.pen_tap(sun); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"]); self.assertNotIn("Pen only", a.status())
+        a.press("undo"); a.tap(sun.x(), sun.y()); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"], "a platform that reports the pen as a plain mouse")
+        # Every button still answers a finger, and the pen.
+        a.finger_tap(a.middle("undo")); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff"); a.finger_tap(a.middle("redo")); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
+        a.finger_tap(a.middle("clear")); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff"); a.finger_tap(a.middle("heart")); self.assertTrue(a.find("heart").property("on"))
+        a.pen_tap(a.middle("swatch-sky")); a.pen_tap(sky); self.assertEqual(a.pixel("lighthouse", "sky"), HEX["sky"])
+        a.finger_tap(a.middle("eraser")); a.finger_tap(sky); self.assertEqual(a.pixel("lighthouse", "sky"), HEX["sky"]); a.pen_tap(sky); self.assertEqual(a.pixel("lighthouse", "sky"), "#ffffff")
+        a.finger_tap(a.middle("mode-numbers")); a.finger_tap(a.middle("swatch-yellow")); a.finger_tap(sun); self.assertEqual(self.stored("p1", "lighthouse", "numbers"), {})
+        a.pen_tap(sun); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["yellow"])
+        a.finger_tap(a.middle("mode-free")); a.finger_tap(a.middle("swatch-red")); a.finger_tap(a.middle("pen-only")); self.assertEqual(a.find("pen-only").property("note"), "Off")
+        a.finger_tap(sun); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
+        a.finger_tap(a.middle("back")); self.assertTrue(a.page())
+
+    def test_pen_only_colors_under_a_resting_hand(self):
+        a = self.start(); a.open("lighthouse", "free"); a.press("swatch-red"); a.press("pen-only"); a.press("swatch-red"); hint = a.status()
+        sun, sky = a.spot("lighthouse", "sun"), a.spot("lighthouse", "sky"); p = a.middle("picture"); rest = {0: p, 1: p + QPointF(150, 60), 2: p + QPointF(90, 200)}
+        a.fingers(press=rest); a.pen_tap(sun); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"], "the hand keeps the pen out")
+        a.fingers(press={3: a.middle("swatch-sky")}, stay=[0, 1, 2]); a.fingers(release={3: a.middle("swatch-sky")}, stay=[0, 1, 2]); a.pen(sky, True)      # a finger of the other hand picks a color
+        a.fingers(release=rest); a.pen(sky, False); self.assertEqual(a.pixel("lighthouse", "sky"), HEX["sky"], "the hand lifts while the pen is down")
+        self.assertEqual(len(self.stored("p1", "lighthouse", "free")), 2); a.press("swatch-red"); self.assertEqual(a.status(), hint)
+        # A hand is no tap: neither several fingers at once, nor a long rest, nor a swipe changes the message.
+        a.fingers(press=rest); a.fingers(release=rest); self.assertEqual(a.status(), hint)
+        a.fingers(press={0: p}); QTest.qWait(600); a.fingers(release={0: p}); self.assertEqual(a.status(), hint)
+        a.fingers(press={0: p}); a.fingers(move={0: sky}); a.fingers(release={0: sky}); self.assertEqual(a.status(), hint)
+        # Nor does a short touch of the hand take the pen's own message away.
+        a.press("mode-numbers"); a.press("swatch-red"); a.settle = lambda: QTest.qWait(10); a.fingers(press={0: p}); a.pen_tap(sun); a.fingers(release={0: p}); a.settle = lambda: QTest.qWait(60); self.assertIn("That area is", a.status()); a.press("mode-free")
+        a.finger_tap(p); self.assertIn("Pen only is on", a.status()); self.assertEqual(len(self.stored("p1", "lighthouse", "free")), 2)
+
+    def test_pen_only_counts_for_a_hand_that_already_rests(self):
+        """The hand is on the picture when the pen turns the setting on."""
+        a = self.start(); a.open("lighthouse", "free"); a.press("swatch-red")
+        for lifts_first in (True, False):
+            with self.subTest(lifts_first=lifts_first):
+                sun, sky = a.spot("lighthouse", "sun"), a.spot("lighthouse", "sky")
+                a.fingers(press={0: sky}); a.pen_tap(a.middle("pen-only")); self.assertTrue(a.find("pen-only").property("chosen"))
+                if lifts_first: a.fingers(release={0: sky}); self.assertEqual(self.stored("p1", "lighthouse", "free"), {}, "the resting hand colors")
+                a.pen_tap(sun); self.assertEqual(set(self.stored("p1", "lighthouse", "free")), {"sun"}, "the resting hand keeps the pen out")
+                if not lifts_first: a.fingers(release={0: sky}); self.assertEqual(set(self.stored("p1", "lighthouse", "free")), {"sun"}, "the resting hand colors")
+                a.finger_tap(sky); self.assertIn("Pen only is on", a.status()); a.press("clear"); a.press("pen-only"); a.press("swatch-red")
+                a.finger_tap(sky); self.assertEqual(set(self.stored("p1", "lighthouse", "free")), {"sky"}); a.press("clear")
+
+    def test_pen_only_belongs_to_a_person_and_is_kept(self):
+        a = self.start(); a.open("koi", "free"); a.press("pen-only"); a.press("swatch-red"); a.pen_tap(a.spot("koi", "water")); a.press("back"); a.press("heart-koi")
+        a = self.restart(); a.open("koi", "free"); self.assertTrue(a.find("pen-only").property("chosen")); a.finger_tap(a.spot("koi", "ripple-1")); self.assertEqual(set(self.stored("p1", "koi", "free")), {"water"})
+        a.add("Kim"); a.open("koi", "free"); self.assertFalse(a.find("pen-only").property("chosen")); a.press("swatch-red"); a.finger_tap(a.spot("koi", "water")); self.assertEqual(a.pixel("koi", "water"), HEX["red"])
+        a.switch("p1"); a.open("koi", "free"); self.assertTrue(a.find("pen-only").property("chosen")); a.press("pen-only")
+        a = self.restart(); a.open("koi", "free"); self.assertFalse(a.find("pen-only").property("chosen"))
+        s = QSettings(str(self.file("p1", "index")), QSettings.IniFormat); s.setValue("pen-only", "maybe"); s.sync(); del s
+        a = self.restart(); a.open("koi", "free"); self.assertFalse(a.find("pen-only").property("chosen"), "a damaged value"); self.assertIn("koi", self.index("p1")["favorites"])
 
     def test_white_is_not_eraser(self):
         a = self.start(); a.open('lighthouse', 'free'); a.press('swatch-white'); a.paint('lighthouse', 'sun')
@@ -539,6 +625,8 @@ os.kill(os.getpid(), signal.SIGKILL)"""
                         self.assertFalse(i.property("truncated"), "cut: " + name)
                         self.assertLessEqual(i.property("contentWidth"), i.width() + 1, "too wide: " + name)
                         self.assertLessEqual(i.property("contentHeight"), i.height() + 1, "too high: " + name)
+        def fits():
+            s = a.find("status"); self.assertLessEqual(s.property("contentHeight"), s.height() + 1, s.property("text")); self.assertLessEqual(s.property("contentWidth"), s.width() + 1, s.property("text"))
         check("home", 9)
         a.press("person"); check("people", 4); a.press("add"); check("name", 26); a.press("key-W")
         for _ in range(15): a.press("key-W")
@@ -549,9 +637,10 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         if a.has("level"): a.press("level"); a.press("state")
         else: a.press("level-2"); a.press("state-0")
         check("filtered", 5); a.press("next"); check("second page", 5)
-        a.jump("fox", "numbers"); check("finished", 6); a.mode("free")
-        a.jump("hummingbird", "free"); check("free", 19); a.mode("numbers"); check("numbers", 14)
-        a.press("swatch-green"); a.paint("hummingbird", "sky"); check("wrong number", 14)  # the longest message
+        a.jump("fox", "numbers"); check("finished", 7); a.mode("free")
+        a.jump("hummingbird", "free"); check("free", 20); a.press("eraser"); fits(); a.press("pen-only"); fits(); a.press("swatch-orange"); check("pen only", 20)
+        a.finger_tap(a.spot("hummingbird", "sky")); self.assertIn("Pen only", a.status()); check("pen only, a finger", 20); a.press("pen-only"); check("pen and finger", 20); a.mode("numbers"); check("numbers", 15); a.press("eraser"); fits()
+        a.press("swatch-green"); a.paint("hummingbird", "sky"); check("wrong number", 15)  # the longest message
         return a
 
     def test_every_title_fits(self):
@@ -584,7 +673,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         def still(where):
             QTest.qWait(300); frames = []; c = a.view.afterRendering.connect(lambda: frames.append(1), Qt.DirectConnection); QTest.qWait(1000); a.view.afterRendering.disconnect(c)
             self.assertEqual(frames, [], "the screen is drawn again while nothing happens: " + where)
-        still("home"); a.category(0); still("drawings"); a.jump("mandala", "numbers"); still("coloring"); a.home(); a.press("person"); a.press("add"); a.type("k"); still("typing a name")
+        still("home"); a.category(0); still("drawings"); a.jump("mandala", "numbers"); still("coloring"); a.press("pen-only"); still("pen only"); a.fingers(press={0: a.middle("picture")}); still("a hand on the picture"); a.fingers(release={0: a.middle("picture")}); a.home(); a.press("person"); a.press("add"); a.type("k"); still("typing a name")
         src = "".join(p.read_text() for p in (ROOT / "ui").glob("*.qml"))
         self.assertEqual(src.count("Timer {"), 2)
         self.assertNotRegex(src, r"(?:repeat|running)\s*:\s*true")
@@ -629,7 +718,7 @@ COLORS = {c: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for c, h in re.findal
 SHOTS = (("lighthouse", "free", 1), ("fox", "free", 1), ("koi", "numbers", .6), ("mandala", "numbers", .45), ("owl", "free", 1), ("turtle", "numbers", .55), ("elephant", "free", 1), ("peacock", "numbers", .7), ("canyon", "free", 1), ("bridge", "numbers", .5), ("windmill", "free", 1), ("butterfly", "free", .4), ("rocket", "numbers", 1), ("castle", "free", .3), ("balloons", "free", .8), ("sunrise", "numbers", 1))
 for _n in ["library", "drawings", "picks", "people", "name", "editor", "window", "first", "finished", "lighthouse-free", "koi-numbers", "owl-free", "castle-free"]:
     setattr(UiTest, "test_shot_" + _n.replace("-", "_"), lambda self, n=_n: self.shot(n))
-SIZES = ((1620, 2160), (2160, 1620), (954, 1696), (1080, 1440), (810, 1080), (540, 720), (540, 645), (720, 540), (400, 533))
+SIZES = ((1620, 2160), (2160, 1620), (954, 1696), (1080, 1440), (810, 1080), (640, 853), (540, 720), (540, 645), (720, 540), (400, 533))
 for _w, _h in SIZES:
     setattr(UiTest, f"test_geometry_{_w}x{_h}", lambda self, w=_w, h=_h: self.geometry(w, h))
 
