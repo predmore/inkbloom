@@ -46,8 +46,8 @@ catches taps up to 24 px beside its number (sizes at full screen).
 
 ## Install
 
-> InkBloom 1.5.0 looks new and keeps everything of 1.4: people, favorites and colored pictures. From 1.0–1.3 people and favorites
-> stay, but **colored pictures start anew**, because 1.4 drew every picture again.
+> InkBloom 1.5.0 looks new and keeps what you have in 1.4: people, favorites and colored pictures, except in 14 drawings that were
+> drawn again since. From 1.0–1.3 people and favorites stay, but **colored pictures start anew**, because 1.4 drew every picture again.
 
 [Download the latest release](https://github.com/predmore/inkbloom/releases/latest). Back up
 the folder `/home/root/.config/inkbloom` before updating. Close InkBloom first.
