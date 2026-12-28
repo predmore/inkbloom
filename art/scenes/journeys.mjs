@@ -229,28 +229,28 @@ scene('steamtrain', 'Mountain Steam Train', () => {
 }),
 scene('biplane', 'Barnstorming Biplane', () => {
   bg('K'); pen(4, () => {
-    cumulus(200, 170, 290, 0); cumulus(120, 1000, 230, 1)
+    cumulus(200, 170, 290, 0); cumulus(1400, 620, 230, 1)
     land('M', '-10,1120 200,1060 480,1110 800,1086 1120,1110 1510,1050')
     r('G', P('-20,1160 1520,1150 1520,1530 -20,1530'))
     // rows of the field run to one point on the horizon
     each(6, i => r('Y', P([[500 + i * 60, 1156], [524 + i * 60, 1156], [-260 + i * 420, 1530], [-430 + i * 420, 1530]])))
-    r('B', Q(520, 1090, 20, 70)); crown(['G'], [[480, 1070, 50], [574, 1072, 50], [528, 1034, 56]])
+    r('B', Q(212, 1090, 20, 70)); crown(['G'], [[172, 1070, 50], [266, 1072, 50], [220, 1034, 56]])
     // the barn with its silo
     at('barn', 1130, 1250, 1.05, 0, () => {
-      r('E', B('150,0! 150,-250! 160,-300 200,-318 240,-300 250,-250! 250,0!')); for (const y of [-240, -170, -100]) ink(O([[156, y], [200, y + 12], [244, y]]), 4)
+      at('silo', 26, 0, 1, 0, () => { r('E', B('150,0! 150,-250! 160,-300 200,-318 240,-300 250,-250! 250,0!')); for (const y of [-240, -170, -100]) ink(O([[156, y], [200, y + 12], [244, y]]), 4) })
       r('R', P('-130,0 -130,-160 -84,-236 0,-286 84,-236 130,-160 130,0')); r('S', P('-154,-150 -98,-250 0,-310 98,-250 154,-150 124,-158 78,-230 0,-276 -78,-230 -124,-158'))
       r('S', Q(-60, -116, 120, 116)); ink(L('-60,-116 60,0'), 6); ink(L('60,-116 -60,0'), 6); r('Y', Q(-28, -212, 56, 56))
     })
   })
   // the plane comes towards us: two equal wings, one above the other, the body running back behind the engine to a thin tail
-  at('plane', 0, 0, 1, 0, () => {
-    const p = view(-58, 17, 2700, 1.13, 800, 676), cq = (l, ...k) => B(l.map((q, i) => Object.assign([...q], { corner: k.includes(i) })))
-    const wing = (y, x0) => { const f = sh => warp(sh, (u, v) => p(x0 - v, y - 10 * Math.sin(Math.PI * v / 150), u)), top = RR(-500, 0, 1000, 150, 56), low = sh => warp(sh, (u, v) => p(x0 - v, y + 20, u)); r('R', hull(f(top), low(top))); r('Y', f(top)); within(f(top), () => { for (const [a, b] of [[-520, -330], [330, 520]]) r('R', P([p(x0 + 10, y, a), p(x0 + 10, y, b), p(x0 - 170, y, b), p(x0 - 170, y, a)])); for (const u of [-420, -240, -140, 140, 240, 420]) ink(L([p(x0, y, u), p(x0 - 150, y, u)]), 4) }); ink(f(top), 6) }
+  at('plane', -76, 122, 1, -8, () => {
+    const p = view(-54, 21, 2700, 1.12, 790, 690), cq = (l, ...k) => B(l.map((q, i) => Object.assign([...q], { corner: k.includes(i) })))
+    const wing = (y, x0) => { const f = sh => warp(sh, (u, v) => p(x0 - v, y - 10 * Math.sin(Math.PI * v / 200), u)), top = RR(-500, 0, 1000, 200, 70), low = sh => warp(sh, (u, v) => p(x0 - v, y + 20, u)); r('R', hull(f(top), low(top))); r('Y', f(top)); within(f(top), () => { for (const [a, b] of [[-520, -330], [330, 520]]) r('R', P([p(x0 + 10, y, a), p(x0 + 10, y, b), p(x0 - 220, y, b), p(x0 - 220, y, a)])); for (const u of [-420, -240, -140, 140, 240, 420]) ink(L([p(x0, y, u), p(x0 - 200, y, u)]), 4) }); ink(f(top), 6) }
     const ring = (x, y, ry, rz) => warp(E(0, 0, rz, ry), (u, v) => p(x, y + v, -u))
     // the body: x, middle, half height, half width
     const S = [[170, -20, 104, 100], [60, -24, 102, 96], [-80, -30, 98, 88], [-220, -36, 88, 74], [-360, -42, 72, 56], [-500, -50, 52, 36], [-640, -58, 30, 18], [-700, -62, 14, 9]]
     const skin = l => { const rs = l.map(s => ring(...s)), pts = []; rs.forEach((s, i) => { if (i) pts.push(hull(rs[i - 1], s)) }); return pts }
-    const strut = (a, b, k = 16) => { const n = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[1] - a[1]) / n * k, v = (a[0] - b[0]) / n * k; r('S', P([[a[0] + u, a[1] + v], [b[0] + u, b[1] + v], [b[0] - u, b[1] - v], [a[0] - u, a[1] - v]])) }
+    const strut = (a, b, k = 15) => { const n = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[1] - a[1]) / n * k, v = (a[0] - b[0]) / n * k; r('S', P([[a[0] + u, a[1] + v], [b[0] + u, b[1] + v], [b[0] - u, b[1] - v], [a[0] - u, a[1] - v]])) }
     bold(() => {
       // tailplane, wheels on their legs, lower wing
       r('Y', cq([p(-470, -60, -20), p(-530, -60, -190), p(-590, -60, -250), p(-740, -60, -262), p(-790, -60, -210), p(-790, -60, 210), p(-740, -60, 262), p(-590, -60, 250), p(-530, -60, 190), p(-470, -60, 20)], 0, 9)); ink(L([p(-690, -60, 256), p(-690, -60, 20)]), 5); ink(L([p(-690, -60, -256), p(-690, -60, -20)]), 5)
@@ -268,9 +268,10 @@ scene('biplane', 'Barnstorming Biplane', () => {
     const [cx, cy] = p(-240, -118, 0), RX = 104, RY = 40, TU = 17, el = (kx, dy, a) => { const c = Math.cos(a), n = Math.sin(a), co = Math.cos(TU * Math.PI / 180), si = Math.sin(TU * Math.PI / 180); return [cx + RX * kx * c * co - RY * n * si, cy + dy + RX * kx * c * si + RY * n * co] }
     const arc = (kx, dy, a, b) => Array.from({ length: 17 }, (_, i) => el(kx, dy, (a + (b - a) * i / 16) * Math.PI / 180))
     bold(() => { r('B', P([...arc(1.12, 0, 180, 360), ...arc(1.12, 0, 0, 180)])); r('E', P([...arc(.9, 4, 180, 360), ...arc(.9, 4, 0, 180)])) }, 3)
-    const x = cx - 2, y = cy - 118, edge = arc(.94, 0, 0, 180)
+    const x = cx - 2, y = cy - 98, edge = arc(.94, 0, 0, 180)
     within(P([...edge, [cx - 200, cy - 60], [cx - 200, cy - 400], [cx + 200, cy - 400], [cx + 200, cy]]), () => bold(() => r('U', cq([[x - 84, y + 190], [x - 72, y + 88], [x - 32, y + 58], [x, y + 52], [x + 34, y + 58], [x + 72, y + 92], [x + 84, y + 200]], 0, 6)), 3))
     bold(() => {
+      r('P', cq([[x - 30, y + 62], [x - 100, y + 34], [x - 160, y + 60], [x - 226, y + 22], [x - 214, y + 78], [x - 160, y + 104], [x - 100, y + 84], [x - 30, y + 104]], 0, 3, 4, 7)); ink(O([[x - 60, y + 70], [x - 110, y + 62], [x - 160, y + 80]]), 4)
       face(x, y, .98, 0, 1, { style: 'none', eyes: 'none', mouth: 1, top: () => { r('B', B('-34,50! -60,10 -58,-48 -20,-80 26,-78 50,-46 52,-34! 10,-38 -24,-34! -30,0 -22,44!')); r('K', RR(-24, -38, 82, 38, 17)); ink(O('-57,-24 -40,-22 -24,-20'), 9) } })
       r('P', cq([[x - 48, y + 48], [x, y + 72], [x + 46, y + 52], [x + 50, y + 82], [x + 2, y + 104], [x - 52, y + 80]], 0, 2, 3, 5))
       r('B', P([...arc(1, -8, -4, 184), ...arc(1.1, 30, 184, -4)]))
@@ -282,9 +283,9 @@ scene('biplane', 'Barnstorming Biplane', () => {
       r('R', hull(ring(270, -20, 32, 32), ring(312, -20, 14, 14)))
     }, 4)
     // four long struts from wing to wing; two short ones stand on the shoulders of the body
-    bold(() => { for (const z of [-432, 432]) for (const x of [0, 110]) strut(p(x, 86, z), p(x, -405, z)) }, 3)
-    bold(() => { for (const z of [-60, 60]) strut(p(80, -104, z), p(90, -405, z * 1.5)) }, 3)
-    bold(() => wing(-418, 130), 4)
+    bold(() => { for (const z of [-432, 432]) for (const x of [-30, 110]) strut(p(x, 86, z), p(x, -433, z)) }, 3)
+    bold(() => { for (const z of [-60, 60]) strut(p(80, -104, z), p(90, -433, z * 1.5)) }, 3)
+    bold(() => wing(-446, 130), 4)
   })
   // sunflowers at the edge of the field
   bold(() => {
@@ -667,11 +668,11 @@ scene('airship', 'Voyage of the Airship', () => {
 }),
 scene('doubledecker', 'Garden Bus', () => {
   bg('K'); pen(4, () => { cumulus(170, 200, 270, 2); cumulus(1420, 190, 260, 0)
-    for (const [x, w, h, c, d] of [[-40, 250, 600, 'S', 'O'], [1210, 180, 520, 'P', 'E'], [1390, 200, 640, 'S', 'O']]) { r(c, Q(x, 1110 - h, w, h)); r(d, P([[x - 14, 1114 - h], [x + 26, 1034 - h], [x + w - 26, 1034 - h], [x + w + 14, 1114 - h]])); each(3, j => { for (const u of w === 180 ? [] : [.2, .62]) { const a = x + w * u, b = 1150 - h + j * 160; ink(L([[a, b], [a + 54, b], [a + 54, b + 96], [a, b + 96], [a, b]]), 5); ink(L([[a + 27, b + 12], [a + 27, b + 84]]), 4) } }) }
+    for (const [x, w, h, c, d] of [[-40, 250, 600, 'S', 'O'], [1210, 180, 520, 'P', 'E'], [1390, 200, 640, 'S', 'O']]) { r(c, Q(x, 1110 - h, w, h)); r(d, P([[x - 14, 1114 - h], [x + 26, 1034 - h], [x + w - 26, 1034 - h], [x + w + 14, 1114 - h]])); each(3, j => { for (const u of w === 180 ? [] : [.2, .62]) { const a = x + w * u, b = 1150 - h + j * 160; r('K', Q(a, b, 54, 96), 5); ink(L([[a + 27, b + 12], [a + 27, b + 84]]), 4) } }) }
     r('S', P('-20,1100 1520,1100 1520,1160 -20,1160')) })
   r('E', Q(-20, 1160, 1540, 370)); r('S', Q(-20, 1412, 1540, 120)); ink(L('-10,1436 1510,1436'), 5); each(5, i => ink(L([[160 + i * 300, 1436], [128 + i * 308, 1510]]), 4)); ink(L('-10,1210 200,1210'), 5); ink(L('1230,1210 1510,1210'), 5)
-  const p = view2(-46, 6, 2600, 1.15, 735, 1372), X0 = -400, X1 = 330, Z = 165, s = side(p, Z), f = end(p, X1), T0 = -760, W = [-150, 188]
-  const spot = (x, z, y = T0 - 40) => p(x, y, z), tyre = (x, z) => { const n = side(p, z), b = side(p, z - 56); r('E', hull(b(E(x, -82, 82)), n(E(x, -82, 82)))); ink(n(E(x, -82, 82)), 4) }
+  const p = view2(-46, 5, 4200, 1.15, 748, 1382), X0 = -400, X1 = 330, Z = 165, s = side(p, Z), f = end(p, X1), T0 = -760, W = [-150, 188]
+  const spot = (x, z, y = T0 - 40) => p(x, y, z), tyre = (x, z) => { const n = side(p, z), b = side(p, z - 44); r('E', hull(b(E(x, -82, 82)), n(E(x, -82, 82)))); ink(n(E(x, -82, 82)), 4) }
   bold(() => {
     // the garden on the roof: leaves, tulips behind, a row of large blossoms in front
     for (const [x, z, dy, a, l] of [[-396, 60, -20, -150, 190], [-330, 0, 0, -118, 230], [-150, 0, 0, -104, 250], [60, 0, 0, -78, 250], [230, 0, 0, -100, 220], [330, 0, 0, -60, 210], [330, -120, 0, -34, 190]]) { const [u, v] = spot(x, z); leaf(u, v + dy, a, l, l * .42, 'G', true) }
@@ -703,7 +704,7 @@ scene('doubledecker', 'Garden Bus', () => {
     each(3, i => inside([-210, -25, 160][i], -430, [166, 166, 132][i], 156, [3, 1, 0][i], i === 1 ? 'P' : 'Y'))
     // front: panes set in frames, a tall radiator between two round lamps
     ink(f(RR(-140, -720, 280, 192, 36)), 5); const up = f(RR(-118, -698, 236, 148, 22)); r('K', up); ink(f(L('0,-698 0,-550')), 9); ink(f(L('-92,-600 -40,-670')), 5); ink(f(L('30,-600 82,-670')), 5)
-    ink(f(RR(-140, -446, 280, 186, 36)), 5); const ws = f(RR(-118, -424, 236, 142, 22)); r('K', ws); within(ws, () => { const [x, y] = p(X1, -359, 6); bust(x, y, .84, 'U', 190); face(x, y, .84, 0, 1, { style: 'none', top: () => { r('U', B('-54,-28! -58,-70 -20,-92 36,-84 50,-44!')); r('E', B('-56,-34! 0,-52 50,-48! 78,-34 66,-14! 0,-26 -52,-8!')) } }) }); ink(ws, 7)
+    ink(f(RR(-140, -446, 280, 186, 36)), 5); const ws = f(RR(-118, -424, 236, 142, 22)); r('K', ws); within(ws, () => { const [x, y] = p(X1, -359, 6); bust(x, y, .84, 'G', 190); face(x, y, .84, 0, 1, { style: 'none', top: () => { r('L', B('-54,-28! -58,-70 -20,-92 36,-84 50,-44!')); r('L', B('-56,-34! 0,-52 50,-48! 78,-34 66,-14! 0,-26 -52,-8!')) } }) }); ink(ws, 7)
     r('Y', f(B('-66,-72! -66,-206 -46,-236 0,-246 46,-236 66,-206 66,-72!'))); r('E', f(B('-44,-84! -44,-196 -30,-212 0,-218 30,-212 44,-196 44,-84!'))); for (const u of [-22, 0, 22]) ink(f(L([[u, -200], [u, -96]])), 5)
     for (const u of [-114, 114]) { r('Y', f(E(u, -156, 46))); ink(f(E(u, -156, 31)), 5); ink(f(L([[u - 12, -148], [u + 8, -170]])), 4) }
     r('E', hull(f(RR(-172, -92, 344, 44, 14)), end(p, X1 + 22)(RR(-172, -92, 344, 44, 14)))); ink(end(p, X1 + 22)(L('-172,-92 172,-92')), 4)

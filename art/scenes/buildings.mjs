@@ -368,19 +368,19 @@ scene('spiralstairs', 'Spiral Staircase', () => {
     r('B', P([...low, ...low.map(p => [p[0], p[1] + p.drop]).reverse()]), 5); r(i % 2 ? 'O' : 'Y', P(top), 6) }
   const M = 22, all = [...Array(M).keys()], depth = i => Math.sin((a0 - (i + .5) * da) * Math.PI / 180), byDepth = (x, y) => depth(x) - depth(y) || x - y
   const helix = (a, b, q, dy, n = 40) => rose8(n + 1, j => { const t = a + (b - a) * j / n; return at3(q, t, H(t) + dy) })
-  const post = (i, s = 0) => { const a = a0 - (i + .5) * da; return L([at3(R - 6, a, (i + 1) * up), at3(R - 6, a, H(a) + RH - s)]) }
+  const post = (i, s = 0, k = .5) => { const a = a0 - (i + k) * da; return L([at3(R - 6, a, (i + 1) * up), at3(R - 6, a, H(a) + RH - s)]) }
   const back = all.filter(i => depth(i) <= 0), front = all.filter(i => depth(i) > 0)
   { const inner = (a, b) => r('R', [...O(helix(a, b, R + 4, -4)), ...O(helix(b, a, R + 4, -74)).map(([o, ...v]) => [o === 'M' ? 'L' : o, ...v]), ['Z']]); }
-  ink(J(...back.filter(i => Math.abs(depth(i)) > .3).map(post)), 8); bold(() => back.sort(byDepth).forEach(tread(up + 2)), 1)
+  ink(J(...back.filter(i => Math.abs(depth(i)) > .3 && i % N !== 10).map(i => post(i))), 8); bold(() => back.sort(byDepth).forEach(tread(up + 2)), 1)
   // the post, then the flights in front with their outer string
   bold(() => r('E', [['M', cx - PR, -30], ['L', cx + PR, -30], ['L', cx + PR, yb], ['C', cx + PR, yb + 16, cx - PR, yb + 16, cx - PR, yb], ['Z']]), 3)
   bold(() => front.sort(byDepth).forEach(i => tread(34, i < 2 ? 30 : up + 2)(i)), 1)
-  const string = (a, b) => bold(() => r('R', [...O(helix(a, b, R + 4, 40)), ...O(helix(b, a, R + 4, -78)).map(([o, ...v]) => [o === 'M' ? 'L' : o, ...v]), ['Z']]), 3)
+  const string = (a, b) => bold(() => r('R', [...O(helix(a, b, R + 4, -12)), ...O(helix(b, a, R + 4, -84)).map(([o, ...v]) => [o === 'M' ? 'L' : o, ...v]), ['Z']]), 3)
   // the handrail runs in one piece from the edge of the post round the front and back to it
   const rail = (a, b, clip) => bold(() => within(P(clip), () => r('U', T(helix(a, b, R - 6, RH, 60), [18, 18], 0, 1, false))), 3), mid1 = yb - H(0) - RH, mid2 = yb - H(-180) - RH
   rail(a0, -96, [[-90, 1600], [1600, 1600], [1600, -500], [cx + PR, -500], [cx + PR, mid1], [-90, mid1]]); rail(-84, -440, [[-90, -500], [1600, -500], [1600, mid2], [cx - PR, mid2], [cx - PR, 1600], [-90, 1600]])
-  ink(J(...front.map(i => post(i, 20))), 8); string(a0, 10); string(-184, -350); for (const [a, b] of [[a0 - 6, 14], [-187, -346]]) ink(J(...[20, -58].map(d => O(helix(a, b, R + 4, d)))), 4)
-  { const [x, y] = at3(R - 6, a0 + 2, 0); bold(() => { r('R', P([[x - 20, y + 18], [x - 14, y - 236], [x + 14, y - 236], [x + 20, y + 18]])); r('B', Q(x - 32, y + 10, 64, 36)); r('Y', E(x, y - 258, 28)) }, 3) }
+  ink(J(...front.map(i => post(i, 20, .2))), 8); string(a0, 10); string(-184, -350); for (const [a, b] of [[a0 - 6, 14], [-187, -346]]) ink(J(...[-32, -64].map(d => O(helix(a, b, R + 4, d)))), 4)
+  { const [x, y] = at3(R - 6, a0 + 2, 0); bold(() => { r('R', P([[x - 20, y + 18], [x - 14, y - 236], [x + 14, y - 236], [x + 20, y + 18]])); r('B', Q(x - 36, y + 8, 72, 50)); r('Y', E(x, y - 258, 28)) }, 3) }
 }),
 scene('libraryhall', 'Great Reading Room', () => {
   const c = camera(0, 285, -520, 0, 900, 750, 860), D = 1500, W = 500, H = 640, bay = 300
