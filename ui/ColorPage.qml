@@ -26,6 +26,7 @@ Item {
     // The layout. Upright: picture, status, colors. In a wide window the status and the colors stand beside the
     // picture. Whichever shows the picture larger is used. The colors wrap into as many rows as they need.
     readonly property bool slim: width < 1000 * u
+    readonly property bool tight: width < 1200 * u                      // the controls below the picture say it shorter
     readonly property int swatches: (numbers ? art.key.length : Logic.PALETTE.length) + 1
     readonly property real gap: 14 * u
     // Where each color stands: cells [{ x, y, w, h }], the eraser last. In one or two rows it stands apart at the right end,
@@ -49,7 +50,7 @@ Item {
     function upright(plain, cut) {
         const room = width - 2 * pad - (cut ? ui.corner - pad + gap : 0), two = 262 * u
         let p = palette(room, plain)
-        const status = (slim ? 100 : 112) * u, foot = 28 * u, chrome = ui.head + status + p.height + foot, clear = (slim ? 104 : 170) * u, ways = (slim ? 124 : 2 * 180) * u
+        const status = (slim ? 100 : 112) * u, foot = 28 * u, chrome = ui.head + status + p.height + foot, clear = (tight ? 104 : 170) * u, ways = (tight ? 124 : 2 * 180) * u, pen = (tight ? 172 : 236) * u
         const size = Math.floor(Math.min(width - 2 * pad, height - chrome)), more = p.single && !plain && height - chrome - size >= two - p.height ? two - p.height : 0
         // Fewer colors, in one row, take the room of two: the picture stays in its place when the mode changes.
         if (more) p = palette(room, plain, 206 * u)
@@ -57,7 +58,8 @@ Item {
         const top = Math.round(spare * 0.1), y = top + ui.head + spare * 0.06, sy = y + size + spare * 0.18, py = sy + status + spare * 0.34
         if (!cut && py + p.height > height - ui.corner) return upright(plain, true)
         const end = ui.corner && sy + status > height - ui.corner ? ui.corner + 14 * u : pad       // before the resize handle
-        return { top: top, size: size, x: Math.floor((width - size) / 2), y: Math.floor(y), statusX: pad, statusY: sy, statusWidth: width - pad - end - clear - ways - 56 * u, statusHeight: status, ways: ways, wayX: width - end - clear - 26 * u - ways, wayY: sy + (status - 76 * u) / 2, clear: clear,
+        return { top: top, size: size, x: Math.floor((width - size) / 2), y: Math.floor(y), statusX: pad, statusY: sy, statusWidth: width - pad - end - clear - ways - pen - 78 * u, statusHeight: status, ways: ways, wayX: width - end - clear - 26 * u - ways, wayY: sy + (status - 76 * u) / 2, clear: clear,
+                 pen: pen, penX: width - end - clear - ways - pen - 48 * u, penY: sy + (status - 76 * u) / 2,
                  clearX: width - end - clear, clearY: sy + (status - 76 * u) / 2, palette: p, paletteX: pad, paletteY: py, room: room }
     }
     // Colors beside the picture.
@@ -69,6 +71,7 @@ Item {
         if (!fits(p)) p = palette(panel, false)
         if (!fits(p)) p = palette(panel, true)
         return { top: 0, size: size, x: edge, y: ui.head, statusX: x, statusY: ui.head, statusWidth: panel, statusHeight: tall, clearX: x, clearY: top + p.height + 40 * u + 104 * u, ways: Math.min(360 * u, panel), wayX: x, wayY: top + p.height + 40 * u, clear: 170 * u,
+                 pen: Math.min(236 * u, panel - 194 * u), penX: x + 194 * u, penY: top + p.height + 40 * u + 104 * u,
                  palette: p, paletteX: x, paletteY: top, room: panel, both: true }
     }
     readonly property var plan: {
@@ -129,13 +132,14 @@ Item {
     }
     function hint() {
         if (picked === "") return numbers ? "Eraser: restore the number." : "Eraser: clear a fill. White counts as colored."
-        if (!numbers) return Logic.colour(picked).name + ": tap an area to color it."
+        if (!numbers) return Logic.colour(picked).name + (app.penOnly ? ": tap an area with the pen." : ": tap an area to color it.")
         const n = art.key.indexOf(picked) + 1
         if (n === 0) return ""        // while the mode changes
         const k = Logic.left(art, work, n)
         return nameOf(n) + ": " + (k === 0 ? "all done. Pick another number." : k + (k === 1 ? " area" : " areas") + " left.")
     }
     function tap(x, y) {
+        palm.since = 0              // a hand that came down with the pen has nothing to say
         if (over) return            // no color can be picked: nothing to change, and no eraser left in the hand
         const r = Geo.hit(art, x, y)
         if (!r) return
@@ -226,12 +230,36 @@ Item {
             }
         }
         MouseArea {
+            id: brush
             objectName: "hit"
             anchors.fill: parent
             property real px; property real py
+            // Drops a hand that already rests on the picture when Pen only is switched: it must neither color when it
+            // lifts nor keep the pen out. Hiding makes Qt let go of a touch; `enabled` of a MouseArea does not.
+            function letGo() { visible = false; visible = true }
             onPressed: mouse => { px = mouse.x; py = mouse.y }
             // A finger that slid away was a swipe or a resting hand, not a tap.
             onClicked: mouse => { if (Math.hypot(mouse.x - px, mouse.y - py) < 45 * picture.k) page.tap(px / picture.k, py / picture.k) }
+        }
+        // Pen only: this lies over the area above and takes every finger and palm, so none of them can color, or hold
+        // the area above while the pen wants it. The pen is no touch: Qt hands it on as a mouse, which passes through.
+        MultiPointTouchArea {
+            id: palm
+            objectName: "palm-rest"
+            anchors.fill: parent
+            visible: page.app.penOnly
+            mouseEnabled: false
+            property int down: 0            // fingers on the picture
+            property real since: 0          // when a single finger came down; 0 for a hand
+            onTouchUpdated: points => down = points.length      // after the signals below
+            onPressed: points => since = down === 0 && points.length === 1 ? Date.now() : 0
+            // A short tap of one finger was meant to color, so say why it did not. A resting hand changes nothing.
+            onReleased: points => {
+                const p = points[0], tapped = since > 0 && Date.now() - since < 500 && Math.hypot(p.x - p.startX, p.y - p.startY) < 45 * picture.k
+                since = 0
+                if (tapped && !page.over) page.message = "Pen only is on, so a finger does not color."
+            }
+            onCanceled: since = 0
         }
     }
     Rectangle {
@@ -242,13 +270,13 @@ Item {
     // What the hand holds, and below it the colors used so far.
     readonly property bool measured: !slim || plan.both === true
     // A picture finished in free color may always be changed, so its palette stays and the seal stands here.
-    readonly property bool sealed: done && !over && measured && plan.statusWidth > 860 * u
+    readonly property bool sealed: done && !over && measured && plan.statusWidth > 640 * u
     Icon { visible: page.sealed; name: "seal"; width: Math.round(72 * page.u); height: width; x: page.plan.statusX; y: page.plan.statusY + (page.plan.statusHeight - 26 * page.u - height) / 2 }
     Label {
         objectName: "status"; u: page.u; visible: !(page.over && plaque.full); serif: page.sealed
         text: page.message || page.hint()
         horizontalAlignment: Text.AlignLeft
-        wrapMode: Text.WordWrap; size: page.slim ? 28 : page.sealed ? 42 : 34
+        wrapMode: Text.WordWrap; fontSizeMode: Text.Fit; size: page.slim ? 28 : page.sealed ? 42 : 34      // wraps before it shrinks
         x: page.plan.statusX + (page.sealed ? 92 * page.u : 0); y: page.plan.statusY; width: page.plan.statusWidth - (page.sealed ? 92 * page.u : 0); height: page.plan.statusHeight - (page.measured ? 26 * page.u : 0)
     }
     Bar {
@@ -256,7 +284,7 @@ Item {
         x: page.plan.statusX; y: page.plan.statusY + (page.over && plaque.full ? (page.plan.statusHeight - 8 * page.u - height) / 2 : page.plan.statusHeight - height - 4 * page.u); width: Math.min(page.plan.statusWidth, 720 * page.u); height: 20 * page.u
     }
     // Both ways side by side, or in a small window the button for the other one.
-    readonly property bool one: slim && !plan.both
+    readonly property bool one: tight && !plan.both
     Rectangle { visible: !page.one; x: page.plan.wayX; y: page.plan.wayY; width: page.plan.ways; height: 68 * page.u; radius: height / 2; color: "white"; border.color: "black"; border.width: Math.max(1, Math.round(3 * page.u)) }
     Repeater {
         model: page.one ? [page.numbers ? "free" : "numbers"] : ["free", "numbers"]
@@ -264,14 +292,25 @@ Item {
             required property int index
             required property string modelData
             objectName: "mode-" + modelData; u: page.u; size: 28; flat: !page.one
-            text: modelData === "free" ? (page.slim ? "Free" : "Free color") : page.slim ? "Numbers" : "By numbers"
+            text: modelData === "free" ? (page.one ? "Free" : "Free color") : page.one ? "Numbers" : "By numbers"
             chosen: page.mode === modelData
             x: page.plan.wayX + index * width; y: page.plan.wayY; width: page.plan.ways / (page.one ? 1 : 2); height: 68 * page.u; reach: 13 * page.u; side: page.one ? 6 * page.u : 0
             onClicked: page.turnTo(modelData)
         }
     }
+    // Says On or Off; where there is no room for that, a check.
     Btn {
-        objectName: "clear"; u: page.u; text: page.slim ? "Clear" : "Start over"; size: 28; enabled: Object.keys(page.work.fills).length > 0
+        objectName: "pen-only"; u: page.u; size: 28; text: "Pen only"; chosen: page.app.penOnly
+        note: page.one ? "" : chosen ? "On" : "Off"; noteSize: 28; icon: page.one && chosen ? "check" : ""
+        x: page.plan.penX; y: page.plan.penY; width: page.plan.pen; height: 68 * page.u; reach: 13 * page.u; side: 11 * page.u
+        onClicked: {
+            page.app.setPenOnly(!page.app.penOnly)
+            brush.letGo()
+            page.message = !page.app.penOnly ? "Pen and finger both color now." : page.one ? "Only the pen colors now." : "Only the pen colors now. Fingers still work the buttons."
+        }
+    }
+    Btn {
+        objectName: "clear"; u: page.u; text: page.one ? "Clear" : "Start over"; size: 28; enabled: Object.keys(page.work.fills).length > 0
         x: page.plan.clearX; y: page.plan.clearY; width: page.plan.clear; height: 68 * page.u; reach: 13 * page.u; side: 11 * page.u
         onClicked: { page.change(Logic.clear(page.work)); page.message = "Cleared. Undo brings it back." }
     }

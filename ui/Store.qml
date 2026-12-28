@@ -6,7 +6,7 @@ import "Library.js" as Library
 import "Logic.js" as Logic
 
 // Everything on disk. Beside the main file, <folder>/inkbloom.ini, which holds the people, each person has
-//   artists/<id>/index.ini            how far each drawing is, favorites, what was opened last
+//   artists/<id>/index.ini            how far each drawing is, favorites, what was opened last, pen only or not
 //   artists/<id>/<drawing>.ini        the colors and the history of one drawing, both modes
 // so a tap writes one small file, a start reads one index and the drawing colored last, and nobody's work can reach anybody else's.
 // Drawings themselves are read one at a time from the package; the last few are kept.
@@ -16,6 +16,7 @@ QtObject {
     readonly property string folder: file.toString().replace(/[^\/]*$/, "")
     property var people: Library.firstPeople()
     property var index: Library.freshIndex()        // of the active person
+    property bool penOnly: false                    // the active person's choice: only the pen colors
     readonly property string name: Library.person(people, people.active).name
 
     property Component ini: Component { Settings {} }
@@ -52,7 +53,8 @@ QtObject {
         if (!open) main.destroy()
     }
     function load(existed) {
-        const s = open(place(people.active, "index")), x = Library.parseIndex(s.value("state", ""), Catalog.byId); s.destroy()
+        const s = open(place(people.active, "index")), x = Library.parseIndex(s.value("state", ""), Catalog.byId)
+        penOnly = String(s.value("pen-only", "")) === "true"; s.destroy()
         index = x ? caughtUp(x) : existed ? rebuilt() : Library.freshIndex()
         if (!x) { if (existed) before(people.active).reverse().forEach(id => index = Library.withFavorite(index, id, true)); saveIndex() }
     }
@@ -101,9 +103,10 @@ QtObject {
     // ---- the active person's work
     function saveIndex() {
         const s = open(place(people.active, "index"))
-        s.setValue("owner", people.active); s.setValue("state", Library.indexText(index)); s.sync(); s.destroy(); late = false
+        s.setValue("owner", people.active); s.setValue("state", Library.indexText(index)); s.setValue("pen-only", penOnly); s.sync(); s.destroy(); late = false
     }
     function favorite(id, on) { index = Library.withFavorite(index, id, on); saveIndex() }
+    function setPenOnly(on) { penOnly = on; saveIndex() }
     // What the list of people tells of each: { id, index, started, finished, latest }, latest being the drawing they colored
     // last. Only the active person's index is ever written.
     function glance(id) {
