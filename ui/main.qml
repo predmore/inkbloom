@@ -32,6 +32,7 @@ Rectangle {
         readonly property real u: Math.max(0.6, Math.min(1, Math.sqrt(Math.min(Math.min(root.width, root.height) / 1620, Math.max(root.width, root.height) / 2160))))
         readonly property real margin: (root.width < 1250 * u ? 44 : 60) * u
         readonly property real head: 112 * u
+        readonly property real header: (root.width < 1100 * u ? 112 : 132) * u      // where no picture needs the room
         // In a window, AppLoad's resize handle takes all taps in the lower right 100 x 100 px.
         readonly property real corner: root.width * root.height < 0.9 * root.screenArea ? 104 : 0
     }
@@ -46,9 +47,10 @@ Rectangle {
         readonly property int begun: begunOnes.length
         // The drawing to go on with, or a first one to start with.
         readonly property var going: Library.unfinished(index, Catalog.byId)
-        readonly property var offered: { const first = Library.pick(Catalog.COLLECTIONS[0].ids, Catalog.byId); return going || Library.find(first, index, -1, Library.NEW)[0] || first[0] }
+        readonly property var offered: { const first = Library.pick(Catalog.COLLECTIONS[0].ids, Catalog.byId); return going || Library.find(first.concat(Catalog.DRAWINGS), index, -1, Library.NEW)[0] || first[0] }
+        readonly property bool untouched: Object.keys(index.counts).length === 0        // nothing colored yet, ever
         function progress(drawings) { return Logic.progress(drawings, d => Library.best(index, d.id)) }
-        function percent(d) { return Math.min(99, Math.floor(100 * Library.best(index, d.id) / d.areas)) }
+        function percent(d) { return Math.floor(100 * Library.best(index, d.id) / d.areas) }
         function note(d) {
             const n = Library.best(index, d.id)
             return n === 0 ? d.areas + " areas" : n >= d.areas ? "finished" : n + " of " + d.areas

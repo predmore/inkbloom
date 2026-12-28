@@ -45,7 +45,7 @@ Item {
         Picture {
             id: picture
             objectName: "thumb"; u: home.u; store: home.store; art: easel.drawing.id
-            sample: !easel.going && Library.best(home.store.index, easel.drawing.id) === 0
+            sample: home.store.untouched
             width: home.narrow ? 128 * home.u : home.aside ? parent.width : Math.floor(Math.min(480 * home.u, Math.max(430 * home.u, home.width * 0.29))); height: width
         }
         Rectangle { visible: easel.down; anchors.fill: picture; color: "transparent"; border.color: "black"; border.width: 12 * home.u }
@@ -61,10 +61,10 @@ Item {
         Label { objectName: "continue-note"; u: home.u; size: home.narrow ? 34 : home.aside ? 52 : 70; serif: true; text: easel.drawing.title; horizontalAlignment: Text.AlignLeft; y: (home.narrow ? 54 : -12) * home.u; width: parent.width; height: (home.narrow ? 54 : 104) * home.u }
         Label { visible: !home.narrow; u: home.u; size: 30; horizontalAlignment: Text.AlignLeft; y: 86 * home.u; width: parent.width; height: 44 * home.u
                 text: easel.going ? Catalog.CATEGORIES[easel.drawing.category].title + ", " + (Library.mode(home.store.index, easel.drawing.id) === "numbers" ? "by numbers" : "free color")
-                    : picture.sample ? "Half colored to show you. Yours is blank." : Catalog.CATEGORIES[easel.drawing.category].title }
-        Bar { id: far; visible: !home.narrow; u: home.u; parts: easel.going ? Logic.spectrum(picture.fills) : []; total: easel.drawing.areas; y: 148 * home.u; height: 22 * home.u; width: parent.width - 100 * home.u }
-        Label { visible: !home.narrow; u: home.u; size: 30; font.bold: true; text: home.store.percent(easel.drawing) + "%"; horizontalAlignment: Text.AlignRight; x: parent.width - width; width: 86 * home.u; height: 46 * home.u; y: far.y + (far.height - height) / 2 }
-        Rectangle { id: plate; visible: !home.narrow; y: 200 * home.u; width: 260 * home.u; height: 76 * home.u; radius: height / 2; color: easel.down ? "white" : "black"; border.color: "black"; border.width: Math.max(1, Math.round(3 * home.u)) }
+                    : picture.sample ? "This one is a sample. Yours starts blank." : Catalog.CATEGORIES[easel.drawing.category].title }
+        Bar { id: far; visible: !home.narrow && picture.colored && !picture.sample; u: home.u; parts: Logic.spectrum(picture.fills); total: easel.drawing.areas; y: 148 * home.u; height: 22 * home.u; width: parent.width - 100 * home.u }
+        Label { visible: far.visible; u: home.u; size: 30; font.bold: true; text: home.store.percent(easel.drawing) + "%"; horizontalAlignment: Text.AlignRight; x: parent.width - width; width: 86 * home.u; height: 46 * home.u; y: far.y + (far.height - height) / 2 }
+        Rectangle { id: plate; visible: !home.narrow; y: (far.visible ? 200 : 156) * home.u; width: 260 * home.u; height: 76 * home.u; radius: height / 2; color: easel.down ? "white" : "black"; border.color: "black"; border.width: Math.max(1, Math.round(3 * home.u)) }
         Label { objectName: "continue-title"; u: home.u; size: home.narrow ? 28 : 32; font.bold: true; text: easel.going ? "Continue" : "Start here"
                 color: home.narrow || easel.down ? "black" : "white"; horizontalAlignment: home.narrow ? Text.AlignLeft : Text.AlignHCenter
                 x: 0; y: home.narrow ? 14 * home.u : plate.y; width: home.narrow ? parent.width : plate.width; height: home.narrow ? 42 * home.u : plate.height }
@@ -75,10 +75,11 @@ Item {
         id: ways
         x: home.narrow ? home.ui.margin : words.x; width: home.width - home.ui.margin - x
         y: home.narrow ? easel.y + easel.height + 14 * home.u : home.aside ? words.y + words.height + 20 * home.u : easel.y + easel.height - height
-        height: (home.aside ? 5 * 92 : 138) * home.u
+        height: (home.aside ? 5 * 92 : 144) * home.u
         readonly property real step: home.aside ? 92 * home.u : width / 5
+        Rectangle { width: home.aside ? easel.width : parent.width; height: parent.height; radius: 24 * home.u; color: "white"; border.color: "black"; border.width: Math.max(1, Math.round(3 * home.u)) }
         Repeater {
-            model: [["surprise", "Surprise", home.narrow ? "" : "by chance"], ["picks", "Picks", Catalog.COLLECTIONS.length + " sets"], ["favorites", "Favorites", String(home.store.index.favorites.length)],
+            model: [["surprise", "Surprise", home.narrow ? "" : "any picture"], ["picks", "Picks", Catalog.COLLECTIONS.length + " sets"], ["favorites", "Favorites", String(home.store.index.favorites.length)],
                     ["started", "Started", String(home.store.begun)], ["all", "All", String(Catalog.DRAWINGS.length)]]
             Item {
                 id: slot
@@ -86,8 +87,8 @@ Item {
                 required property var modelData
                 x: home.aside ? 0 : index * ways.step; y: home.aside ? index * ways.step : 0
                 width: home.aside ? easel.width : ways.step; height: home.aside ? ways.step : ways.height
-                Rectangle { visible: slot.index > 0; color: "black"; width: home.aside ? parent.width : Math.max(1, Math.round(2 * home.u)); height: home.aside ? Math.max(1, Math.round(2 * home.u)) : parent.height - 20 * home.u; y: home.aside ? 0 : 10 * home.u }
-                Way { objectName: "find-" + slot.modelData[0]; u: home.u; icon: slot.modelData[0] === "favorites" ? "heart" : slot.modelData[0]; text: slot.modelData[1]; note: slot.modelData[2]; flat: home.aside; anchors { fill: parent; leftMargin: home.aside ? 0 : 5 * home.u; rightMargin: home.aside ? 0 : 3 * home.u; topMargin: home.aside ? 4 * home.u : 0; bottomMargin: home.aside ? 4 * home.u : 0 }
+                Rectangle { visible: slot.index > 0; color: "black"; x: home.aside ? 20 * home.u : 0; width: home.aside ? parent.width - 40 * home.u : Math.max(1, Math.round(2 * home.u)); height: home.aside ? Math.max(1, Math.round(2 * home.u)) : parent.height - 36 * home.u; y: home.aside ? 0 : 18 * home.u }
+                Way { objectName: "find-" + slot.modelData[0]; u: home.u; icon: slot.modelData[0] === "favorites" ? "heart" : slot.modelData[0]; text: slot.modelData[1]; note: slot.modelData[2]; flat: home.aside; anchors { fill: parent; margins: 6 * home.u }
                       onClicked: home.find(slot.modelData[0]) }
             }
         }

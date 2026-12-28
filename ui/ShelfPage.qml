@@ -27,7 +27,7 @@ Item {
     function choose(l, s) { level = view.level = l; state_ = view.state = s; at = view.page = 0 }
 
     // The layout: as many pictures as fit without becoming small.
-    readonly property real barY: ui.head + 8 * u         // the color bar, under the title
+    readonly property real barY: ui.header + 8 * u         // the color bar, under the title
     readonly property real body: barY + (narrow ? 112 : 130) * u
     // AppLoad's resize handle: the pager ends before it, or in the smallest windows stands above it.
     readonly property bool lift: ui.corner > 0 && width < 520
@@ -51,12 +51,12 @@ Item {
     readonly property real step: Math.min(room / grid.rows, grid.size + foot + 30 * u)
     readonly property int finished: Library.find(drawings, store.index, -1, Library.FINISHED).length
 
-    Btn { id: backButton; objectName: "back"; u: page.u; icon: "back"; text: "Back"; width: 160 * page.u; x: page.ui.margin; y: (page.ui.head - height) / 2; onClicked: page.back() }
+    Btn { id: backButton; objectName: "back"; u: page.u; icon: "back"; text: "Back"; width: 160 * page.u; x: page.ui.margin; y: (page.ui.header - height) / 2; onClicked: page.back() }
     Label { objectName: "shelf-title"; u: page.u; size: page.narrow ? 46 : 56; serif: true; text: page.view.title; horizontalAlignment: Text.AlignLeft
-            x: backButton.x + backButton.width + (page.narrow ? 22 : 32) * page.u; width: total.x - x - 20 * page.u; height: page.ui.head }
-    Label { visible: page.width > 1000 * page.u && page.drawings.length > 0; u: page.u; size: 28; horizontalAlignment: Text.AlignRight; x: total.x - width; width: 330 * page.u; height: page.ui.head
+            x: backButton.x + backButton.width + (page.narrow ? 22 : 32) * page.u; width: total.x - x - 20 * page.u; height: page.ui.header }
+    Label { visible: page.width > 1000 * page.u && page.drawings.length > 0; u: page.u; size: 28; horizontalAlignment: Text.AlignRight; x: total.x - width; width: 330 * page.u; height: page.ui.header
             text: page.drawings.length + (page.drawings.length === 1 ? " picture" : " pictures") + (page.finished ? ", " + page.finished + " finished" : "") }
-    Label { id: total; visible: page.drawings.length > 0; objectName: "shelf-percent"; u: page.u; size: 34; font.bold: true; text: page.progress.percent + "%"; horizontalAlignment: Text.AlignRight; x: page.width - page.ui.margin - width; width: 104 * page.u; height: page.ui.head }
+    Label { id: total; visible: page.drawings.length > 0; objectName: "shelf-percent"; u: page.u; size: 34; font.bold: true; text: page.progress.percent + "%"; horizontalAlignment: Text.AlignRight; x: page.width - page.ui.margin - width; width: 104 * page.u; height: page.ui.header }
     Bar { visible: page.drawings.length > 0; u: page.u; parts: [{ hex: page.view.accent, n: page.progress.part }]; width: page.width - 2 * page.ui.margin; x: page.ui.margin; y: page.barY; height: 20 * page.u }
 
     // Filters: two groups side by side, or in a small window two buttons that go round.
@@ -113,7 +113,7 @@ Item {
             width: page.cardWidth; height: page.grid.size + page.foot
             Item {
                 id: sheet
-                width: page.grid.size; height: width; anchors.horizontalCenter: parent.horizontalCenter
+                width: page.grid.size; height: width
                 Picture { id: pic; objectName: "thumb"; anchors.fill: parent; u: page.u; store: page.store; art: card.modelData }
                 Bar { visible: pic.colored; attached: true; u: page.u; parts: Logic.spectrum(pic.fills); total: card.drawing.areas; width: parent.width; y: parent.height; height: page.strip }
                 Rectangle { visible: area.pressed; anchors.fill: parent; color: "transparent"; border.color: "black"; border.width: 12 * page.u }
@@ -132,14 +132,15 @@ Item {
             }
         }
     }
+    // Nothing here yet: what would fill this page, and the way there.
+    Icon { visible: !page.drawings.length; name: page.view.icon; width: Math.round(150 * page.u); height: width; anchors.horizontalCenter: parent.horizontalCenter; y: empty.y - height - 24 * page.u }
     Label {
+        id: empty
         objectName: "empty"; visible: page.found.length === 0; u: page.u; size: 42; serif: true
         text: page.drawings.length ? "No picture fits these filters." : page.view.empty
-        wrapMode: Text.WordWrap; x: page.ui.margin; width: page.width - 2 * page.ui.margin; y: page.body + (page.drawings.length ? 0 : page.room * 0.2); height: page.room * 0.4
+        wrapMode: Text.WordWrap; x: page.ui.margin; width: page.width - 2 * page.ui.margin; height: 130 * page.u; y: page.height * 0.42 - height / 2
     }
-    // Nothing here yet: what would fill this page, and the way there.
-    Icon { visible: !page.drawings.length; name: page.view.icon; width: Math.round(150 * page.u); height: width; anchors.horizontalCenter: parent.horizontalCenter; y: page.body + page.room * 0.18 - height / 2 }
-    Btn { objectName: "browse"; visible: !page.drawings.length; u: page.u; primary: true; text: "See all pictures"; width: 330 * page.u; anchors.horizontalCenter: parent.horizontalCenter; y: page.body + page.room * 0.6; onClicked: page.browse() }
+    Btn { objectName: "browse"; visible: !page.drawings.length; u: page.u; primary: true; text: "See all pictures"; width: 330 * page.u; anchors.horizontalCenter: parent.horizontalCenter; y: empty.y + empty.height + 34 * page.u; onClicked: page.browse() }
 
     // The foot. "Surprise me" picks from what the filters leave.
     readonly property real footY: height - (lift ? ui.corner + 88 * u : 92 * u)

@@ -125,7 +125,9 @@ class App:
         """Every area that answers a finger, as [(name, rectangle in the window)]."""
         return [(i.parentItem().objectName(), i.mapRectToScene(i.boundingRect())) for i in self.items() if i.objectName() == "hit"]
 
-    def percent(self, n): return self.find(f"percent-{n}").property("text")
+    def percent(self, n):
+        """What a category says of its progress; nothing at all while there is none."""
+        return self.find(f"percent-{n}").property("text") if self.has(f"percent-{n}") else "0%"
 
     def spot(self, drawing, region):
         p = self.find("picture")
@@ -313,8 +315,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
             b = next(i for i in a.items(card) if i.objectName() == "cover"); r = b.mapRectToScene(b.boundingRect()); self.assertGreater(min(r.width(), r.height()), 250)
             seen = {shot.pixelColor(int(r.x() + r.width() * i / 40), int(r.y() + r.height() * j / 40)).name() for i in range(1, 40) for j in range(1, 40)}
             self.assertTrue(all(x[1:3] == x[3:5] == x[5:7] for x in seen), n); self.assertIn("#ffffff", seen); self.assertGreater(len(seen), 1, "an empty cover")
-            bar = next(i for i in a.items(card) if i.objectName() == "bar"); label = a.find(f"percent-{n}")
-            self.assertGreaterEqual(label.mapToScene(QPointF(0, 0)).y(), r.bottom()); self.assertGreaterEqual(bar.mapToScene(QPointF(0, 0)).y(), r.bottom())
+            self.assertGreaterEqual(a.find(f"name-{n}").mapToScene(QPointF(0, 0)).y(), r.bottom()); self.assertFalse(any(i.objectName() == "bar" for i in a.items(card)), "a bar with nothing in it")
 
     def test_every_drawing_is_reached_and_back_returns_where_it_was(self):
         a = self.start(); seen = []
@@ -336,6 +337,12 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         self.assertGreater(len(easel()), 3); self.assertEqual(a.find("continue-title").property("text"), "Start here")
         a.press("continue"); d = self.index("p1")["recent"][0]; self.assertFalse(a.find("clear").isEnabled()); self.assertEqual(self.stored("p1", d, "free"), {}); r = ART[d]["regions"][0]["id"]; a.press("swatch-red"); a.paint(d, r)
         a.press("back"); self.assertEqual(a.find("continue-title").property("text"), "Continue"); self.assertLessEqual(easel(), {HEX["red"]})
+
+    def test_the_sample_is_gone_for_good_with_the_first_color(self):
+        """Nothing is in progress after a finished picture, and the next one is offered as it is: blank."""
+        first = CATALOG["COLLECTIONS"][0]["ids"]; self.seed({(first[0], "free"): -1})
+        a = self.start(); pic = next(i for i in a.items(a.find("continue")) if i.objectName() == "thumb"); self.assertEqual(pic.property("art"), first[1]); self.assertEqual(self.colors(a, pic) & set(HEX.values()), set())
+        self.seed({(d, "free"): -1 for d in first}); a = self.restart(); pic = next(i for i in a.items(a.find("continue")) if i.objectName() == "thumb"); self.assertNotIn(pic.property("art"), first); self.assertFalse(pic.property("sample"))
 
     def test_an_empty_list_leads_on(self):
         a = self.start()
@@ -391,6 +398,9 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         a.reach("fox"); self.assertIn(HEX["red"], self.colors(a, a.find("art-fox"))); self.assertEqual(self.colors(a, a.find("art-elephant")) & set(HEX.values()), set())
         a.press("art-fox"); a.press('undo'); a.home(); self.assertNotIn(HEX['red'], cover())
         a.open('fox', 'numbers'); a.press('swatch-yellow'); a.paint('fox', moon); a.home(); self.assertIn(HEX['yellow'], cover())
+
+    def test_the_picture_stays_in_its_place_when_the_mode_changes(self):
+        a = self.start(); a.jump("turtle", "free"); at = lambda: a.find("picture").mapRectToScene(a.find("picture").boundingRect()); free = at(); a.mode("numbers"); self.assertEqual(at(), free)
 
     def bar(self, a, n):
         c = a.find(f"category-{n}"); f = next(i for i in a.items(c) if i.objectName() == "bar-fill"); return f.width() / f.parentItem().property("room")

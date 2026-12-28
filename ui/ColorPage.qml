@@ -33,12 +33,12 @@ Item {
     function palette(room, plain, high) {
         const n = swatches - 1, least = (plain ? 78 : 98) * u, cells = [], put = (x, y, w, h) => cells.push({ x: x, y: y, w: w, h: h })
         for (let rows = 1; rows <= 2; rows++) {
-            const columns = Math.ceil(n / rows), wide = Math.min(210 * u, (room - 14 * u - columns * gap) / (columns + 1)), tall = (plain ? 84 : rows > 1 ? 124 : 152) * u
+            const columns = Math.ceil(n / rows), wide = Math.min(210 * u, (room - 14 * u - columns * gap) / (columns + 1)), tall = rows === 1 && high ? high : (plain ? 84 : rows > 1 ? 124 : 152) * u
             if (wide < least) continue
             const height = rows * (tall + gap) - gap
             for (let i = 0; i < n; i++) put(i % columns * (wide + gap), Math.floor(i / columns) * (tall + gap), wide, tall)
             put(room - wide, 0, wide, height)
-            return { plain: plain, cells: cells, height: height }
+            return { plain: plain, cells: cells, height: height, single: rows === 1 }
         }
         const columns = Math.max(1, Math.floor((room + gap) / (least + gap))), rows = Math.ceil(swatches / columns), even = Math.ceil(swatches / rows)
         const wide = (room - (even - 1) * gap) / even, tall = high || (plain ? 84 : 112) * u
@@ -47,19 +47,23 @@ Item {
     }
     // Picture above colors. `cut`: AppLoad's resize handle covers the lower right corner, so the colors end before it.
     function upright(plain, cut) {
-        const p = palette(width - 2 * pad - (cut ? ui.corner - pad + gap : 0), plain)
+        const room = width - 2 * pad - (cut ? ui.corner - pad + gap : 0), two = 262 * u
+        let p = palette(room, plain)
         const status = (slim ? 100 : 112) * u, foot = 28 * u, chrome = ui.head + status + p.height + foot, clear = (slim ? 104 : 170) * u, ways = (slim ? 124 : 2 * 180) * u
-        const size = Math.floor(Math.min(width - 2 * pad, height - chrome)), spare = height - chrome - size
-        const top = Math.round(spare * 0.1), y = top + ui.head + spare * 0.06, sy = y + size + spare * 0.18, py = sy + status + spare * 0.16
+        const size = Math.floor(Math.min(width - 2 * pad, height - chrome)), more = p.single && !plain && height - chrome - size >= two - p.height ? two - p.height : 0
+        // Fewer colors, in one row, take the room of two: the picture stays in its place when the mode changes.
+        if (more) p = palette(room, plain, 206 * u)
+        const spare = height - chrome - more - size
+        const top = Math.round(spare * 0.1), y = top + ui.head + spare * 0.06, sy = y + size + spare * 0.18, py = sy + status + spare * 0.34
         if (!cut && py + p.height > height - ui.corner) return upright(plain, true)
         const end = ui.corner && sy + status > height - ui.corner ? ui.corner + 14 * u : pad       // before the resize handle
         return { top: top, size: size, x: Math.floor((width - size) / 2), y: Math.floor(y), statusX: pad, statusY: sy, statusWidth: width - pad - end - clear - ways - 56 * u, statusHeight: status, ways: ways, wayX: width - end - clear - 26 * u - ways, wayY: sy + (status - 76 * u) / 2, clear: clear,
-                 clearX: width - end - clear, clearY: sy + (status - 76 * u) / 2, palette: p, paletteX: pad, paletteY: py, room: width - 2 * pad - (cut ? ui.corner - pad + gap : 0) }
+                 clearX: width - end - clear, clearY: sy + (status - 76 * u) / 2, palette: p, paletteX: pad, paletteY: py, room: room }
     }
     // Colors beside the picture.
     function beside() {
         const edge = 28 * u, size = Math.floor(Math.min(height - ui.head - edge, width - edge - 2 * ui.margin - 4 * 98 * u - 3 * gap))
-        const x = edge + size + ui.margin, panel = width - x - pad, tall = 128 * u, top = ui.head + tall + 14 * u
+        const x = edge + size + ui.margin, panel = width - x - pad, tall = 128 * u, top = ui.head + tall + 28 * u
         const fits = p => top + p.height + 234 * u <= height - ui.corner
         let p = palette(panel, false, 150 * u)
         if (!fits(p)) p = palette(panel, false)
@@ -237,16 +241,19 @@ Item {
 
     // What the hand holds, and below it the colors used so far.
     readonly property bool measured: !slim || plan.both === true
+    // A picture finished in free color may always be changed, so its palette stays and the seal stands here.
+    readonly property bool sealed: done && !over && measured && plan.statusWidth > 860 * u
+    Icon { visible: page.sealed; name: "seal"; width: Math.round(72 * page.u); height: width; x: page.plan.statusX; y: page.plan.statusY + (page.plan.statusHeight - 26 * page.u - height) / 2 }
     Label {
-        objectName: "status"; u: page.u
+        objectName: "status"; u: page.u; visible: !(page.over && plaque.full); serif: page.sealed
         text: page.message || page.hint()
         horizontalAlignment: Text.AlignLeft
-        wrapMode: Text.WordWrap; size: page.slim ? 28 : 34
-        x: page.plan.statusX; y: page.plan.statusY; width: page.plan.statusWidth; height: page.plan.statusHeight - (page.measured ? 26 * page.u : 0)
+        wrapMode: Text.WordWrap; size: page.slim ? 28 : page.sealed ? 42 : 34
+        x: page.plan.statusX + (page.sealed ? 92 * page.u : 0); y: page.plan.statusY; width: page.plan.statusWidth - (page.sealed ? 92 * page.u : 0); height: page.plan.statusHeight - (page.measured ? 26 * page.u : 0)
     }
     Bar {
         visible: page.measured; u: page.u; parts: Logic.spectrum(page.work.fills); total: page.art.regions.length
-        x: page.plan.statusX; y: page.plan.statusY + page.plan.statusHeight - height - 4 * page.u; width: Math.min(page.plan.statusWidth, 720 * page.u); height: 20 * page.u
+        x: page.plan.statusX; y: page.plan.statusY + (page.over && plaque.full ? (page.plan.statusHeight - 8 * page.u - height) / 2 : page.plan.statusHeight - height - 4 * page.u); width: Math.min(page.plan.statusWidth, 720 * page.u); height: 20 * page.u
     }
     // Both ways side by side, or in a small window the button for the other one.
     readonly property bool one: slim && !plan.both
@@ -295,7 +302,7 @@ Item {
         x: page.plan.paletteX; y: page.plan.paletteY; width: page.plan.room; height: page.plan.palette.height
         readonly property bool full: width >= 1100 * page.u && height >= 120 * page.u
         Icon { visible: plaque.full; name: "seal"; width: Math.round(140 * page.u); height: width; anchors.verticalCenter: parent.verticalCenter }
-        Label { visible: plaque.full; u: page.u; size: 58; serif: true; text: page.art.title; horizontalAlignment: Text.AlignLeft; x: 172 * page.u; width: next.x - x - 24 * page.u; y: parent.height / 2 - 74 * page.u; height: 86 * page.u }
+        Label { objectName: "status"; visible: plaque.full; u: page.u; size: 58; serif: true; text: "Finished!"; horizontalAlignment: Text.AlignLeft; x: 172 * page.u; width: next.x - x - 24 * page.u; y: parent.height / 2 - 74 * page.u; height: 86 * page.u }
         Label { objectName: "signed"; visible: plaque.full; u: page.u; size: 32; text: "Colored by " + page.app.name + " in " + page.art.key.length + " colors"; horizontalAlignment: Text.AlignLeft; x: 172 * page.u; width: next.x - x - 24 * page.u; y: parent.height / 2 + 14 * page.u; height: 46 * page.u }
         Btn { id: next; objectName: "another"; u: page.u; primary: true; icon: plaque.full ? "surprise" : ""; text: "Another picture"; width: Math.min(330 * page.u, parent.width); x: plaque.full ? parent.width - width : 0; y: plaque.full ? (parent.height - height) / 2 : 0; onClicked: page.another() }
     }

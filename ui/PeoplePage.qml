@@ -15,7 +15,7 @@ Item {
     signal chosen
     signal typeName(string id)      // "" for a new person
     readonly property var list: store.people.list
-    readonly property real body: ui.head + 86 * u
+    readonly property real body: ui.header + 86 * u
     readonly property real room: height - body - 116 * u        // above the foot
     readonly property real words: 118 * u                       // the name below a picture
     readonly property bool wall: room >= 2 * (260 * u + words) && width >= 1100 * u
@@ -32,9 +32,9 @@ Item {
     readonly property real row: !wall ? 122 * u : Math.floor(Math.min(wide * 0.92 + words, room / Math.max(1, Math.ceil((here.length + (tile ? 1 : 0)) / columns))))
     Component.onCompleted: at = Math.floor(list.findIndex(p => p.id === store.people.active) / per)
 
-    Btn { id: backButton; objectName: "back"; u: page.u; icon: "back"; text: "Back"; width: 160 * page.u; x: page.ui.margin; y: (page.ui.head - height) / 2; onClicked: page.back() }
-    Label { u: page.u; size: 56; serif: true; text: "Who is coloring?"; horizontalAlignment: Text.AlignLeft; x: backButton.x + backButton.width + 32 * page.u; width: page.width - x - page.ui.margin; height: page.ui.head }
-    Label { u: page.u; size: 30; text: "Everyone has their own pictures, favorites and progress."; horizontalAlignment: Text.AlignLeft; x: page.ui.margin; width: page.width - 2 * x; y: page.ui.head; height: 70 * page.u; wrapMode: Text.WordWrap }
+    Btn { id: backButton; objectName: "back"; u: page.u; icon: "back"; text: "Back"; width: 160 * page.u; x: page.ui.margin; y: (page.ui.header - height) / 2; onClicked: page.back() }
+    Label { u: page.u; size: 56; serif: true; text: "Who is coloring?"; horizontalAlignment: Text.AlignLeft; x: backButton.x + backButton.width + 32 * page.u; width: page.width - x - page.ui.margin; height: page.ui.header }
+    Label { u: page.u; size: 30; text: "Everyone has their own pictures, favorites and progress."; horizontalAlignment: Text.AlignLeft; x: page.ui.margin; width: page.width - 2 * x; y: page.ui.header; height: 70 * page.u; wrapMode: Text.WordWrap }
 
     Repeater {
         model: page.here

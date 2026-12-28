@@ -41,14 +41,14 @@ Item {
         e.accepted = true
     }
 
-    Btn { id: backButton; objectName: "back"; u: page.u; text: "Cancel"; width: 160 * page.u; x: page.ui.margin; y: (page.ui.head - height) / 2; onClicked: page.back() }
-    Label { u: page.u; size: 56; serif: true; text: page.who ? "Rename" : "New person"; horizontalAlignment: Text.AlignLeft; x: backButton.x + backButton.width + 32 * page.u; width: saver.x - x - 16 * page.u; height: page.ui.head }
+    Btn { id: backButton; objectName: "back"; u: page.u; text: "Cancel"; width: 160 * page.u; x: page.ui.margin; y: (page.ui.header - height) / 2; onClicked: page.back() }
+    Label { u: page.u; size: 56; serif: true; text: page.who ? "Rename" : "New person"; horizontalAlignment: Text.AlignLeft; x: backButton.x + backButton.width + 32 * page.u; width: saver.x - x - 16 * page.u; height: page.ui.header }
     Btn { id: saver; objectName: "save"; u: page.u; primary: true; text: "Save"; enabled: page.typed.trim() !== ""; width: 160 * page.u; x: page.width - page.ui.margin - width; y: backButton.y; onClicked: page.save() }
 
     // The name as it will stand beside its medal, on a line to write on.
     Item {
         id: field
-        x: page.ui.margin; y: page.ui.head + (page.roomy ? 70 : 14) * page.u; width: page.width - 2 * x; height: (page.roomy ? 170 : 124) * page.u
+        x: page.ui.margin; y: page.ui.header + (page.roomy ? 70 : 14) * page.u; width: page.width - 2 * x; height: (page.roomy ? 170 : 124) * page.u
         Medal { id: medal; u: page.u; person: page.who || "p" + page.store.people.next; name: page.typed; width: parent.height - 24 * page.u; anchors.verticalCenter: parent.verticalCenter }
         Label { objectName: "typed"; u: page.u; size: page.roomy ? 84 : 56; serif: true; text: page.typed; visible: text !== ""; horizontalAlignment: Text.AlignLeft; x: medal.width + 30 * page.u; width: parent.width - x - 16 * page.u; height: parent.height
             Rectangle { x: Math.min(parent.contentWidth + 6 * page.u, parent.width); width: Math.max(2, 4 * page.u); height: parent.height * 0.6; anchors.verticalCenter: parent.verticalCenter; color: "black" } }     // a still cursor

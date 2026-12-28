@@ -33,7 +33,7 @@ process, no network, no idle timers, no animation.
 - **Free color**: pick one of fourteen colors including black and white, tap an area. Tap again with another color to change it, or use the eraser.
 - **By numbers**: each area takes only its matching color. A wrong tap changes nothing and names the right color.
   The two ways are two pictures of their own; switch between them below the picture. When every number is done, a plaque
-  with the title and your name takes the place of the colors.
+  with your name takes the place of the colors.
 - **Undo, Redo, Start over**: 200 steps, kept across restarts. Start over can be undone too.
 - **Autosave after every tap**, separately for each person, drawing and mode.
 - **Fits its window**: full screen, on its side, or in an AppLoad window. The picture gets the room; type and controls
