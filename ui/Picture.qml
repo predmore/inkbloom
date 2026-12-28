@@ -44,6 +44,7 @@ Item {
             renderStrategy: Canvas.Immediate
             opacity: p.shown ? 1 : 0
             onPainted: p.painted = true
+            onVisibleChanged: if (visible && !p.painted) requestPaint()      // the window was away
             onPaint: {
                 const ctx = getContext("2d"), k = p.side / Geo.SIZE
                 ctx.reset()

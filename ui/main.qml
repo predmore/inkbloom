@@ -1,5 +1,4 @@
 import QtQuick
-import "Catalog.js" as Catalog
 import "Library.js" as Library
 import "Logic.js" as Logic
 import "Look.js" as Look
@@ -41,13 +40,13 @@ Rectangle {
         id: shelf
         file: root.saveFile
         // What several screens ask, as soon as the index is read.
-        readonly property var categories: !loaded ? [] : Catalog.CATEGORIES.map((c, i) => ({ title: c.title, accent: Look.accent(c.id), cover: c.cover, drawings: Catalog.DRAWINGS.filter(d => d.category === i) }))
-        readonly property var collections: !loaded ? [] : Catalog.COLLECTIONS.map(c => ({ title: c.title, accent: Look.accent(c.id), cover: [c.ids[0], 750], drawings: Library.pick(c.ids, Catalog.byId) }))
-        readonly property var begunOnes: !loaded ? [] : Library.find(Catalog.DRAWINGS, index, -1, Library.STARTED)
+        readonly property var categories: !loaded ? [] : catalog.CATEGORIES.map((c, i) => ({ title: c.title, accent: Look.accent(c.id), cover: c.cover, drawings: catalog.DRAWINGS.filter(d => d.category === i) }))
+        readonly property var collections: !loaded ? [] : catalog.COLLECTIONS.map(c => ({ title: c.title, accent: Look.accent(c.id), cover: [c.ids[0], 750], drawings: Library.pick(c.ids, catalog.byId) }))
+        readonly property var begunOnes: !loaded ? [] : Library.find(catalog.DRAWINGS, index, -1, Library.STARTED)
         readonly property int begun: begunOnes.length
         // The drawing to go on with, or a first one to start with.
-        readonly property var going: !loaded ? null : Library.unfinished(index, Catalog.byId)
-        readonly property var offered: { if (!loaded) return null; const first = Library.pick(Catalog.COLLECTIONS[0].ids, Catalog.byId); return going || Library.find(first.concat(Catalog.DRAWINGS), index, -1, Library.NEW)[0] || first[0] }
+        readonly property var going: !loaded ? null : Library.unfinished(index, catalog.byId)
+        readonly property var offered: { if (!loaded) return null; const first = Library.pick(catalog.COLLECTIONS[0].ids, catalog.byId); return going || Library.find(first.concat(catalog.DRAWINGS), index, -1, Library.NEW)[0] || first[0] }
         readonly property bool untouched: Object.keys(index.counts).length === 0        // nothing colored yet, ever
         readonly property bool settled: root.settled
         function progress(drawings) { return Logic.progress(drawings, d => Library.best(index, d.id)) }
@@ -59,7 +58,7 @@ Rectangle {
             const n = seen(d), best = Library.best(index, d.id), other = Library.mode(index, d.id) === "numbers" ? " in free color" : " by numbers"
             if (best >= d.areas && n < best) return "Finished" + other
             if (best > 0 && n === 0) return best + " of " + d.areas + other
-            return Catalog.LEVELS[d.level] + ", " + (n === 0 ? d.areas + " areas" : n >= d.areas ? "finished" : n + " of " + d.areas)
+            return catalog.LEVELS[d.level] + ", " + (n === 0 ? d.areas + " areas" : n >= d.areas ? "finished" : n + " of " + d.areas)
         }
     }
 
@@ -73,9 +72,9 @@ Rectangle {
     Timer { id: patience; interval: 200; onTriggered: root.begin() }       // for a window that does not tell of its frames
     onDrawnChanged: patience.stop()
     function begin() { if (!drawn) { drawn = true; readOn() } }
-    function readOn() { if (!shelf.loaded) shelf.later.add(() => { shelf.step(); readOn() }) }
+    function readOn() { if (!shelf.loaded) shelf.later(() => { shelf.step(); readOn() }) }
     readonly property bool complete: drawn && shelf.loaded && shelf.hung && !(stage.item && stage.item.complete === false)
-    onCompleteChanged: if (complete && !settled) shelf.later.add(() => { shelf.flush(); settled = true })
+    onCompleteChanged: if (complete && !settled) shelf.later(() => { shelf.flush(); settled = true })
     property bool settled: false        // the start is over
 
     // The way here, the first screen at the bottom. Back goes up one step and finds the step as it was left: its page
@@ -89,7 +88,7 @@ Rectangle {
         case "home": return { file: "HomePage", given: { view: step }, said: { open: n => open(shelf.categories[n]), find: find, switchPerson: () => go({ screen: "people" }), closeApp: close } }
         case "picks": return { file: "PicksPage", given: { view: step }, said: { open: n => open(shelf.collections[n]), back: back } }
         case "drawings": return { file: "ShelfPage", given: { view: step }, said: { open: openDrawing, back: back, browse: () => { back(); find("all") } } }
-        case "color": return { file: "ColorPage", given: { art: shelf.art(step.drawing), mode: Library.mode(shelf.index, step.drawing), place: shelf.categories[Catalog.byId[step.drawing].category].title }, said: { another: () => another(step.drawing), back: back } }
+        case "color": return { file: "ColorPage", given: { art: shelf.art(step.drawing), mode: Library.mode(shelf.index, step.drawing), place: shelf.categories[shelf.catalog.byId[step.drawing].category].title }, said: { another: () => another(step.drawing), back: back } }
         case "people": return { file: "PeoplePage", given: {}, said: { back: back, chosen: over, typeName: id => go({ screen: "name", who: id }) } }
         case "name": return { file: "NamePage", given: { who: step.who }, said: { back: back, done: step.who ? back : over } }
         }
@@ -110,16 +109,16 @@ Rectangle {
     // After a finished picture: an unfinished one from its category, else from anywhere, in its place on the way back.
     function another(id) {
         shelf.close()
-        const d = Library.surprise(shelf.categories[Catalog.byId[id].category].drawings, shelf.index, Math.random()) || Library.surprise(Catalog.DRAWINGS, shelf.index, Math.random())
+        const d = Library.surprise(shelf.categories[shelf.catalog.byId[id].category].drawings, shelf.index, Math.random()) || Library.surprise(shelf.catalog.DRAWINGS, shelf.index, Math.random())
         if (d) show(trail.slice(0, -1).concat([{ screen: "color", drawing: d.id }])); else back()
     }
     function find(what) {
         if (what === "continue") openDrawing(shelf.offered.id)
-        else if (what === "surprise") { const d = Library.surprise(Catalog.DRAWINGS, shelf.index, Math.random()); if (d) openDrawing(d.id); else list("All pictures", Look.hex("sky"), () => Catalog.DRAWINGS) }
+        else if (what === "surprise") { const d = Library.surprise(shelf.catalog.DRAWINGS, shelf.index, Math.random()); if (d) openDrawing(d.id); else list("All pictures", Look.hex("sky"), () => shelf.catalog.DRAWINGS) }
         else if (what === "picks") go({ screen: "picks", page: 0 })
-        else if (what === "favorites") { const ids = shelf.index.favorites; list("Favorites", Look.hex("red"), () => Library.pick(ids, Catalog.byId), "heart", "No favorites yet. Tap the heart below a picture.") }
-        else if (what === "started") { const ids = Library.pick(shelf.index.recent, Catalog.byId).concat(shelf.begunOnes).filter((d, i, all) => all.indexOf(d) === i && shelf.begunOnes.indexOf(d) >= 0); list("Started", Look.hex("orange"), () => ids, "started", "Nothing started yet. Pick a picture and color a bit.") }
-        else list("All pictures", Look.hex("sky"), () => Catalog.DRAWINGS)
+        else if (what === "favorites") { const ids = shelf.index.favorites; list("Favorites", Look.hex("red"), () => Library.pick(ids, shelf.catalog.byId), "heart", "No favorites yet. Tap the heart below a picture.") }
+        else if (what === "started") { const ids = Library.pick(shelf.index.recent, shelf.catalog.byId).concat(shelf.begunOnes).filter((d, i, all) => all.indexOf(d) === i && shelf.begunOnes.indexOf(d) >= 0); list("Started", Look.hex("orange"), () => ids, "started", "Nothing started yet. Pick a picture and color a bit.") }
+        else list("All pictures", Look.hex("sky"), () => shelf.catalog.DRAWINGS)
     }
 
     Loader { id: stage; anchors.fill: parent; focus: true }

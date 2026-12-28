@@ -5,10 +5,12 @@ looks at every eighth drawing: each white shape of the line art is one area, and
 import ctypes, json, os, pathlib, re, subprocess, sys, tempfile, time, unittest
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
+os.environ["QML_DISABLE_DISK_CACHE"] = "1"  # or Qt keeps the compiled files of every start in ~/.cache, and waits for the disk
 os.environ["NUMPY_MADVISE_HUGEPAGE"] = "0"  # numpy asks for huge pages, which can stall for minutes in a container
 from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QPoint, QPointF, QResource, QSettings, Qt, QUrl, qInstallMessageHandler
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QInputDevice, QPointingDevice
 import PySide6, shiboken6
+from PySide6.QtQml import QQmlComponent
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
@@ -85,7 +87,7 @@ class App:
     def items(self, item=None):
         item = item or self.root
         for c in item.childItems():
-            if c.isVisible():
+            if c.isVisible() and c.opacity():
                 yield c
                 yield from self.items(c)
 
@@ -178,6 +180,31 @@ class App:
     def shot(self, name):
         (ROOT / "preview").mkdir(exist_ok=True)
         assert self.view.grabWindow().save(str(ROOT / "preview" / name))
+
+
+class Host:
+    """The app inside a window that stays, as in AppLoad: one engine for every start."""
+    QML = b"""import QtQuick
+Rectangle { id: h; property alias app: l.item; property bool on: true; color: "gray"
+    function open(url, save) { l.setSource(url, { saveFile: save, screenArea: 1620 * 2160 }) }
+    function shut() { if (l.item) l.item.unloading(); l.source = "" }
+    Item { visible: h.on; anchors.fill: parent; Loader { id: l; anchors.fill: parent } } }"""
+    def __init__(self, save):
+        self.save, self.prefix, here = QUrl.fromLocalFile(str(save)).toString(), "", QUrl("file:///host.qml"); self.view = QQuickView(); self.view.setResizeMode(QQuickView.SizeRootObjectToView); self.view.resize(1620, 2160)
+        self.kept = c = QQmlComponent(self.view.engine()); c.setData(self.QML, here); self.root = c.create(); self.view.setContent(here, c, self.root); self.view.show(); QTest.qWaitForWindowExposed(self.view)
+    def open(self, prefix):
+        self.prefix = prefix; assert QResource.registerResource(str(APP / "resources.rcc"), prefix)
+        QMetaObject.invokeMethod(self.root, "open", Q_ARG("QVariant", f"qrc:{prefix}/ui/main.qml"), Q_ARG("QVariant", self.save)); return self.root.property("app")
+    def shut(self): QMetaObject.invokeMethod(self.root, "shut"); QResource.unregisterResource(str(APP / "resources.rcc"), self.prefix)
+    def wait(self, ms):
+        """Not longer than that, unlike qWait."""
+        end = time.perf_counter() + ms / 1000
+        while time.perf_counter() < end: app.processEvents()
+    def starts(self, a, limit=5):
+        end = time.time() + limit
+        while time.time() < end and not (a.property("complete") and a.property("settled")): QTest.qWait(3)
+        return bool(a.property("complete") and a.property("settled"))
+    def close(self): self.view.close(); self.view.deleteLater(); QTest.qWait(60)
 
 
 class UiTest(unittest.TestCase):
@@ -733,7 +760,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
             self.assertEqual(frames, [], "the screen is drawn again while nothing happens: " + where)
         still("home"); a.category(0); still("drawings"); a.jump("mandala", "numbers"); still("coloring"); a.press("swatch-" + ART["mandala"]["key"][0]); a.paint("mandala", next(r["id"] for r in ART["mandala"]["regions"] if r["n"] == 1)); a.press("clear"); still("the question"); a.press("cancel-clear"); a.press("pen-only"); still("pen only"); a.fingers(press={0: a.middle("picture")}); still("a hand on the picture"); a.fingers(release={0: a.middle("picture")}); a.home(); a.press("person"); a.press("add"); a.type("k"); still("typing a name")
         src = "".join(p.read_text() for p in (ROOT / "ui").glob("*.qml"))
-        self.assertEqual(src.count("Timer {"), 4)       # two wipe a finished page, two at the start: Later.qml and main.qml
+        self.assertEqual(src.count("Timer {"), 4)       # two wipe a finished page, two at the start: Store.qml and main.qml
         self.assertNotRegex(src, r"(?:repeat|running)\s*:\s*true")
         for word in ("Animation", "Behavior", "Transition", "AnimatedImage"): self.assertNotIn(word, src)
 
@@ -771,11 +798,12 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         for turns in list(range(12)) + [16, 24, 40, 80]:
             for name, there in (("person", "people"), ("continue", "picture"), ("category-0", "drawings"), ("find-surprise", "picture")):
                 with self.subTest(turns=turns, name=name):
+                    offered = next(d for d in self.index("p1")["recent"] if d in whole["counts"])       # a surprise may have come first
                     a = self.quick(); QTest.qWaitForWindowExposed(a.view)
                     for _ in range(turns): app.processEvents()
                     while not a.has(name): app.processEvents()
                     tap(a, name); self.assertTrue(a.has(there)); a.settle(); self.assertTrue(a.has(there)); self.assertEqual(self.clocks(a), [])
-                    if name == "continue": self.assertEqual(self.index("p1")["recent"][0], "fox")
+                    if name == "continue": self.assertEqual(self.index("p1")["recent"][0], offered)
                     a.home(); self.assertEqual(a.find("find-started").property("note"), "4"); self.assertEqual(self.index("p1")["counts"], whole["counts"])
                     self.apps.pop().close()
         a = self.quick(); fired = []; a.root.close.connect(lambda: fired.append(1)); QTest.qWaitForWindowExposed(a.view); tap(a, "close"); self.assertEqual(fired, [1])
@@ -792,11 +820,41 @@ os.kill(os.getpid(), signal.SIGKILL)"""
             a = self.quick(); [app.processEvents() for _ in range(turns)]; self.apps.pop().close()
         a = self.start(); self.assertEqual(a.find("find-started").property("note"), "2")
 
+    def test_closed_while_it_starts_it_opens_again(self):
+        """AppLoad has one resource prefix for all starts of an app, and takes the package away when it is closed."""
+        self.seed({("fox", "free"): 9}); h = Host(self.save); lost = []
+        for n in range(30):
+            a = h.open(f"/SAME{n}")
+            while not a.property("drawn"): app.processEvents()
+            h.wait(n * .4); h.shut(); QTest.qWait(20); warnings.clear()     # a picture on its way may say that its file is gone
+            if not h.starts(h.open(f"/SAME{n}")) or warnings: lost.append((n, warnings[:2]))
+            h.shut(); QTest.qWait(5); warnings.clear()
+        h.close(); self.assertEqual(lost, [])
+
+    def test_out_of_sight_while_it_starts(self):
+        """AppLoad hides an app that is made small or moved. Everything is there when it comes back."""
+        self.seed({(d, "free"): 9 for d in ("fox", "peacock", "turtle")}); h = Host(self.save); lost = []
+        for n in range(120):
+            early = n % 2       # not in sight when it opens; or in sight, away for a moment, and back
+            h.root.setProperty("on", not early); a = h.open(f"/HIDE{n}"); h.wait(10 + n / 2)
+            if not early: h.root.setProperty("on", False); h.wait(3)
+            h.root.setProperty("on", True)
+            if not h.starts(a, 3): lost.append(n)
+            h.shut(); QTest.qWait(5)
+        h.close(); self.assertEqual(lost, [])
+
     def test_closed_before_it_has_read_anything(self):
         """Nothing may be written over work that was not read yet."""
         self.seed({("fox", "free"): 9}); files = lambda: {f: f.read_bytes() for f in self.save.parent.rglob("*.ini")}; was = files()
         a = self.quick(); self.apps.pop().close(); self.assertEqual({f: b for f, b in files().items() if f != self.save}, was)
         self.file("p1", "index").unlink(); self.quick(); self.apps.pop().close(); a = self.start(); a.reach("fox"); self.assertIn("9 of", a.note("fox"))
+        # Closed when a lost index is put together only in part: that part is not kept as if it were all.
+        for turns in range(4):
+            self.apps.pop().close(); self.file("p1", "index").unlink(); a = self.quick(); store = next(o for o in a.root.findChildren(QObject) if o.metaObject().className().startswith("Store"))
+            while not store.property("late"): app.processEvents()
+            for _ in range(turns): app.processEvents()
+            if turns == 0: self.assertFalse(store.property("loaded"))
+            self.apps.pop().close(); a = self.start(); self.assertEqual(a.find("find-started").property("note"), "1")
 
     def test_a_lost_index_is_found_again_whatever_is_tapped_meanwhile(self):
         self.seed({("fox", "free"): 9, (IDS[-1], "numbers"): 5}, last=[IDS[-1]])

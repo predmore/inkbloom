@@ -11,6 +11,7 @@ Canvas {
     renderStrategy: Canvas.Immediate
     readonly property string look: name + ink + flat
     onLookChanged: requestPaint()
+    onVisibleChanged: if (visible) requestPaint()       // a window that was away when it should have been painted
     onPaint: {
         const c = getContext("2d")
         const line = (...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]) }

@@ -1,5 +1,5 @@
 """How long InkBloom takes to open, measured the way AppLoad opens it: a window that is already on the screen sets the
-source of a Loader to the app's main.qml under a new resource prefix. Every sample is a new process with nothing cached.
+source of a Loader to the app's main.qml under a resource prefix. Every sample is a new process.
    .deps/venv/bin/python tools/startup.py [FOLDER ...] [-n SAMPLES]     FOLDER: a built app, dist/inkbloom unless given; several are compared
 Medians, in milliseconds from the tap on the icon:
    blocked   AppLoad's window stands still: main.qml is read, compiled and built
@@ -8,6 +8,9 @@ Medians, in milliseconds from the tap on the icon:
    settled   every picture is there
    longest   the longest time without an answer to a tap after the first frame
    redraws   not a time: how often the picture on the screen changes; on paper each one can be seen
+Qt keeps what it compiled on disk, for each prefix, and AppLoad makes a new prefix when it starts itself or reads its list again. So
+   cold      the first opening after that: every file the app reads is compiled, and written to disk
+   warm      any opening after it
 The library is "new" (a first start), "used" (five covers colored, one picture to go on with) or "full" (every cover colored)."""
 import json, os, pathlib, statistics, subprocess, sys, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -75,9 +78,12 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["sample"]: sample(pathlib.Path(sys.argv[2]).resolve(), sys.argv[3], "look" in sys.argv)
     args = sys.argv[1:]; n = 5
     if "-n" in args: k = args.index("-n"); n = int(args[k + 1]); del args[k:k + 2]
-    folders = args or ["dist/inkbloom"]; print(f"{'':26}" + "".join(f"{k:>9}" for k in KEYS + ("redraws",)))
-    run = lambda f, kind, *look: json.loads(subprocess.run([sys.executable, __file__, "sample", f, kind, *look], check=True, capture_output=True, text=True, env=dict(os.environ, LC_ALL="C.UTF-8")).stdout)
+    folders = args or ["dist/inkbloom"]; print(" " * 34 + "".join(f"{k:>9}" for k in KEYS + ("redraws",)))
+    def run(f, kind, cache, *look): return json.loads(subprocess.run([sys.executable, __file__, "sample", f, kind, *look], check=True, capture_output=True, text=True, env=dict(os.environ, LC_ALL="C.UTF-8", XDG_CACHE_HOME=cache)).stdout)
     for kind in ("new", "used", "full"):
         for f in folders:               # one after the other; the first one, not timed, also brings the package into memory
-            redraws = run(f, kind, "look"); got = [run(f, kind) for _ in range(n)]
-            print(f"{kind + ' ' + f:26}" + "".join(f"{statistics.median(v):9.0f}" for v in zip(*got)) + f"{redraws:9}", flush=True)
+            with tempfile.TemporaryDirectory(dir=ROOT / "build") as d:
+                redraws = run(f, kind, d + "/0", "look")
+                for state in ("cold", "warm"):
+                    got = [run(f, kind, f"{d}/{i if state == 'cold' else 0}") for i in range(1, n + 1)]
+                    print(f"{state} {kind} {f:22}"[:34].ljust(34) + "".join(f"{statistics.median(v):9.0f}" for v in zip(*got)) + f"{redraws:9}", flush=True)

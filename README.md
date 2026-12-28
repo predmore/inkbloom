@@ -148,17 +148,24 @@ Titles are set in a cut of [Young Serif](https://github.com/noirblancrouge/Young
 AppLoad's window stands still until `main.qml` is read and built, so that does as little as it can. In order:
 
 1. The list of people is read, and the bar of the first screen is built: name, Switch, Close. That is the first frame.
-2. The active person's index is read. If it is lost, it is put together again from their drawings, a hundred at a time.
+2. The catalog and the active person's index are read. A lost index is put together again from their drawings, a hundred at a time.
 3. The first screen is built between frames and shown in one piece, with empty frames where pictures go. Everything answers.
 4. Blank pictures are read on another thread, colored ones painted one at a time. They all appear together, because on paper each change is a flash.
 5. What a first start has to write is written. After that nothing runs, not even a timer.
-   The other screens are files of their own, read when they are opened.
 
-A tap at any moment first reads what is still missing of 1 and 2, then does what it says. Other screens fill their pictures as in 4.
+So the screen changes three times: the bar, the rest, the pictures. A tap at any moment first reads what is still missing of 2, then
+does what it says. The other screens are files of their own, read when they are opened, and fill their pictures as in 4.
 
-`.deps/venv/bin/python tools/startup.py [FOLDER ...]` measures it, and compares builds. On a PC, medians in milliseconds from the tap on the icon:
+`.deps/venv/bin/python tools/startup.py [FOLDER ...]` measures it, and compares builds. On a PC, medians in milliseconds from the tap on
+the icon. Cold is the first opening after AppLoad has started or read its list again, when Qt compiles the files and keeps the
+result on disk; warm is any later one. Five covers are colored, or all twenty:
 
-@@TABLE@@
+| | first frame, 1.5.1 | now | every button, 1.5.1 | now | every picture, 1.5.1 | now | longest wait for an answer, 1.5.1 | now |
+|---|---|---|---|---|---|---|---|---|
+| cold, five | 540 | 203 | 540 | 409 | 663 | 512 | 115 | 103 |
+| warm, five | 110 | 18 | 110 | 65 | 231 | 163 | 114 | 24 |
+| cold, twenty | 570 | 206 | 570 | 386 | 992 | 726 | 416 | 77 |
+| warm, twenty | 147 | 18 | 147 | 66 | 566 | 407 | 415 | 28 |
 
 ## AppLoad conventions used
 

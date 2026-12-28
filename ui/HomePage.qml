@@ -26,7 +26,14 @@ Item {
     readonly property bool known: store.loaded
     onKnownChanged: fill()
     Component.onCompleted: fill()
-    function fill() { if (known && !rest.source.toString()) rest.setSource("HomeBody.qml", { home: home, whole: store.settled }) }
+    // The file is read at once. Read beside the app, it would stay broken for the next start should this one be closed meanwhile:
+    // AppLoad takes the package away, and Qt remembers what it could not read.
+    property Component parts: null
+    function fill() {
+        if (!known || parts) return
+        parts = Qt.createComponent("HomeBody.qml", Component.PreferSynchronous, home)
+        rest.setSource("HomeBody.qml", { home: home, whole: store.settled })
+    }
 
     // Top bar. Its middle stays free of buttons: AppLoad's own swipe starts there.
     readonly property real head: (narrow ? 112 : 140) * u
