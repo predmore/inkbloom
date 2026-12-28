@@ -4,9 +4,13 @@ An offline tap-to-fill coloring book for the reMarkable Paper Pro. It runs in
 [AppLoad](https://github.com/asivery/rm-appload) (a xovi extension) and is plain QML and JavaScript: no helper
 process, no network, no idle timers, no animation.
 
-| Library | A category | Coloring | People |
+| Library | A category | Coloring by numbers | Free color |
 |---|---|---|---|
-| ![Library](preview/library.png) | ![A category](preview/drawings.png) | ![Coloring by numbers](preview/editor.png) | ![People](preview/people.png) |
+| ![Library](preview/library.png) | ![A category](preview/drawings.png) | ![Coloring by numbers](preview/editor.png) | ![Free color](preview/castle-free.png) |
+
+| A finished page | People | Picks | The first start |
+|---|---|---|---|
+| ![A finished page](preview/finished.png) | ![People](preview/people.png) | ![Picks](preview/picks.png) | ![The first start](preview/first.png) |
 
 ![All 521 drawings](preview/library-overview.png)
 
@@ -19,14 +23,17 @@ process, no network, no idle timers, no animation.
   [seasons](preview/sheets/seasons.png), [night and space](preview/sheets/sky.png), [storybook](preview/sheets/storybook.png),
   [journeys](preview/sheets/journeys.png), [stained glass](preview/sheets/glass.png), [patterns](preview/sheets/patterns.png).
 - **Several people, one tablet**: tap the name at the top to add a person or to switch. Everyone has their own colors,
-  history, favorites and progress. There are no passwords: it keeps pictures apart, it does not lock them.
+  history, favorites and progress, and their latest picture hangs beside their name for all to see. There are no passwords: it keeps pictures apart, it does not lock them.
 - **Ways to find a picture**: the categories with their progress; Continue; Surprise, an unfinished picture by chance;
   Picks, eight hand-picked sets; Favorites; Started; and All. Every list has filters for level and state, and Back
   returns to the page and the filters you left.
-- **Pictures show your own colors**, as last saved. Untouched pictures and areas are blank.
+- **Pictures show your own colors**, as last saved. Untouched pictures and areas are blank. Only the picture offered at the very
+  first start is shown half colored, as an invitation; it opens blank.
+- **The color bar** below a picture, as printers leave it on the edge of a sheet, fills with the colors you have used.
 - **Free color**: pick one of fourteen colors including black and white, tap an area. Tap again with another color to change it, or use the eraser.
 - **By numbers**: each area takes only its matching color. A wrong tap changes nothing and names the right color.
-  The two ways are two pictures of their own; switch between them below the picture.
+  The two ways are two pictures of their own; switch between them below the picture. When every number is done, a plaque
+  with your name takes the place of the colors.
 - **Undo, Redo, Start over**: 200 steps, kept across restarts. Start over can be undone too.
 - **Autosave after every tap**, separately for each person, drawing and mode.
 - **Fits its window**: full screen, on its side, or in an AppLoad window. The picture gets the room; type and controls
@@ -39,7 +46,8 @@ catches taps up to 24 px beside its number (sizes at full screen).
 
 ## Install
 
-> InkBloom 1.4.0 draws every picture again. It upgrades 1.x directly; people and favorites stay, **colored pictures start anew**.
+> InkBloom 1.5.0 looks new and keeps everything of 1.4: people, favorites and colored pictures. From 1.0–1.3 people and favorites
+> stay, but **colored pictures start anew**, because 1.4 drew every picture again.
 
 [Download the latest release](https://github.com/predmore/inkbloom/releases/latest). Back up
 the folder `/home/root/.config/inkbloom` before updating. Close InkBloom first.
@@ -53,7 +61,7 @@ already installed, run on the tablet (replace the filename
 for later releases):
 
 ```sh
-vellum add --allow-untrusted ./inkbloom-1.4.0-r0.apk
+vellum add --allow-untrusted ./inkbloom-1.5.0-r0.apk
 ```
 
 The flag is for this local package only. Do not disable signature checks globally.
@@ -66,7 +74,7 @@ folder outside AppLoad before switching to Vellum. Do not overwrite package-mana
 You need a Paper Pro with developer mode, [xovi](https://github.com/asivery/xovi), qt-resource-rebuilder and AppLoad.
 
 ```
-unzip dist/inkbloom-1.4.0.zip
+unzip dist/inkbloom-1.5.0.zip
 scp -r inkbloom root@10.11.99.1:/home/root/xovi/exthome/appload/
 ```
 
@@ -113,6 +121,7 @@ The drawings are built in parallel, and one that has not changed is not built ag
   geometry of every screen in nine window sizes, no redraw while idle, bounded memory. For each of the 521 drawings it
   finds every enclosed white shape in the picture as drawn, checks that each is exactly one area, and finishes the
   drawing by numbers with one tap per area.
+- `tools/fonts.py` (only to change them) makes the two typefaces in `ui/fonts`, cut to Latin letters.
 - `tools/emulate.py` (optional): the same package in AppLoad's own PC emulator with real X11 clicks, full screen and in
   a window. It needs Xvfb, bwrap, and rm-appload built with Qt 6.8 in `.deps/emulator`, with `_start.qml` set to
   1620 x 2160, and that Qt in `.deps/qt`.
@@ -126,8 +135,11 @@ index the app keeps in memory. It cuts areas that lines divide into separate one
 is hidden or too small to tap, closes hairline gaps between lines, and says repeated outlines only once. Saves refer to the ids of the
 areas, so do not change a released drawing; after adding new ones run `node tests/art.mjs lock`.
 
-The reasons for the layout: [docs/ux-review-1.3.md](docs/ux-review-1.3.md), and for the sizes
-[docs/ux-review-1.2.0.md](docs/ux-review-1.2.0.md).
+The reasons for the look: [docs/ux-review-1.5.md](docs/ux-review-1.5.md), for the ways through the library
+[docs/ux-review-1.3.md](docs/ux-review-1.3.md), and for the sizes [docs/ux-review-1.2.0.md](docs/ux-review-1.2.0.md).
+
+Titles are set in a cut of [Young Serif](https://github.com/noirblancrouge/YoungSerif), everything else in one of
+[Source Sans](https://github.com/adobe-fonts/source-sans), both under the [SIL Open Font License](ui/fonts/OFL.txt).
 
 ## AppLoad conventions used
 
@@ -140,7 +152,7 @@ at a fixed path under `/home/root/.config`. Qt 6 opens no packaged file with XML
 
 ## Limits
 
-- **1.4.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
+- **1.5.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
   and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
 - **Colors on the panel**: rose, mint, sky and gray were changed after a look at a real Paper Pro, where the old ones ran
   together. Green is a true green (`#00be00`); the new mint and sky keep it apart from them. The values are measured apart

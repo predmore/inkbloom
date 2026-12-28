@@ -120,3 +120,8 @@ test('intentional white survives saves and erasing it restores unfinished state'
     assert.ok(L.done(d,L.undo(t)))
   }
 })
+
+test('the colors used so far come in the order of the palette, with their areas', () => {
+  eq(L.spectrum({}), [])
+  eq(L.spectrum({ a: 'sky', b: 'red', c: 'sky' }), [{ id: 'red', hex: '#ff0000', n: 1 }, { id: 'sky', hex: '#009aff', n: 2 }])
+})

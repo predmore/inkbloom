@@ -13,9 +13,11 @@ Item {
     property real middle: Geo.SIZE / 2
     readonly property real side: Math.max(width, height)
     readonly property real shift: -Math.max(0, Math.min(side - height, middle * side / Geo.SIZE - height / 2))
+    property var glance: null           // of another person than the active one: Store.glance
+    property bool sample: false         // the left half in the colors of the key, to show what the page wants to become
     property var fills: ({})
     property bool colored: false
-    Component.onCompleted: { fills = store.fills(art); colored = Object.keys(fills).length > 0 }
+    Component.onCompleted: { fills = sample ? store.sample(art) : store.fills(art, glance); colored = Object.keys(fills).length > 0 }
     clip: true
 
     Image {
