@@ -321,7 +321,7 @@ function pack(art) {
 }
 // A curve that ends where it began, left over from joining outlines, is a speck a pixel wide. It never was on the screen,
 // because a canvas told to draw it does nothing; one that reads the path as a text (Geo.trace) would show it.
-const still = d => d.replace(/(\S+ \S+)(?: C \S+ \S+ \S+ \S+ \1(?= |$))+/g, '$1')
+const still = d => d.replace(/(?<!\S)(\S+ \S+)(?: C \S+ \S+ \S+ \S+ \1(?= |$))+/g, '$1')
 const root = new URL('..', import.meta.url), here = p => new URL(p, root)
 const source = ['tools/build-art.mjs', 'ui/Geo.js'].map(f => fs.readFileSync(here(f), 'utf8')).join('')
 const stamp = d => crypto.createHash('sha1').update(source).update(JSON.stringify([d.id, d.key, !!d.modern, d.items])).digest('hex')

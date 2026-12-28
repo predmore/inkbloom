@@ -30,7 +30,7 @@ Item {
 
     // Top bar. Its middle stays free of buttons: AppLoad's own swipe starts there.
     readonly property real head: (narrow ? 112 : 140) * u
-    Icon { id: logo; name: "bloom"; visible: home.width > 700 * home.u; width: Math.round((home.narrow ? 60 : 88) * home.u); height: width; x: home.ui.margin; y: (home.head - height) / 2 }
+    Image { id: logo; source: "bloom.png"; smooth: true; mipmap: true; visible: home.width > 700 * home.u; width: Math.round((home.narrow ? 60 : 88) * home.u); height: width; x: home.ui.margin; y: (home.head - height) / 2 }
     Label { u: home.u; size: home.narrow ? 46 : 74; serif: true; text: "InkBloom"; x: logo.visible ? logo.x + logo.width + 18 * home.u : home.ui.margin; width: Math.min(Math.ceil(implicitWidth), person.x - x - 16 * home.u); height: home.head; horizontalAlignment: Text.AlignLeft }
     Btn { id: person; objectName: "person"; u: home.u; text: home.store.name; note: home.narrow ? "" : "Switch"; size: 30; serif: true; lead: logo.visible ? 74 * home.u : 0; width: (home.narrow ? (logo.visible ? 360 : 312) : 430) * home.u; x: closer.x - width - 22 * home.u; y: closer.y; onClicked: home.switchPerson()
         Medal { visible: logo.visible; u: home.u; person: home.store.people.active; name: home.store.name; x: 10 * home.u; anchors.verticalCenter: parent.verticalCenter } }
