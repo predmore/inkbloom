@@ -14,7 +14,7 @@ process, no network, no idle timers, no animation.
 
 ![All 521 drawings](preview/library-overview.png)
 
-- **521 original drawings** in 20 categories, from 24 areas to 220: 100 easy (under 80 areas), 231 medium, 190 intricate (120 and more).
+- **521 original drawings** in 20 categories, from 24 areas to 220: 100 easy (under 80 areas), 233 medium, 188 intricate (120 and more).
   Each one is a composition of its own, drawn to one [standard](docs/art-standard.md). Contact sheets: [wildlife](preview/sheets/wildlife.png), [birds](preview/sheets/birds.png),
   [ocean life](preview/sheets/ocean.png), [small wonders](preview/sheets/wonders.png), [pets](preview/sheets/pets.png),
   [flowers](preview/sheets/flowers.png), [garden corners](preview/sheets/gardens.png), [landscapes](preview/sheets/landscapes.png),
