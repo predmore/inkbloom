@@ -63,7 +63,7 @@ Item {
                 text: easel.going ? Catalog.CATEGORIES[easel.drawing.category].title + ", " + (Library.mode(home.store.index, easel.drawing.id) === "numbers" ? "by numbers" : "free color")
                     : picture.sample ? "This one is a sample. Yours starts blank." : Catalog.CATEGORIES[easel.drawing.category].title }
         Bar { id: far; visible: !home.narrow && picture.colored && !picture.sample; u: home.u; parts: Logic.spectrum(picture.fills); total: easel.drawing.areas; y: 148 * home.u; height: 22 * home.u; width: parent.width - 100 * home.u }
-        Label { visible: far.visible; u: home.u; size: 30; font.bold: true; text: home.store.percent(easel.drawing) + "%"; horizontalAlignment: Text.AlignRight; x: parent.width - width; width: 86 * home.u; height: 46 * home.u; y: far.y + (far.height - height) / 2 }
+        Label { objectName: "continue-percent"; visible: far.visible && home.store.percent(easel.drawing) > 0; u: home.u; size: 30; font.bold: true; text: home.store.percent(easel.drawing) + "%"; horizontalAlignment: Text.AlignRight; x: parent.width - width; width: 86 * home.u; height: 46 * home.u; y: far.y + (far.height - height) / 2 }
         Rectangle { id: plate; visible: !home.narrow; y: (far.visible ? 200 : 156) * home.u; width: 260 * home.u; height: 76 * home.u; radius: height / 2; color: easel.down ? "white" : "black"; border.color: "black"; border.width: Math.max(1, Math.round(3 * home.u)) }
         Label { objectName: "continue-title"; u: home.u; size: home.narrow ? 28 : 32; font.bold: true; text: easel.going ? "Continue" : "Start here"
                 color: home.narrow || easel.down ? "black" : "white"; horizontalAlignment: home.narrow ? Text.AlignLeft : Text.AlignHCenter

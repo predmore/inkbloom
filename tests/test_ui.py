@@ -344,6 +344,18 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         a = self.start(); pic = next(i for i in a.items(a.find("continue")) if i.objectName() == "thumb"); self.assertEqual(pic.property("art"), first[1]); self.assertEqual(self.colors(a, pic) & set(HEX.values()), set())
         self.seed({(d, "free"): -1 for d in first}); a = self.restart(); pic = next(i for i in a.items(a.find("continue")) if i.objectName() == "thumb"); self.assertNotIn(pic.property("art"), first); self.assertFalse(pic.property("sample"))
 
+    def test_the_words_beside_a_picture_mean_what_it_shows(self):
+        """Both ways of a drawing, colored to a different extent: the one colored last is on show, and the other is named."""
+        self.seed({("fox", "numbers"): 40, ("koi", "numbers"): -1, ("koi", "free"): 3, ("owl", "numbers"): 30}); many = AREAS["fox"]      # all three were in free color last
+        bar = lambda a, inside: sum(i.width() for i in a.items(inside) if i.objectName() == "bar-fill")
+        a = self.start(); a.jump("fox", "free"); a.press("swatch-red"); [a.paint("fox", r["id"]) for r in ART["fox"]["regions"][:6]]; a.press("back"); self.assertEqual(a.find("continue-percent").property("text"), f"{600 // many}%")
+        a.reach("fox"); self.assertIn(f"6 of {many}", a.note("fox")); a.press("back"); a.reach("koi"); self.assertEqual(a.note("koi"), "Finished by numbers"); a.reach("owl"); self.assertEqual(a.note("owl"), f"30 of {AREAS['owl']} by numbers"); self.assertEqual(bar(a, a.find("art-owl")), 0)
+        a.press("art-koi") if a.has("art-koi") else a.jump("koi", "numbers"); a.mode("numbers"); a.press("back"); a.reach("koi"); self.assertIn("finished", a.note("koi"))
+
+    def test_a_zero_is_never_written(self):
+        a = self.start(); a.jump("elephant", "free"); a.press("swatch-red"); a.paint("elephant", ART["elephant"]["regions"][0]["id"]); a.press("back")
+        self.assertGreater(self.bar(a, 0), 0); self.assertFalse(a.has("percent-0")); self.assertFalse(a.has("continue-percent")); a.press("category-0"); self.assertFalse(a.has("shelf-percent"))
+
     def test_an_empty_list_leads_on(self):
         a = self.start()
         for way in ("favorites", "started"): a.press("find-" + way); self.assertEqual(a.page(), []); a.press("browse"); self.assertEqual(a.find("shelf-title").property("text"), "All pictures"); a.press("back"); self.assertTrue(a.has("home"))

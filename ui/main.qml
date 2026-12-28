@@ -50,10 +50,15 @@ Rectangle {
         readonly property var offered: { const first = Library.pick(Catalog.COLLECTIONS[0].ids, Catalog.byId); return going || Library.find(first.concat(Catalog.DRAWINGS), index, -1, Library.NEW)[0] || first[0] }
         readonly property bool untouched: Object.keys(index.counts).length === 0        // nothing colored yet, ever
         function progress(drawings) { return Logic.progress(drawings, d => Library.best(index, d.id)) }
-        function percent(d) { return Math.floor(100 * Library.best(index, d.id) / d.areas) }
+        // Of the way a drawing was colored last, which is the one its picture and its bar show.
+        function seen(d) { return Library.counts(index, d.id)[Library.mode(index, d.id) === "numbers" ? 1 : 0] }
+        function percent(d) { return Math.floor(100 * seen(d) / d.areas) }
+        // Below a picture. Where the other way is the one that counts, because it is finished or the only one begun, say so.
         function note(d) {
-            const n = Library.best(index, d.id)
-            return n === 0 ? d.areas + " areas" : n >= d.areas ? "finished" : n + " of " + d.areas
+            const n = seen(d), best = Library.best(index, d.id), other = Library.mode(index, d.id) === "numbers" ? " in free color" : " by numbers"
+            if (best >= d.areas && n < best) return "Finished" + other
+            if (best > 0 && n === 0) return best + " of " + d.areas + other
+            return Catalog.LEVELS[d.level] + ", " + (n === 0 ? d.areas + " areas" : n >= d.areas ? "finished" : n + " of " + d.areas)
         }
     }
     Component.onCompleted: { shelf.start(); show([{ screen: "home", page: 0 }]) }

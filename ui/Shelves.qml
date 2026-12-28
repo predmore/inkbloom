@@ -52,7 +52,7 @@ Item {
             required property var modelData
             readonly property int set: g.shown * g.plan.per + index
             readonly property var progress: g.store.progress(modelData.drawings)
-            readonly property bool begun: progress.part > 0          // nothing yet: no bar and no zero
+            readonly property bool begun: progress.part > 0          // nothing yet: no bar; and never a zero
             readonly property bool three: g.spread && width > 1.5 * (height - g.foot)
             objectName: "category-" + set
             x: Math.round(index % g.plan.columns * (g.plan.wide + g.gapX)); y: Math.floor(index / g.plan.columns) * (g.plan.high + g.gapY)
@@ -69,7 +69,7 @@ Item {
             }
             Bar { visible: card.begun; u: g.u; attached: true; parts: [{ hex: card.modelData.accent, n: card.progress.part }]; width: parent.width; height: g.strip; y: front.height }
             Label { id: name; objectName: "name-" + card.set; u: g.u; size: g.spread ? 38 : 25; serif: true; text: card.modelData.title; horizontalAlignment: Text.AlignLeft; y: front.height + g.strip + 4 * g.u; height: card.height - y; width: parent.width - Math.min(far.width, Math.ceil(far.implicitWidth)) - 6 * g.u }
-            Label { id: far; visible: card.begun; objectName: "percent-" + card.set; u: g.u; size: g.spread ? 32 : 25; text: card.progress.percent + "%"; horizontalAlignment: Text.AlignRight; x: parent.width - width; y: name.y; height: name.height; width: (g.spread ? 96 : 62) * g.u }
+            Label { id: far; visible: card.progress.percent > 0; objectName: "percent-" + card.set; u: g.u; size: g.spread ? 32 : 25; text: card.progress.percent + "%"; horizontalAlignment: Text.AlignRight; x: parent.width - width; y: name.y; height: name.height; width: (g.spread ? 96 : 62) * g.u }
             // Pressed: a heavier frame, so the answer is there at once and only a little of the screen changes.
             Rectangle { visible: area.pressed; anchors.fill: front; color: "transparent"; border.color: "black"; border.width: 12 * g.u }
             MouseArea { id: area; objectName: "hit"; anchors.fill: parent; onClicked: g.open(card.set) }

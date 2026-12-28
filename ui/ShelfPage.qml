@@ -56,7 +56,7 @@ Item {
             x: backButton.x + backButton.width + (page.narrow ? 22 : 32) * page.u; width: total.x - x - 20 * page.u; height: page.ui.header }
     Label { visible: page.width > 1000 * page.u && page.drawings.length > 0; u: page.u; size: 28; horizontalAlignment: Text.AlignRight; x: total.x - width; width: 330 * page.u; height: page.ui.header
             text: page.drawings.length + (page.drawings.length === 1 ? " picture" : " pictures") + (page.finished ? ", " + page.finished + " finished" : "") }
-    Label { id: total; visible: page.drawings.length > 0; objectName: "shelf-percent"; u: page.u; size: 34; font.bold: true; text: page.progress.percent + "%"; horizontalAlignment: Text.AlignRight; x: page.width - page.ui.margin - width; width: 104 * page.u; height: page.ui.header }
+    Label { id: total; visible: page.progress.percent > 0; objectName: "shelf-percent"; u: page.u; size: 34; font.bold: true; text: page.progress.percent + "%"; horizontalAlignment: Text.AlignRight; x: page.width - page.ui.margin - width; width: 104 * page.u; height: page.ui.header }
     Bar { visible: page.drawings.length > 0; u: page.u; parts: [{ hex: page.view.accent, n: page.progress.part }]; width: page.width - 2 * page.ui.margin; x: page.ui.margin; y: page.barY; height: 20 * page.u }
 
     // Filters: two groups side by side, or in a small window two buttons that go round.
@@ -120,7 +120,7 @@ Item {
             }
             Label { objectName: "title-" + card.modelData; u: page.u; size: 29; serif: true; text: card.drawing.title; horizontalAlignment: Text.AlignLeft; y: card.words + 2 * page.u; height: 42 * page.u; width: heart.x - 6 * page.u; elide: Text.ElideRight }
             Icon { id: seal; name: "seal"; visible: card.finished; width: Math.round(32 * page.u); height: width; y: card.words + 46 * page.u }
-            Label { objectName: "note-" + card.modelData; u: page.u; size: 26; text: Catalog.LEVELS[card.drawing.level] + ", " + page.store.note(card.drawing); horizontalAlignment: Text.AlignLeft; x: card.finished ? seal.width + 8 * page.u : 0; y: card.words + 41 * page.u; height: 40 * page.u; width: heart.x - x - 6 * page.u }
+            Label { objectName: "note-" + card.modelData; u: page.u; size: 26; text: page.store.note(card.drawing); horizontalAlignment: Text.AlignLeft; x: card.finished ? seal.width + 8 * page.u : 0; y: card.words + 41 * page.u; height: 40 * page.u; width: heart.x - x - 6 * page.u }
             MouseArea { id: area; objectName: "hit"; width: parent.width; height: page.grid.size; onClicked: page.open(card.modelData) }
             MouseArea { objectName: "title-hit"; y: page.grid.size; width: heart.x; height: page.foot; onClicked: page.open(card.modelData) }
             Heart {
