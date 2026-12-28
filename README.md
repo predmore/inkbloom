@@ -48,7 +48,7 @@ catches taps up to 24 px beside its number (sizes at full screen).
 
 ## Install
 
-> InkBloom 1.5.0 looks new and keeps what you have in 1.4: people, favorites and colored pictures, except in 26 drawings that were
+> InkBloom 1.5.1 looks new and keeps what you have in 1.4: people, favorites and colored pictures, except in 26 drawings that were
 > drawn again since. From 1.0–1.3 people and favorites stay, but **colored pictures start anew**, because 1.4 drew every picture again.
 
 [Download the latest release](https://github.com/predmore/inkbloom/releases/latest). Back up
@@ -63,7 +63,7 @@ already installed, run on the tablet (replace the filename
 for later releases):
 
 ```sh
-vellum add --allow-untrusted ./inkbloom-1.5.0-r0.apk
+vellum add --allow-untrusted ./inkbloom-1.5.1-r0.apk
 ```
 
 The flag is for this local package only. Do not disable signature checks globally.
@@ -76,7 +76,7 @@ folder outside AppLoad before switching to Vellum. Do not overwrite package-mana
 You need a Paper Pro with developer mode, [xovi](https://github.com/asivery/xovi), qt-resource-rebuilder and AppLoad.
 
 ```
-unzip dist/inkbloom-1.5.0.zip
+unzip dist/inkbloom-1.5.1.zip
 scp -r inkbloom root@10.11.99.1:/home/root/xovi/exthome/appload/
 ```
 
@@ -164,7 +164,7 @@ The tests send the pen into Qt where a digitizer's plugin does (`QWindowSystemIn
 ## Limits
 
 - **Pen only is not tested on a tablet yet**, neither the pen's way into the app nor a real palm.
-- **1.5.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
+- **1.5.1 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
   and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
 - **Colors on the panel**: rose, mint, sky and gray were changed after a look at a real Paper Pro, where the old ones ran
   together. Green is a true green (`#00be00`); the new mint and sky keep it apart from them. The values are measured apart
