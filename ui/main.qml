@@ -24,16 +24,24 @@ Rectangle {
 
     // AppLoad runs the app full screen or in a window of any size from 400 x 533, and may resize it at any time.
     property real screenArea: Screen.width * Screen.height
+    // The size of the screens. Made small, AppLoad's window hides the app and gives it no height: the last size stays then. And
+    // it stays while the first screen is being built: Qt loses cards of a list that changes meanwhile, and their pictures.
+    property size room: Qt.size(0, 0)
+    onWidthChanged: fit()
+    onHeightChanged: fit()
+    readonly property bool building: stage.item !== null && stage.item.building === true
+    onBuildingChanged: fit()
+    function fit() { if (width > 0 && height > 0 && !building) room = Qt.size(width, height) }
     QtObject {
         id: style
         // The size of type and controls: 1 on the full Paper Pro. It shrinks more slowly than the window (by the
         // square root) and not below 0.6, so a small window keeps readable text and targets for a finger.
-        readonly property real u: Math.max(0.6, Math.min(1, Math.sqrt(Math.min(Math.min(root.width, root.height) / 1620, Math.max(root.width, root.height) / 2160))))
-        readonly property real margin: (root.width < 1250 * u ? 44 : 60) * u
+        readonly property real u: Math.max(0.6, Math.min(1, Math.sqrt(Math.min(Math.min(root.room.width, root.room.height) / 1620, Math.max(root.room.width, root.room.height) / 2160))))
+        readonly property real margin: (root.room.width < 1250 * u ? 44 : 60) * u
         readonly property real head: 112 * u
-        readonly property real header: (root.width < 1100 * u ? 112 : 132) * u      // where no picture needs the room
+        readonly property real header: (root.room.width < 1100 * u ? 112 : 132) * u      // where no picture needs the room
         // In a window, AppLoad's resize handle takes all taps in the lower right 100 x 100 px.
-        readonly property real corner: root.width * root.height < 0.9 * root.screenArea ? 104 : 0
+        readonly property real corner: root.room.width * root.room.height < 0.9 * root.screenArea ? 104 : 0
     }
 
     Store {
@@ -66,7 +74,7 @@ Rectangle {
     // The rest comes after the first frame, a piece at a time: the index, the first screen, its pictures. When all that is on
     // the screen, what a first start has to write is written, and nothing runs any more.
     // A tap can come at any time: show() reads what is still missing, and goes on.
-    Component.onCompleted: { shelf.start(); show([{ screen: "home", page: 0 }]); patience.start() }
+    Component.onCompleted: { fit(); shelf.start(); show([{ screen: "home", page: 0 }]); patience.start() }
     property bool drawn: false
     Connections { enabled: !root.drawn; target: root.Window.window; function onFrameSwapped() { root.begin() } }
     Timer { id: patience; interval: 200; onTriggered: root.begin() }       // for a window that does not tell of its frames
@@ -121,5 +129,5 @@ Rectangle {
         else list("All pictures", Look.hex("sky"), () => shelf.catalog.DRAWINGS)
     }
 
-    Loader { id: stage; anchors.fill: parent; focus: true }
+    Loader { id: stage; width: root.room.width; height: root.room.height; focus: true }
 }

@@ -22,15 +22,18 @@ Item {
 
     // At the start it is put together between two frames, so the buttons above answer all the time. Coming back, all is there at once.
     Loader { id: rest; asynchronous: !home.store.settled }
+    readonly property bool building: rest.status === Loader.Loading
     readonly property bool complete: rest.status === Loader.Ready && rest.item.opacity === 1
     readonly property bool known: store.loaded
     onKnownChanged: fill()
+    onWidthChanged: fill()
+    onHeightChanged: fill()
     Component.onCompleted: fill()
     // The file is read at once. Read beside the app, it would stay broken for the next start should this one be closed meanwhile:
     // AppLoad takes the package away, and Qt remembers what it could not read.
     property Component parts: null
     function fill() {
-        if (!known || parts) return
+        if (!known || parts || !(width > 0 && height > 0)) return       // no size: AppLoad's window is made small
         parts = Qt.createComponent("HomeBody.qml", Component.PreferSynchronous, home)
         rest.setSource("HomeBody.qml", { home: home, whole: store.settled })
     }

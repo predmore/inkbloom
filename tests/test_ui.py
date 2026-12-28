@@ -185,10 +185,10 @@ class App:
 class Host:
     """The app inside a window that stays, as in AppLoad: one engine for every start."""
     QML = b"""import QtQuick
-Rectangle { id: h; property alias app: l.item; property bool on: true; color: "gray"
+Rectangle { id: h; property alias app: l.item; property bool on: true; property bool flat: false; color: "gray"
     function open(url, save) { l.setSource(url, { saveFile: save, screenArea: 1620 * 2160 }) }
     function shut() { if (l.item) l.item.unloading(); l.source = "" }
-    Item { visible: h.on; anchors.fill: parent; Loader { id: l; anchors.fill: parent } } }"""
+    Item { visible: h.on; width: h.width; height: h.on || !h.flat ? h.height : 0; Loader { id: l; anchors.fill: parent } } }"""
     def __init__(self, save):
         self.save, self.prefix, here = QUrl.fromLocalFile(str(save)).toString(), "", QUrl("file:///host.qml"); self.view = QQuickView(); self.view.setResizeMode(QQuickView.SizeRootObjectToView); self.view.resize(1620, 2160)
         self.kept = c = QQmlComponent(self.view.engine()); c.setData(self.QML, here); self.root = c.create(); self.view.setContent(here, c, self.root); self.view.show(); QTest.qWaitForWindowExposed(self.view)
@@ -832,15 +832,25 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         h.close(); self.assertEqual(lost, [])
 
     def test_out_of_sight_while_it_starts(self):
-        """AppLoad hides an app that is made small or moved. Everything is there when it comes back."""
+        """AppLoad hides an app that is moved, and one that is made small also has no height. Everything is there when it comes back."""
         self.seed({(d, "free"): 9 for d in ("fox", "peacock", "turtle")}); h = Host(self.save); lost = []
-        for n in range(120):
-            early = n % 2       # not in sight when it opens; or in sight, away for a moment, and back
-            h.root.setProperty("on", not early); a = h.open(f"/HIDE{n}"); h.wait(10 + n / 2)
+        for n in range(180):
+            h.root.setProperty("flat", n % 3 > 0); early = n % 2       # not in sight when it opens; or in sight, away for a moment, and back
+            h.root.setProperty("on", not early); a = h.open(f"/HIDE{n}"); h.wait(10 + n / 3)
             if not early: h.root.setProperty("on", False); h.wait(3)
             h.root.setProperty("on", True)
             if not h.starts(a, 3): lost.append(n)
             h.shut(); QTest.qWait(5)
+        h.close(); self.assertEqual(lost, [])
+
+    def test_resized_while_it_starts(self):
+        """Pulled at AppLoad's handle: a new size every few milliseconds. The app ends up in the last one, with every picture."""
+        self.seed({(d, "free"): 9 for d in ("fox", "peacock", "turtle")}); h = Host(self.save); lost = []
+        for n in range(90):
+            a = h.open(f"/PULL{n}"); h.wait(n * .6); w, k = 1620, 2160
+            for i in range(1 + n % 12): w -= 37 + 11 * (i * n % 9); k -= 41 + 13 * (i * n % 11); h.view.resize(w, k); h.wait((i + n) % 5 * 2.5)
+            if not h.starts(a, 3) or next(i for i in a.childItems() if i.childItems()).size() != a.size() or (a.width(), a.height()) != (w, k): lost.append(n)
+            h.shut(); h.view.resize(1620, 2160); QTest.qWait(3)
         h.close(); self.assertEqual(lost, [])
 
     def test_closed_before_it_has_read_anything(self):
