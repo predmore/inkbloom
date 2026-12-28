@@ -104,11 +104,26 @@ QtObject {
         s.setValue("owner", people.active); s.setValue("state", Library.indexText(index)); s.sync(); s.destroy(); late = false
     }
     function favorite(id, on) { index = Library.withFavorite(index, id, on); saveIndex() }
+    // What the list of people tells of each: { id, index, started, finished, latest }, latest being the drawing they colored
+    // last. Only the active person's index is ever written.
+    function glance(id) {
+        let x = index
+        if (id !== people.active) { const s = open(place(id, "index")); x = Library.parseIndex(s.value("state", ""), Catalog.byId) || Library.freshIndex(); s.destroy() }
+        const all = Object.keys(x.counts).map(d => Library.status(x, Catalog.byId[d]))
+        return { id: id, index: x, started: all.filter(s => s === Library.STARTED).length, finished: all.filter(s => s === Library.FINISHED).length,
+                 latest: x.recent.filter(d => Library.best(x, d) > 0)[0] || "" }
+    }
+    function sample(id) {
+        const a = art(id), out = {}
+        a.regions.forEach(r => { if (r.box[0] + r.box[2] / 2 < Geo.SIZE / 2) out[r.id] = Logic.wanted(a, r) })
+        return out
+    }
     // The colors of a drawing as last seen, for its picture in a list. {} without opening a file when there are none.
-    function fills(id) {
-        const mode = Library.mode(index, id)
-        if (!Library.counts(index, id)[mode === "numbers" ? 1 : 0]) return {}
-        const s = open(place(people.active, id)), f = Logic.parse(art(id), mode, s.value(mode, ""), true).fills; s.destroy()
+    // `of`: a glance, when it is not the active person's.
+    function fills(id, of) {
+        const x = of ? of.index : index, mode = Library.mode(x, id)
+        if (!Library.counts(x, id)[mode === "numbers" ? 1 : 0]) return {}
+        const s = open(place(of ? of.id : people.active, id)), f = Logic.parse(art(id), mode, s.value(mode, ""), true).fills; s.destroy()
         return f
     }
     property var desk: null         // the file of the drawing on the desk

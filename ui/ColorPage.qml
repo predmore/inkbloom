@@ -13,44 +13,64 @@ Item {
     property var work: Logic.fresh()
     property string picked: ""       // a color id; "" is the eraser
     property string message: ""
+    property string place: ""        // the title of its category
     signal back
+    signal another                   // a finished picture is put away for a new one
 
-    readonly property real button: (width < 800 * u ? 102 : 130) * u    // the top bar's buttons
+    readonly property bool done: Logic.done(art, work)
+    readonly property bool over: numbers && done        // nothing is left to pick: the palette makes room for the plaque
+    readonly property real button: (width < 800 * u ? 102 : drawn ? 156 : 130) * u    // the top bar's buttons
+    readonly property bool drawn: width >= 1000 * u                      // with their small drawings
+    readonly property real pad: 28 * u                                  // everything stands on the edges of the picture
 
     // The layout. Upright: picture, status, colors. In a wide window the status and the colors stand beside the
     // picture. Whichever shows the picture larger is used. The colors wrap into as many rows as they need.
     readonly property bool slim: width < 1000 * u
     readonly property int swatches: (numbers ? art.key.length : Logic.PALETTE.length) + 1
-    readonly property real gap: 10 * u
-    function palette(room, plain) {
-        const least = (plain ? 78 : 98) * u, columns = Math.max(1, Math.min(swatches, Math.floor((room + gap) / (least + gap)))), rows = Math.ceil(swatches / columns)
-        const even = Math.ceil(swatches / rows), high = (plain ? 84 : rows > 1 ? 104 : 138) * u
-        return { plain: plain, columns: even, wide: Math.min(170 * u, (room - (even - 1) * gap) / even), high: high, height: rows * (high + gap) - gap }
+    readonly property real gap: 14 * u
+    // Where each color stands: cells [{ x, y, w, h }], the eraser last. In one or two rows it stands apart at the right end,
+    // as high as they are; in more it is one of them.
+    function palette(room, plain, high) {
+        const n = swatches - 1, least = (plain ? 78 : 98) * u, cells = [], put = (x, y, w, h) => cells.push({ x: x, y: y, w: w, h: h })
+        for (let rows = 1; rows <= 2; rows++) {
+            const columns = Math.ceil(n / rows), wide = Math.min(210 * u, (room - 14 * u - columns * gap) / (columns + 1)), tall = (plain ? 84 : rows > 1 ? 124 : 152) * u
+            if (wide < least) continue
+            const height = rows * (tall + gap) - gap
+            for (let i = 0; i < n; i++) put(i % columns * (wide + gap), Math.floor(i / columns) * (tall + gap), wide, tall)
+            put(room - wide, 0, wide, height)
+            return { plain: plain, cells: cells, height: height }
+        }
+        const columns = Math.max(1, Math.floor((room + gap) / (least + gap))), rows = Math.ceil(swatches / columns), even = Math.ceil(swatches / rows)
+        const wide = (room - (even - 1) * gap) / even, tall = high || (plain ? 84 : 112) * u
+        for (let i = 0; i < swatches; i++) put(i % even * (wide + gap), Math.floor(i / even) * (tall + gap), wide, tall)
+        return { plain: plain, cells: cells, height: rows * (tall + gap) - gap }
     }
     // Picture above colors. `cut`: AppLoad's resize handle covers the lower right corner, so the colors end before it.
     function upright(plain, cut) {
-        const p = palette(width - 2 * ui.margin - (cut ? ui.corner - ui.margin + gap : 0), plain)
-        const status = 100 * u, foot = 28 * u, chrome = ui.head + status + p.height + foot, clear = (slim ? 104 : 170) * u, ways = slim ? 124 * u : 2 * 172 * u + 12 * u
-        const size = Math.floor(Math.min(width - 56 * u, height - chrome)), spare = height - chrome - size
-        const y = ui.head + spare * 0.16, sy = y + size + spare * 0.2, py = sy + status + spare * 0.16
+        const p = palette(width - 2 * pad - (cut ? ui.corner - pad + gap : 0), plain)
+        const status = (slim ? 100 : 112) * u, foot = 28 * u, chrome = ui.head + status + p.height + foot, clear = (slim ? 104 : 170) * u, ways = (slim ? 124 : 2 * 180) * u
+        const size = Math.floor(Math.min(width - 2 * pad, height - chrome)), spare = height - chrome - size
+        const top = Math.round(spare * 0.1), y = top + ui.head + spare * 0.06, sy = y + size + spare * 0.18, py = sy + status + spare * 0.16
         if (!cut && py + p.height > height - ui.corner) return upright(plain, true)
-        const end = ui.corner && sy + status > height - ui.corner ? ui.corner + 14 * u : ui.margin      // before the resize handle
-        return { size: size, x: Math.floor((width - size) / 2), y: Math.floor(y), statusX: ui.margin, statusY: sy, statusWidth: width - ui.margin - end - clear - ways - 48 * u, statusHeight: status, way: slim ? ways : (ways - 12 * u) / 2, wayX: width - end - clear - 24 * u - ways, wayY: sy + (status - 6 * u - 68 * u) / 2, clear: clear,
-                 clearX: width - end - clear, clearY: sy + (status - 6 * u - 68 * u) / 2, palette: p, paletteX: ui.margin, paletteY: py }
+        const end = ui.corner && sy + status > height - ui.corner ? ui.corner + 14 * u : pad       // before the resize handle
+        return { top: top, size: size, x: Math.floor((width - size) / 2), y: Math.floor(y), statusX: pad, statusY: sy, statusWidth: width - pad - end - clear - ways - 56 * u, statusHeight: status, ways: ways, wayX: width - end - clear - 26 * u - ways, wayY: sy + (status - 76 * u) / 2, clear: clear,
+                 clearX: width - end - clear, clearY: sy + (status - 76 * u) / 2, palette: p, paletteX: pad, paletteY: py, room: width - 2 * pad - (cut ? ui.corner - pad + gap : 0) }
     }
     // Colors beside the picture.
     function beside() {
         const edge = 28 * u, size = Math.floor(Math.min(height - ui.head - edge, width - edge - 2 * ui.margin - 4 * 98 * u - 3 * gap))
-        const x = edge + size + ui.margin, panel = width - x - ui.margin, tall = 110 * u, top = ui.head + tall + 10 * u
-        let p = palette(panel, false)
-        if (top + p.height + 234 * u > height - ui.corner) p = palette(panel, true)
-        return { size: size, x: edge, y: ui.head, statusX: x, statusY: ui.head, statusWidth: panel, statusHeight: tall, clearX: x, clearY: top + p.height + 40 * u + 104 * u, way: Math.min(172 * u, (panel - 12 * u) / 2), wayX: x, wayY: top + p.height + 40 * u, clear: 170 * u,
-                 palette: p, paletteX: x, paletteY: top, both: true }
+        const x = edge + size + ui.margin, panel = width - x - pad, tall = 128 * u, top = ui.head + tall + 14 * u
+        const fits = p => top + p.height + 234 * u <= height - ui.corner
+        let p = palette(panel, false, 150 * u)
+        if (!fits(p)) p = palette(panel, false)
+        if (!fits(p)) p = palette(panel, true)
+        return { top: 0, size: size, x: edge, y: ui.head, statusX: x, statusY: ui.head, statusWidth: panel, statusHeight: tall, clearX: x, clearY: top + p.height + 40 * u + 104 * u, ways: Math.min(360 * u, panel), wayX: x, wayY: top + p.height + 40 * u, clear: 170 * u,
+                 palette: p, paletteX: x, paletteY: top, room: panel, both: true }
     }
     readonly property var plan: {
         const named = upright(false, false), b = beside()
         // Where the names would cost picture, the colors stand without them; the status line names the picked one.
-        const a = named.size < Math.floor(width - 56 * u) ? upright(true, false) : named
+        const a = named.size < Math.floor(width - 2 * pad) ? upright(true, false) : named
         return b.size > a.size && b.clearY + 80 * u < height - ui.corner ? b : a
     }
 
@@ -59,16 +79,18 @@ Item {
         work = app.read(art.id, mode)
         const open = art.key.filter((c, i) => Logic.left(art, work, i + 1) > 0)
         picked = numbers ? (open[0] || art.key[0]) : "red"
-        message = numbers && Logic.done(art, work) ? "Finished! Every area has its color." : ""
+        message = done ? cheer : ""
     }
+    readonly property string cheer: "Finished! Every area has " + (numbers ? "its color." : "a color.")
     // The two ways to color a drawing are two pictures of their own; nothing goes over from one to the other.
     function turnTo(other) { if (other !== mode) { mode = other; begin() } }
     function nameOf(n) { return n + " " + Logic.colour(art.key[n - 1]).name }
     function change(next) {
         if (next === work) return
-        const finished = !Logic.done(art, work) && Logic.done(art, next)
+        const finished = !done && Logic.done(art, next)
         work = next
         app.write(art.id, mode, work)
+        message = done ? cheer : ""
         if (finished) {
             wipe.phase = 1
             clearInk.restart()
@@ -110,38 +132,39 @@ Item {
         return nameOf(n) + ": " + (k === 0 ? "all done. Pick another number." : k + (k === 1 ? " area" : " areas") + " left.")
     }
     function tap(x, y) {
+        if (over) return            // no color can be picked: nothing to change, and no eraser left in the hand
         const r = Geo.hit(art, x, y)
         if (!r) return
         const t = Logic.tap(art, mode, work, r.id, picked)
         change(t.state)
-        message = t.kind === "mismatch" ? "That area is " + nameOf(t.n) + "."
-                : numbers && Logic.done(art, work) ? "Finished! Every area has its color." : ""
+        if (t.kind === "mismatch") message = "That area is " + nameOf(t.n) + "."
+        else if (!done) message = ""
     }
 
     // Top bar. Its middle stays free of buttons: AppLoad's own swipe starts there.
-    Btn { id: backButton; objectName: "back"; u: page.u; text: "Back"; width: page.button; x: page.ui.margin; y: (page.ui.head - height) / 2; onClicked: page.back() }
-    Column {
-        x: backButton.x + backButton.width + 28 * page.u; width: undoButton.x - x - 24 * page.u
-        y: (page.ui.head - height) / 2
-        Label { u: page.u; size: 36; font.bold: true; text: page.art.title; width: parent.width; horizontalAlignment: Text.AlignLeft }
-        Label { objectName: "mode"; u: page.u; size: 24; text: page.numbers ? "By numbers" : "Free color"; width: parent.width; horizontalAlignment: Text.AlignLeft }
+    Btn { id: backButton; objectName: "back"; u: page.u; icon: page.drawn ? "back" : ""; text: "Back"; width: page.button; x: page.pad; y: page.plan.top + (page.ui.head - height) / 2; onClicked: page.back() }
+    Item {
+        x: backButton.x + backButton.width + 28 * page.u; width: undoButton.x - x - 24 * page.u; y: page.plan.top; height: page.ui.head
+        Label { u: page.u; size: page.drawn ? 42 : 38; serif: true; text: page.art.title; y: 10 * page.u; width: parent.width; height: 60 * page.u; horizontalAlignment: Text.AlignLeft }
+        Label { id: way; objectName: "mode"; u: page.u; size: 28; text: page.numbers ? "By numbers" : "Free color"; y: 67 * page.u; width: Math.min(Math.ceil(implicitWidth), parent.width); height: 41 * page.u; horizontalAlignment: Text.AlignLeft }
+        Label { u: page.u; size: 28; visible: page.width >= 1100 * page.u; text: ", " + page.place; x: way.width; y: way.y; width: parent.width - x; height: way.height; horizontalAlignment: Text.AlignLeft }
     }
     Btn {
         id: undoButton
-        objectName: "undo"; u: page.u; text: "Undo"; enabled: page.work.undo.length > 0
-        x: redoButton.x - width - 22 * page.u; y: backButton.y; width: page.button
-        onClicked: { page.message = ""; page.change(Logic.undo(page.work)) }
+        objectName: "undo"; u: page.u; icon: page.drawn ? "undo" : ""; text: "Undo"; enabled: page.work.undo.length > 0
+        x: redoButton.x - width - 20 * page.u; y: backButton.y; width: page.button
+        onClicked: page.change(Logic.undo(page.work))
     }
     Btn {
         id: redoButton
-        objectName: "redo"; u: page.u; text: "Redo"; enabled: page.work.redo.length > 0
-        x: (heart.visible ? heart.x : page.width - page.ui.margin) - width - (heart.visible ? 22 : 0) * page.u; y: backButton.y; width: page.button
-        onClicked: { page.message = ""; page.change(Logic.redo(page.work)) }
+        objectName: "redo"; u: page.u; icon: page.drawn ? "redo" : ""; text: "Redo"; enabled: page.work.redo.length > 0
+        x: (heart.visible ? heart.x - 20 * page.u : page.width - page.pad) - width; y: backButton.y; width: page.button
+        onClicked: page.change(Logic.redo(page.work))
     }
 
     Heart {
         id: heart
-        objectName: "heart"; u: page.u; visible: page.width >= 800 * page.u; x: page.width - page.ui.margin - width; y: backButton.y
+        objectName: "heart"; u: page.u; visible: page.width >= 800 * page.u; x: page.width - page.pad - width + 10 * page.u; y: backButton.y
         on: page.app.index.favorites.indexOf(page.art.id) >= 0
         onClicked: page.app.favorite(page.art.id, !on)
     }
@@ -212,28 +235,36 @@ Item {
         color: "transparent"; border.color: "black"; border.width: Math.max(1, Math.round(4 * page.u))
     }
 
+    // What the hand holds, and below it the colors used so far.
+    readonly property bool measured: !slim || plan.both === true
     Label {
         objectName: "status"; u: page.u
         text: page.message || page.hint()
         horizontalAlignment: Text.AlignLeft
-        wrapMode: Text.WordWrap; size: page.slim ? 26 : 30
-        x: page.plan.statusX; y: page.plan.statusY; width: page.plan.statusWidth; height: page.plan.statusHeight
+        wrapMode: Text.WordWrap; size: page.slim ? 28 : 34
+        x: page.plan.statusX; y: page.plan.statusY; width: page.plan.statusWidth; height: page.plan.statusHeight - (page.measured ? 26 * page.u : 0)
+    }
+    Bar {
+        visible: page.measured; u: page.u; parts: Logic.spectrum(page.work.fills); total: page.art.regions.length
+        x: page.plan.statusX; y: page.plan.statusY + page.plan.statusHeight - height - 4 * page.u; width: Math.min(page.plan.statusWidth, 720 * page.u); height: 20 * page.u
     }
     // Both ways side by side, or in a small window the button for the other one.
+    readonly property bool one: slim && !plan.both
+    Rectangle { visible: !page.one; x: page.plan.wayX; y: page.plan.wayY; width: page.plan.ways; height: 68 * page.u; radius: height / 2; color: "white"; border.color: "black"; border.width: Math.max(1, Math.round(3 * page.u)) }
     Repeater {
-        model: page.slim && !page.plan.both ? [page.numbers ? "free" : "numbers"] : ["free", "numbers"]
+        model: page.one ? [page.numbers ? "free" : "numbers"] : ["free", "numbers"]
         Btn {
             required property int index
             required property string modelData
-            objectName: "mode-" + modelData; u: page.u; size: 25
+            objectName: "mode-" + modelData; u: page.u; size: 28; flat: !page.one
             text: modelData === "free" ? (page.slim ? "Free" : "Free color") : page.slim ? "Numbers" : "By numbers"
             chosen: page.mode === modelData
-            x: page.plan.wayX + index * (width + 12 * page.u); y: page.plan.wayY; width: page.plan.way; height: 68 * page.u; reach: 13 * page.u; side: 6 * page.u
+            x: page.plan.wayX + index * width; y: page.plan.wayY; width: page.plan.ways / (page.one ? 1 : 2); height: 68 * page.u; reach: 13 * page.u; side: page.one ? 6 * page.u : 0
             onClicked: page.turnTo(modelData)
         }
     }
     Btn {
-        objectName: "clear"; u: page.u; text: page.slim ? "Clear" : "Start over"; size: page.slim ? 25 : 30; enabled: Object.keys(page.work.fills).length > 0
+        objectName: "clear"; u: page.u; text: page.slim ? "Clear" : "Start over"; size: 28; enabled: Object.keys(page.work.fills).length > 0
         x: page.plan.clearX; y: page.plan.clearY; width: page.plan.clear; height: 68 * page.u; reach: 13 * page.u; side: 11 * page.u
         onClicked: { page.change(Logic.clear(page.work)); page.message = "Cleared. Undo brings it back." }
     }
@@ -245,13 +276,27 @@ Item {
             readonly property bool eraser: index === page.swatches - 1
             readonly property var entry: eraser ? { id: "", name: "Eraser", hex: "#ffffff" }
                 : page.numbers ? Logic.colour(page.art.key[index]) : Logic.PALETTE[index]
-            readonly property var grid: page.plan.palette
+            readonly property var cell: page.plan.palette.cells[index] || { x: 0, y: 0, w: 0, h: 0 }     // one too many while the mode changes
             objectName: eraser ? "eraser" : "swatch-" + entry.id
-            u: page.u; fill: entry.hex; name: entry.name; plain: grid.plain; picked: page.picked === entry.id
-            mark: eraser ? (grid.plain ? "Eraser" : "×") : !page.numbers ? "" : Logic.left(page.art, page.work, index + 1) ? index + 1 : "Done"
-            x: page.plan.paletteX + index % grid.columns * (grid.wide + page.gap); y: page.plan.paletteY + Math.floor(index / grid.columns) * (grid.high + page.gap)
-            width: grid.wide; height: grid.high
+            visible: !page.over
+            u: page.u; fill: entry.hex; name: entry.name; plain: page.plan.palette.plain; picked: page.picked === entry.id
+            mark: page.numbers && !eraser ? index + 1 : ""
+            icon: eraser ? "eraser" : page.numbers && Logic.left(page.art, page.work, index + 1) === 0 ? "check" : ""
+            x: page.plan.paletteX + cell.x; y: page.plan.paletteY + cell.y; width: cell.w; height: cell.h
             onClicked: { page.message = ""; page.picked = entry.id }
         }
+    }
+
+    // Finished by numbers: the plaque below the picture, as in a gallery.
+    Item {
+        id: plaque
+        objectName: "plaque"
+        visible: page.over
+        x: page.plan.paletteX; y: page.plan.paletteY; width: page.plan.room; height: page.plan.palette.height
+        readonly property bool full: width >= 1100 * page.u && height >= 120 * page.u
+        Icon { visible: plaque.full; name: "seal"; width: Math.round(140 * page.u); height: width; anchors.verticalCenter: parent.verticalCenter }
+        Label { visible: plaque.full; u: page.u; size: 58; serif: true; text: page.art.title; horizontalAlignment: Text.AlignLeft; x: 172 * page.u; width: next.x - x - 24 * page.u; y: parent.height / 2 - 74 * page.u; height: 86 * page.u }
+        Label { objectName: "signed"; visible: plaque.full; u: page.u; size: 32; text: "Colored by " + page.app.name + " in " + page.art.key.length + " colors"; horizontalAlignment: Text.AlignLeft; x: 172 * page.u; width: next.x - x - 24 * page.u; y: parent.height / 2 + 14 * page.u; height: 46 * page.u }
+        Btn { id: next; objectName: "another"; u: page.u; primary: true; icon: plaque.full ? "surprise" : ""; text: "Another picture"; width: Math.min(330 * page.u, parent.width); x: plaque.full ? parent.width - width : 0; y: plaque.full ? (parent.height - height) / 2 : 0; onClicked: page.another() }
     }
 }

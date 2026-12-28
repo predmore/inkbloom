@@ -108,6 +108,12 @@ function parse(art, mode, saved, fillsOnly) {
     }
     return out
 }
+// The colors used so far with their areas, in the order of the palette: [{ id, hex, n }]
+function spectrum(fills) {
+    var n = {}
+    for (var k in fills) n[fills[k]] = (n[fills[k]] || 0) + 1
+    return PALETTE.filter(function (c) { return n[c.id] }).map(function (c) { return { id: c.id, hex: c.hex, n: n[c.id] } })
+}
 function filled(art, mode, saved) { return count(art, parse(art, mode, saved, true)) }
 
 // How far a set of drawings is: the mean over them, each with its better mode, so no drawing counts twice.

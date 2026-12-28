@@ -1,10 +1,12 @@
 import QtQuick
+import "Look.js" as Look
 
-// One line of text that shrinks to its width, whatever font the tablet falls back to.
+// One line of text that shrinks to its width. `serif` is the voice of titles and names; everything else is sans.
 Text {
     property real u: 1
-    property real size: 30
-    font.family: "Noto Sans"
+    property real size: 32
+    property bool serif: false
+    font.family: serif ? Look.SERIF : Look.SANS
     font.pixelSize: Math.max(1, Math.round(size * u))
     fontSizeMode: Text.HorizontalFit
     minimumPixelSize: Math.max(1, Math.min(font.pixelSize, 10))

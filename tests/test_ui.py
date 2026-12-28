@@ -7,7 +7,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 os.environ["NUMPY_MADVISE_HUGEPAGE"] = "0"  # numpy asks for huge pages, which can stall for minutes in a container
 from PySide6.QtCore import Q_ARG, QMetaObject, QPoint, QPointF, QResource, QSettings, Qt, QUrl, qInstallMessageHandler
-from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
@@ -222,7 +222,23 @@ class UiTest(unittest.TestCase):
         a.press('undo'); self.assertNotEqual(frame(), '#000000')
         a.press('redo'); self.assertEqual(frame(), '#000000')
         QTest.qWait(900)
+        self.assertTrue(a.has("plaque")); self.assertFalse(a.has("eraser")); self.assertIn("Artist 1", a.find("signed").property("text"))
         a.press("back"); self.assertIn("finished", a.note("fox"))
+
+    def test_nothing_changes_on_a_finished_page_and_another_one_follows(self):
+        """The palette is gone then, so no color and no eraser may be left in the hand."""
+        self.seed({("fox", "numbers"): -2}, last=["fox"]); last = ART["fox"]["regions"][-1]
+        a = self.start(); a.reach("fox"); page = a.page(); a.press("art-fox"); self.assertFalse(a.has("plaque")); a.press("swatch-" + ART["fox"]["key"][last["n"] - 1]); a.paint("fox", last["id"]); QTest.qWait(900)
+        a.press("undo"); self.assertFalse(a.has("plaque")); a.press("eraser"); a.press("redo"); QTest.qWait(900); self.assertTrue(a.has("plaque"))
+        a.paint("fox", last["id"]); self.assertEqual(self.stored("p1", "fox", "numbers"), self.fills("fox", -1))
+        a.press("mode-free"); self.assertFalse(a.has("plaque")); self.assertTrue(a.has("eraser")); a.press("mode-numbers"); self.assertTrue(a.has("plaque"))
+        a.press("another"); now = self.index("p1")["recent"][0]; self.assertNotEqual(now, "fox"); self.assertEqual(CATEGORY[now], CATEGORY["fox"]); self.assertTrue(a.has("picture")); self.assertFalse(a.has("plaque"))
+        a.press("back"); self.assertEqual(a.page(), page)
+
+    def test_the_bar_shows_the_colors_used(self):
+        a = self.start(); a.open("lighthouse", "free"); fills = lambda: [(i.property("color").name(), round(i.width() / i.parentItem().property("room") * AREAS["lighthouse"], 1)) for i in a.items() if i.objectName() == "bar-fill"]
+        self.assertEqual(fills(), []); a.press("swatch-sky"); a.paint("lighthouse", "sky"); a.press("swatch-red"); a.paint("lighthouse", "sun"); self.assertEqual(fills(), [(HEX["red"], 1), (HEX["sky"], 1)])
+        a.press("undo"); a.press("undo"); self.assertEqual(fills(), [])
 
     def test_both_modes_are_two_pictures(self):
         a = self.start(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water")
@@ -314,6 +330,20 @@ os.kill(os.getpid(), signal.SIGKILL)"""
     def test_the_last_mode_comes_back(self):
         a = self.start(); a.open("owl", "free"); a.press("back"); a.press("art-owl"); self.assertEqual(a.find("mode").property("text"), "Free color")
         a.press("mode-numbers"); a = self.restart(); a.reach("owl"); a.press("art-owl"); self.assertEqual(a.find("mode").property("text"), "By numbers")
+
+    def test_a_first_picture_is_shown_half_colored_and_opens_blank(self):
+        a = self.start(); easel = lambda: self.colors(a, next(i for i in a.items(a.find("continue")) if i.objectName() == "thumb")) & {f"#{r:02x}{g:02x}{b:02x}" for r, g, b in COLORS.values() if (r, g, b) not in ((0, 0, 0), (255, 255, 255))}
+        self.assertGreater(len(easel()), 3); self.assertEqual(a.find("continue-title").property("text"), "Start here")
+        a.press("continue"); d = self.index("p1")["recent"][0]; self.assertFalse(a.find("clear").isEnabled()); self.assertEqual(self.stored("p1", d, "free"), {}); r = ART[d]["regions"][0]["id"]; a.press("swatch-red"); a.paint(d, r)
+        a.press("back"); self.assertEqual(a.find("continue-title").property("text"), "Continue"); self.assertLessEqual(easel(), {HEX["red"]})
+
+    def test_an_empty_list_leads_on(self):
+        a = self.start()
+        for way in ("favorites", "started"): a.press("find-" + way); self.assertEqual(a.page(), []); a.press("browse"); self.assertEqual(a.find("shelf-title").property("text"), "All pictures"); a.press("back"); self.assertTrue(a.has("home"))
+
+    def test_the_typefaces_come_with_the_app(self):
+        a = self.start(); have = set(QFontDatabase.families()); seen = {i.property("font").family() for i in a.items() if i.property("truncated") is not None}
+        self.assertEqual(seen, {"InkBloom Serif", "InkBloom Sans"}); self.assertLessEqual(seen, have)
 
     def test_filters_by_level_and_state(self):
         self.seed({("canyon", "numbers"): -1, ("cabin", "free"): 7})
@@ -427,6 +457,13 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         self.assertEqual(self.stored("p1", "koi", "free"), {"water": "red"}); self.assertEqual(self.stored("p2", "koi", "free"), {"water": "orange", "ripple-1": "orange"}); self.assertEqual(self.stored("p2", "koi", "numbers"), {})
         self.assertEqual(self.index("p1")["favorites"], ["koi"]); self.assertEqual(self.index("p2")["favorites"], ["owl"]); self.assertEqual(sorted(p.name for p in (self.save.parent / "artists").iterdir()), ["p1", "p2"])
 
+    def test_everyone_has_their_latest_picture_on_the_wall(self):
+        a = self.start(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water"); a.add("Kim"); a.open("koi", "numbers"); a.press("swatch-blue"); a.paint("koi", "ripple-1"); a.jump("owl", "free"); a.add("Lee")
+        files = {f: f.read_bytes() for f in self.save.parent.rglob("*.ini")}; a.press("person"); walls = [i for i in a.items() if i.objectName() == "thumb"]
+        self.assertEqual([i.property("art") for i in walls], ["koi", "koi"]); self.assertEqual([self.colors(a, i) & set(HEX.values()) for i in walls], [{HEX["red"]}, {HEX["blue"]}])
+        self.assertEqual([a.find("person-" + p).property("note") for p in ("p1", "p2", "p3")], ["1 started", "1 started", ""]); self.assertEqual(files, {f: f.read_bytes() for f in self.save.parent.rglob("*.ini")}, "looking changed a file")
+        c = walls[0].mapToScene(QPointF(walls[0].width() / 2, 40)); a.tap(c.x(), c.y()); self.assertTrue(a.has("home")); self.assertEqual(a.person(), "Artist 1")
+
     def test_names_by_the_keys_on_screen(self):
         a = self.start(); a.press("person"); a.press("add"); self.assertFalse(a.find("save").isEnabled())
         a.type("mary ann"); self.assertEqual(a.find("typed").property("text"), "Mary Ann"); a.press("key-erase"); a.press("key-more"); a.press("key-É"); a.press("key-7"); self.assertEqual(a.find("typed").property("text"), "Mary Ané7")
@@ -456,7 +493,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
     # ---- the windows
     def geometry(self, w, h):
         """Every screen in this window: targets, margins, overlaps, clipped text, AppLoad's resize corner."""
-        a = self.start(w, h); native = min(w, h) >= 1620; windowed = w * h < .9 * 1620 * 2160
+        self.seed({("fox", "numbers"): -1}, last=["fox"]); a = self.start(w, h); native = min(w, h) >= 1620; windowed = w * h < .9 * 1620 * 2160
         touch, edge = (76, 20) if native else (56, 12) if w >= 900 else (43, 8)     # 76 px = 8.4 mm; what is lower than 94 px is wider for it
         def check(screen, least):
             hits = a.hits(); self.assertGreaterEqual(len(hits), least, f"{screen}: {[n for n, _ in hits]}")
@@ -485,11 +522,12 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         for _ in range(15): a.press("key-W")
         check("long name", 26); a.press("key-W"); check("too long", 26); a.press("key-more"); check("accents", 26); a.press("save"); check("home with a long name", 9)
         a.press("person"); check("two people", 6); a.home()
-        a.press("find-picks"); check("picks", 3); a.home(); a.press("find-favorites"); check("nothing", 3); a.home()
+        a.press("find-picks"); check("picks", 3); a.home(); a.press("find-favorites"); check("nothing", 2); a.home()
         a.press("find-all"); check("drawings", 5)
         if a.has("level"): a.press("level"); a.press("state")
         else: a.press("level-2"); a.press("state-0")
         check("filtered", 5); a.press("next"); check("second page", 5)
+        a.jump("fox", "numbers"); check("finished", 6); a.mode("free")
         a.jump("hummingbird", "free"); check("free", 19); a.mode("numbers"); check("numbers", 14)
         a.press("swatch-green"); a.paint("hummingbird", "sky"); check("wrong number", 14)  # the longest message
         return a
@@ -544,14 +582,21 @@ os.kill(os.getpid(), signal.SIGKILL)"""
 
     def shot(self, name):
         """Pictures for the README, from prepared saves; every tap is tested above."""
-        self.seed({(d, m): round(AREAS[d] * p) if p < 1 else -1 for d, m, p in SHOTS}, last=[d for d, m, _ in SHOTS if m == "numbers"])
+        if name != "first": self.seed({(d, m): round(AREAS[d] * p) if p < 1 else -1 for d, m, p in SHOTS}, last=[d for d, m, _ in SHOTS if m == "numbers"])
         a = self.start()
         if name == "people":
-            for n in ("Sam", "Grandma", "Leo"): a.add(n)
+            for n, d in (("Sam", "sunflowers"), ("Grandma", "layercake"), ("Leo", None)):
+                a.add(n)
+                if d:
+                    a.jump(d, "numbers")
+                    for k, c in enumerate(ART[d]["key"][:7], 1):
+                        a.press("swatch-" + c); [a.paint(d, r["id"]) for r in ART[d]["regions"] if r["n"] == k]
             a.home(); a.press("person")
         elif name == "name": a.press("person"); a.press("add"); a.type("grandma")
         elif name == "drawings": a.category(9)
         elif name == "picks": a.press("find-picks")
+        elif name == "first": pass
+        elif name == "finished": a.jump("rocket", "numbers")
         elif name == "editor": a.jump("turtle", "numbers")
         elif name == "window": a.view.resize(540, 720); QTest.qWait(200)
         elif name != "library": a.jump(*name.rsplit("-", 1))
@@ -560,7 +605,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
 
 COLORS = {c: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for c, h in re.findall(r'id: "(\w+)",.*?hex: "(#\w+)"', (ROOT / "ui/Logic.js").read_text())}
 SHOTS = (("lighthouse", "free", 1), ("fox", "free", 1), ("koi", "numbers", .6), ("mandala", "numbers", .45), ("owl", "free", 1), ("turtle", "numbers", .55), ("elephant", "free", 1), ("peacock", "numbers", .7), ("canyon", "free", 1), ("bridge", "numbers", .5), ("windmill", "free", 1), ("butterfly", "free", .4), ("rocket", "numbers", 1), ("castle", "free", .3), ("balloons", "free", .8), ("sunrise", "numbers", 1))
-for _n in ["library", "drawings", "picks", "people", "name", "editor", "window", "lighthouse-free", "koi-numbers", "owl-free"]:
+for _n in ["library", "drawings", "picks", "people", "name", "editor", "window", "first", "finished", "lighthouse-free", "koi-numbers", "owl-free", "castle-free"]:
     setattr(UiTest, "test_shot_" + _n.replace("-", "_"), lambda self, n=_n: self.shot(n))
 SIZES = ((1620, 2160), (2160, 1620), (954, 1696), (1080, 1440), (810, 1080), (540, 720), (540, 645), (720, 540), (400, 533))
 for _w, _h in SIZES:
