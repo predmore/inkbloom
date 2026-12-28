@@ -14,7 +14,7 @@ process, no network, no idle timers, no animation.
 
 ![All 521 drawings](preview/library-overview.png)
 
-- **521 original drawings** in 20 categories, from 24 areas to 220: 100 easy (under 80 areas), 233 medium, 188 intricate (120 and more).
+- **521 original drawings** in 20 categories, from 24 areas to 220: 100 easy (under 80 areas), 234 medium, 187 intricate (120 and more).
   Each one is a composition of its own, drawn to one [standard](docs/art-standard.md). Contact sheets: [wildlife](preview/sheets/wildlife.png), [birds](preview/sheets/birds.png),
   [ocean life](preview/sheets/ocean.png), [small wonders](preview/sheets/wonders.png), [pets](preview/sheets/pets.png),
   [flowers](preview/sheets/flowers.png), [garden corners](preview/sheets/gardens.png), [landscapes](preview/sheets/landscapes.png),
@@ -48,7 +48,7 @@ catches taps up to 24 px beside its number (sizes at full screen).
 
 ## Install
 
-> InkBloom 1.5.0 looks new and keeps what you have in 1.4: people, favorites and colored pictures, except in 14 drawings that were
+> InkBloom 1.5.0 looks new and keeps what you have in 1.4: people, favorites and colored pictures, except in 26 drawings that were
 > drawn again since. From 1.0–1.3 people and favorites stay, but **colored pictures start anew**, because 1.4 drew every picture again.
 
 [Download the latest release](https://github.com/predmore/inkbloom/releases/latest). Back up
