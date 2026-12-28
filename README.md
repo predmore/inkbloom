@@ -154,9 +154,9 @@ at a fixed path under `/home/root/.config`. Qt 6 opens no packaged file with XML
 
 - **1.5.0 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
   and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
-- **Colors on the panel**: rose, green, mint, sky and gray were changed after a look at a real Paper Pro, where the old
-  ones ran together. The new values are measured apart on screen, but not yet checked on the tablet. The previews show
-  screen colors; the panel shows them differently.
+- **Colors on the panel**: rose, mint, sky and gray were changed after a look at a real Paper Pro, where the old ones ran
+  together. Green is a true green (`#00be00`); the new mint and sky keep it apart from them. The values are measured apart
+  on screen, but not yet checked on the tablet. The previews show screen colors; the panel shows them differently.
 - Anyone can switch to anyone. A person cannot be deleted in the app.
 - The name keys cover Latin letters with common accents. A connected keyboard can type others.
 - The app does not turn with the tablet; a wide layout is used when AppLoad gives it a wide window.

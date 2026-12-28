@@ -22,4 +22,4 @@ function medal(person) { return hex(MEDALS[(Number(String(person).slice(1)) + ME
 function initial(name) { return (Array.from(name)[0] || "").toUpperCase() }
 
 // Black or white, whichever is read better on a color.
-function on(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b < 0.46 ? "white" : "black" }
+function on(c) { return 0.2126 * Math.pow(c.r, 2.2) + 0.7152 * Math.pow(c.g, 2.2) + 0.0722 * Math.pow(c.b, 2.2) < 0.23 ? "white" : "black" }
