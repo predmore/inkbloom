@@ -141,6 +141,7 @@ class App:
         QMetaObject.invokeMethod(self.root, "openDrawing", Q_ARG("QVariant", drawing)); self.settle(); self.mode(mode)
 
     def note(self, drawing): return self.find("note-" + drawing).property("text")
+    def start_over(self): self.press("clear"); self.press("confirm-clear")
     def person(self): return self.find("person").property("text")
     def type(self, text):
         for c in text: self.press("key-space" if c == " " else "key-" + c.upper())
@@ -302,11 +303,62 @@ os.kill(os.getpid(), signal.SIGKILL)"""
     def test_start_over_can_be_undone_and_keeps_the_other_mode(self):
         a = self.start()
         a.open("koi", "numbers"); a.press("swatch-blue"); a.paint("koi", "ripple-1")
-        a.mode("free"); a.press("swatch-red"); a.paint("koi", "water"); a.press("clear")
+        a.mode("free"); a.press("swatch-red"); a.paint("koi", "water"); a.start_over()
         self.assertEqual(a.pixel("koi", "water"), "#ffffff")
         a.press("undo"); self.assertEqual(a.pixel("koi", "water"), HEX["red"])
-        a.press("clear"); a.mode("numbers")
+        a.start_over(); a.mode("numbers")
         self.assertEqual(a.pixel("koi", "ripple-1"), HEX["blue"])
+
+    def test_start_over_asks_first(self):
+        for mode, color, area in (("free", "red", "sun"), ("numbers", "yellow", "sun")):
+            with self.subTest(mode=mode):
+                a = self.start(); a.open("lighthouse", mode); self.assertFalse(a.find("clear").isEnabled()); a.press("clear"); self.assertFalse(a.has("question"), "nothing to clear")
+                a.press("swatch-" + color); a.paint("lighthouse", area); a.press("clear"); self.assertTrue(a.has("question")); self.assertEqual(self.stored("p1", "lighthouse", mode), {area: color})
+                a.press("clear"); self.assertTrue(a.has("question"), "a second tap on the same place answers nothing")
+                q, p = a.find("question"), a.find("picture"); a.tap(p.x() + 20, p.y() + 20); a.tap(q.x() + 12, q.y() + 12); self.assertTrue(a.has("question")); self.assertEqual(self.stored("p1", "lighthouse", mode), {area: color})
+                a.press("cancel-clear"); self.assertFalse(a.has("question")); self.assertEqual(a.pixel("lighthouse", area), HEX[color]); self.assertEqual(self.stored("p1", "lighthouse", mode), {area: color})
+                a.press("clear"); a.press("confirm-clear"); self.assertFalse(a.has("question")); self.assertEqual(a.pixel("lighthouse", area), "#ffffff"); self.assertEqual(self.stored("p1", "lighthouse", mode), {}); self.assertIn("Undo", a.status()); self.assertFalse(a.find("clear").isEnabled())
+                a.press("undo"); self.assertEqual(a.pixel("lighthouse", area), HEX[color]); a.start_over()
+
+    def test_every_other_control_takes_the_question_away(self):
+        a = self.start(); a.open("lighthouse", "free"); a.press("swatch-red"); a.paint("lighthouse", "sun"); a.paint("lighthouse", "sky")
+        for name in ("swatch-sky", "eraser", "pen-only", "pen-only", "undo", "redo", "heart", "mode-free", "mode-numbers"):
+            a.press("clear"); self.assertTrue(a.has("question")); a.press(name); self.assertFalse(a.has("question"), name)
+        a.press("mode-free"); self.assertFalse(a.has("question")); self.assertEqual(len(self.stored("p1", "lighthouse", "free")), 2)
+        a.press("clear"); a.press("back"); a.press("art-lighthouse"); self.assertFalse(a.has("question")); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
+
+    def test_start_over_can_be_asked_of_a_finished_picture(self):
+        self.seed({("fox", "numbers"): -1}, last=["fox"]); a = self.start(); a.jump("fox", "numbers"); a.press("clear"); a.press("cancel-clear"); self.assertTrue(a.has("plaque"))
+        a.start_over(); self.assertFalse(a.has("plaque")); self.assertEqual(self.stored("p1", "fox", "numbers"), {})
+
+    def test_the_question_answers_fingers_with_pen_only_and_a_resting_hand(self):
+        a = self.start(); a.open("lighthouse", "free"); a.press("swatch-red"); a.paint("lighthouse", "sun"); sun, sky, corner = a.spot("lighthouse", "sun"), a.spot("lighthouse", "sky"), a.middle("picture") + QPointF(500, 600)
+        for pen_only in (False, True):
+            with self.subTest(pen_only=pen_only):
+                if pen_only: a.finger_tap(a.middle("pen-only"))
+                a.finger_tap(a.middle("clear")); a.finger_tap(a.middle("cancel-clear")); self.assertFalse(a.has("question")); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
+                # The hand comes to rest on the picture, the pen asks, the hand lifts: nothing is colored and nothing answered.
+                a.fingers(press={0: corner}); a.pen_tap(a.middle("clear")) if pen_only else a.press("clear"); self.assertTrue(a.has("question")); a.fingers(release={0: corner}); self.assertTrue(a.has("question")); self.assertEqual(self.stored("p1", "lighthouse", "free"), {"sun": "red"})
+                a.finger_tap(a.middle("confirm-clear")); self.assertEqual(self.stored("p1", "lighthouse", "free"), {}); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff")
+                a.finger_tap(a.middle("undo")); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
+        a.finger_tap(sky); self.assertIn("Pen only is on", a.status()); self.assertEqual(self.stored("p1", "lighthouse", "free"), {"sun": "red"})
+        a.finger_tap(a.middle("clear")); a.pen_tap(a.middle("confirm-clear")); self.assertEqual(self.stored("p1", "lighthouse", "free"), {})
+
+    def test_start_over_stands_at_the_left(self):
+        """Away from the wrist of a right hand; and in the question the safe answer is on the side of the wrist."""
+        self.seed({("fox", "free"): 9}); a = self.start(); a.jump("fox", "free")
+        def span(name): i = a.find(name); return i.mapRectToScene(i.boundingRect())
+        for w, h in SIZES:
+            with self.subTest(size=(w, h)):
+                a.view.resize(w, h); QTest.qWait(120); b = span("clear")
+                if w < h:
+                    self.assertLess(b.right(), w * .3)
+                    for other in ("status", "pen-only"): self.assertLessEqual(b.right(), span(other).left())
+                else: self.assertLess(b.left() - span("picture").right(), 100, "beside the picture, at the left of the controls")
+                a.press("clear"); yes, no = span("confirm-clear"), span("cancel-clear"); self.assertLess(yes.right(), no.left()); self.assertFalse(yes.intersects(b)); self.assertLess(no.bottom(), h * .75)
+                q, p = span("question"), span("picture"); self.assertTrue(p.top() < q.top() and q.bottom() < p.bottom() and q.left() >= 0 and q.right() <= w, "it lies on the picture, off every other control")
+                for i in ("confirm-clear", "cancel-clear"): self.assertTrue(q.contains(span(i)), i)
+                a.press("cancel-clear")
 
     def test_finger_touch_works_and_a_swipe_does_not_paint(self):
         a = self.start(); a.open("lighthouse", "free"); a.press("swatch-red")
@@ -333,7 +385,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         a.press("undo"); a.tap(sun.x(), sun.y()); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"], "a platform that reports the pen as a plain mouse")
         # Every button still answers a finger, and the pen.
         a.finger_tap(a.middle("undo")); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff"); a.finger_tap(a.middle("redo")); self.assertEqual(a.pixel("lighthouse", "sun"), HEX["red"])
-        a.finger_tap(a.middle("clear")); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff"); a.finger_tap(a.middle("heart")); self.assertTrue(a.find("heart").property("on"))
+        a.finger_tap(a.middle("clear")); a.finger_tap(a.middle("confirm-clear")); self.assertEqual(a.pixel("lighthouse", "sun"), "#ffffff"); a.finger_tap(a.middle("heart")); self.assertTrue(a.find("heart").property("on"))
         a.pen_tap(a.middle("swatch-sky")); a.pen_tap(sky); self.assertEqual(a.pixel("lighthouse", "sky"), HEX["sky"])
         a.finger_tap(a.middle("eraser")); a.finger_tap(sky); self.assertEqual(a.pixel("lighthouse", "sky"), HEX["sky"]); a.pen_tap(sky); self.assertEqual(a.pixel("lighthouse", "sky"), "#ffffff")
         a.finger_tap(a.middle("mode-numbers")); a.finger_tap(a.middle("swatch-yellow")); a.finger_tap(sun); self.assertEqual(self.stored("p1", "lighthouse", "numbers"), {})
@@ -367,8 +419,8 @@ os.kill(os.getpid(), signal.SIGKILL)"""
                 if lifts_first: a.fingers(release={0: sky}); self.assertEqual(self.stored("p1", "lighthouse", "free"), {}, "the resting hand colors")
                 a.pen_tap(sun); self.assertEqual(set(self.stored("p1", "lighthouse", "free")), {"sun"}, "the resting hand keeps the pen out")
                 if not lifts_first: a.fingers(release={0: sky}); self.assertEqual(set(self.stored("p1", "lighthouse", "free")), {"sun"}, "the resting hand colors")
-                a.finger_tap(sky); self.assertIn("Pen only is on", a.status()); a.press("clear"); a.press("pen-only"); a.press("swatch-red")
-                a.finger_tap(sky); self.assertEqual(set(self.stored("p1", "lighthouse", "free")), {"sky"}); a.press("clear")
+                a.finger_tap(sky); self.assertIn("Pen only is on", a.status()); a.start_over(); a.press("pen-only"); a.press("swatch-red")
+                a.finger_tap(sky); self.assertEqual(set(self.stored("p1", "lighthouse", "free")), {"sky"}); a.start_over()
 
     def test_pen_only_belongs_to_a_person_and_is_kept(self):
         a = self.start(); a.open("koi", "free"); a.press("pen-only"); a.press("swatch-red"); a.pen_tap(a.spot("koi", "water")); a.press("back"); a.press("heart-koi")
@@ -514,7 +566,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         a.press("back"); self.assertIn(f"50 of {AREAS['peacock']}", a.note("peacock"))
         a.press("back"); self.assertAlmostEqual(self.bar(a, 1), want(55, 50), delta=.005)
         a = self.restart(); self.assertAlmostEqual(self.bar(a, 1), want(55, 50), delta=.005)
-        a.open("peacock", "free"); a.press("clear"); a.home(); self.assertAlmostEqual(self.bar(a, 1), want(55, 30), delta=.005)
+        a.open("peacock", "free"); a.start_over(); a.home(); self.assertAlmostEqual(self.bar(a, 1), want(55, 30), delta=.005)
 
     def test_progress_is_100_only_when_all_are_complete(self):
         """A whole category, finished but for one area."""
@@ -639,6 +691,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         check("filtered", 5); a.press("next"); check("second page", 5)
         a.jump("fox", "numbers"); check("finished", 7); a.mode("free")
         a.jump("hummingbird", "free"); check("free", 20); a.press("eraser"); fits(); a.press("pen-only"); fits(); a.press("swatch-orange"); check("pen only", 20)
+        a.paint("hummingbird", "sky"); a.press("clear"); self.assertTrue(a.has("question")); check("the question", 20); a.press("cancel-clear"); a.press("undo"); a.press("swatch-orange")
         a.finger_tap(a.spot("hummingbird", "sky")); self.assertIn("Pen only", a.status()); check("pen only, a finger", 20); a.press("pen-only"); check("pen and finger", 20); a.mode("numbers"); check("numbers", 15); a.press("eraser"); fits()
         a.press("swatch-green"); a.paint("hummingbird", "sky"); check("wrong number", 15)  # the longest message
         return a
@@ -673,7 +726,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         def still(where):
             QTest.qWait(300); frames = []; c = a.view.afterRendering.connect(lambda: frames.append(1), Qt.DirectConnection); QTest.qWait(1000); a.view.afterRendering.disconnect(c)
             self.assertEqual(frames, [], "the screen is drawn again while nothing happens: " + where)
-        still("home"); a.category(0); still("drawings"); a.jump("mandala", "numbers"); still("coloring"); a.press("pen-only"); still("pen only"); a.fingers(press={0: a.middle("picture")}); still("a hand on the picture"); a.fingers(release={0: a.middle("picture")}); a.home(); a.press("person"); a.press("add"); a.type("k"); still("typing a name")
+        still("home"); a.category(0); still("drawings"); a.jump("mandala", "numbers"); still("coloring"); a.press("swatch-" + ART["mandala"]["key"][0]); a.paint("mandala", next(r["id"] for r in ART["mandala"]["regions"] if r["n"] == 1)); a.press("clear"); still("the question"); a.press("cancel-clear"); a.press("pen-only"); still("pen only"); a.fingers(press={0: a.middle("picture")}); still("a hand on the picture"); a.fingers(release={0: a.middle("picture")}); a.home(); a.press("person"); a.press("add"); a.type("k"); still("typing a name")
         src = "".join(p.read_text() for p in (ROOT / "ui").glob("*.qml"))
         self.assertEqual(src.count("Timer {"), 2)
         self.assertNotRegex(src, r"(?:repeat|running)\s*:\s*true")
@@ -709,6 +762,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
         elif name == "first": pass
         elif name == "finished": a.jump("rocket", "numbers")
         elif name == "editor": a.jump("turtle", "numbers")
+        elif name == "start-over": a.jump("turtle", "numbers"); a.press("clear"); self.assertTrue(a.has("question"))
         elif name == "window": a.view.resize(540, 720); QTest.qWait(200)
         elif name != "library": a.jump(*name.rsplit("-", 1))
         QTest.qWait(200); a.shot(name + ".png")
@@ -716,7 +770,7 @@ os.kill(os.getpid(), signal.SIGKILL)"""
 
 COLORS = {c: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for c, h in re.findall(r'id: "(\w+)",.*?hex: "(#\w+)"', (ROOT / "ui/Logic.js").read_text())}
 SHOTS = (("lighthouse", "free", 1), ("fox", "free", 1), ("koi", "numbers", .6), ("mandala", "numbers", .45), ("owl", "free", 1), ("turtle", "numbers", .55), ("elephant", "free", 1), ("peacock", "numbers", .7), ("canyon", "free", 1), ("bridge", "numbers", .5), ("windmill", "free", 1), ("butterfly", "free", .4), ("rocket", "numbers", 1), ("castle", "free", .3), ("balloons", "free", .8), ("sunrise", "numbers", 1))
-for _n in ["library", "drawings", "picks", "people", "name", "editor", "window", "first", "finished", "lighthouse-free", "koi-numbers", "owl-free", "castle-free"]:
+for _n in ["library", "drawings", "picks", "people", "name", "editor", "start-over", "window", "first", "finished", "lighthouse-free", "koi-numbers", "owl-free", "castle-free"]:
     setattr(UiTest, "test_shot_" + _n.replace("-", "_"), lambda self, n=_n: self.shot(n))
 SIZES = ((1620, 2160), (2160, 1620), (954, 1696), (1080, 1440), (810, 1080), (640, 853), (540, 720), (540, 645), (720, 540), (400, 533))
 for _w, _h in SIZES:
