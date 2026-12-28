@@ -10,6 +10,8 @@ import "Logic.js" as Logic
 //   artists/<id>/<drawing>.ini        the colors and the history of one drawing, both modes
 // so a tap writes one small file, a start reads one index and the drawing colored last, and nobody's work can reach anybody else's.
 // Drawings themselves are read one at a time from the package; the last few are kept.
+// To open at once, the app starts with the people alone (start). The active person's index follows after the first frame, in
+// steps (step), or at once when somebody taps before that (ready). What a start has to write waits till all is on the screen (flush).
 QtObject {
     id: store
     property url file
@@ -17,6 +19,7 @@ QtObject {
     property var people: Library.firstPeople()
     property var index: Library.freshIndex()        // of the active person
     property bool penOnly: false                    // the active person's choice: only the pen colors
+    property bool loaded: false                     // the index is read
     readonly property string name: Library.person(people, people.active).name
 
     property Component ini: Component { Settings {} }
@@ -38,26 +41,40 @@ QtObject {
         return kept[id]
     }
 
+    // ---- pictures in lists (Picture.qml). They come to their frames all at once, when the last of them is ready: on paper
+    // each change is a flash. Blank ones are read beside the app, colored ones painted one at a time between taps.
+    property Later later: Later {}
+    property var wall: []                           // waiting to be seen
+    readonly property bool hung: waiting === 0
+    property int waiting: 0
+    function hang(p, colored) { wall.push(p); waiting = wall.length; if (colored) later.add(() => { if (wall.indexOf(p) >= 0) p.read() }); else p.blank = true }
+    function take(p) { const i = wall.indexOf(p); if (i >= 0) { wall.splice(i, 1); look() } }
+    function look() { if (wall.every(p => p.ready)) { const all = wall; wall = []; all.forEach(p => p.shown = true) } waiting = wall.length }
+
     // ---- people
     function start() {
         const main = open(file)
         const known = Library.parsePeople(main.value("profiles/list", ""), main.value("profiles/next", 0), main.value("profiles/active", ""))
-        people = known || Library.firstPeople()
-        if (!known) savePeople(main)
         main.destroy()
-        load(true)      // also when the list is lost: the first person's work may still be there
+        people = known || Library.firstPeople(); unsaved = !known
     }
-    function savePeople(open) {
-        const main = open || store.open(file)
+    property bool unsaved: false    // the list of people on disk is missing
+    function flush() { if (unsaved) savePeople(); if (late) saveIndex() }
+    function savePeople() {
+        const main = open(file)
         main.setValue("profiles/list", JSON.stringify(people.list)); main.setValue("profiles/next", people.next); main.setValue("profiles/active", people.active); main.sync()
-        if (!open) main.destroy()
+        main.destroy(); unsaved = false
     }
     function load(existed) {
         const s = open(place(people.active, "index")), x = Library.parseIndex(s.value("state", ""), Catalog.byId)
         penOnly = String(s.value("pen-only", "")) === "true"; s.destroy()
-        index = x ? caughtUp(x) : existed ? rebuilt() : Library.freshIndex()
-        if (!x) { if (existed) before(people.active).reverse().forEach(id => index = Library.withFavorite(index, id, true)); saveIndex() }
+        if (x) { index = caughtUp(x); loaded = true; return }
+        index = Library.freshIndex(); late = true
+        if (existed) { loaded = false; lost = { x: index, at: 0 } } else loaded = true
     }
+    // The next piece of reading the index; ready() does all that is left.
+    function step() { if (lost) rebuild(lost); else if (!loaded) load(true) }      // also when the list is lost: the first person's work may still be there
+    function ready() { while (!loaded) step() }
     // The index is written when a drawing is put away. Should the app have been killed before that, the file of the
     // drawing opened last knows better.
     function caughtUp(x) { return x.recent.length ? counted(x, x.recent[0]) : x }
@@ -67,14 +84,17 @@ QtObject {
         s.destroy()
         return x
     }
-    // A lost or damaged index: the drawings' own files say how far they are. Favorites are gone then.
-    function rebuilt() {
-        let x = Library.freshIndex()
-        Catalog.DRAWINGS.forEach(d => {
-            x = counted(x, d.id)
-            if (Library.best(x, d.id)) x = Library.withOpened(x, d.id, Library.counts(x, d.id)[1] > Library.counts(x, d.id)[0] ? "numbers" : "free")
+    // A lost or damaged index: the drawings' own files say how far they are, some of them at each step. Favorites are gone then.
+    property var lost: null         // { x: the index so far, at: the next drawing }
+    function rebuild(l) {
+        Catalog.DRAWINGS.slice(l.at, l.at + 100).forEach(d => {
+            l.x = counted(l.x, d.id)
+            if (Library.best(l.x, d.id)) l.x = Library.withOpened(l.x, d.id, Library.counts(l.x, d.id)[1] > Library.counts(l.x, d.id)[0] ? "numbers" : "free")
         })
-        return x
+        l.at += 100
+        if (l.at < Catalog.DRAWINGS.length) return
+        before(people.active).reverse().forEach(id => l.x = Library.withFavorite(l.x, id, true))
+        index = l.x; lost = null; loaded = true
     }
     // 1.4 drew every picture again, so colors saved by 1.0 to 1.3 fit no area any more: progress starts anew, in a folder of
     // its own. The people stay, and so do their favorites. The old files are left as they are.
@@ -86,12 +106,12 @@ QtObject {
         if (id === people.active || !Library.person(people, id)) return
         close()
         people = { list: people.list, next: people.next, active: id }
-        savePeople(); load(true)
+        savePeople(); load(true); ready(); flush()
     }
     function add(name) {
         close()
         people = Library.addPerson(people, name, used)
-        savePeople(); load(false)
+        savePeople(); load(false); flush()
     }
     // Whether a folder holds somebody's work, though the list of people does not know them.
     function used(id) {
@@ -123,10 +143,10 @@ QtObject {
     }
     // The colors of a drawing as last seen, for its picture in a list. {} without opening a file when there are none.
     // `of`: a glance, when it is not the active person's.
+    function begunBy(id, of) { const x = of ? of.index : index; return Library.counts(x, id)[Library.mode(x, id) === "numbers" ? 1 : 0] > 0 }
     function fills(id, of) {
-        const x = of ? of.index : index, mode = Library.mode(x, id)
-        if (!Library.counts(x, id)[mode === "numbers" ? 1 : 0]) return {}
-        const s = open(place(of ? of.id : people.active, id)), f = Logic.parse(art(id), mode, s.value(mode, ""), true).fills; s.destroy()
+        if (!begunBy(id, of)) return {}
+        const mode = Library.mode(of ? of.index : index, id), s = open(place(of ? of.id : people.active, id)), f = Logic.parse(art(id), mode, s.value(mode, ""), true).fills; s.destroy()
         return f
     }
     property var desk: null         // the file of the drawing on the desk
@@ -143,5 +163,5 @@ QtObject {
         if (n !== Library.counts(index, id)[mode === "numbers" ? 1 : 0]) { index = Library.withCount(index, id, mode, n); late = true }
     }
     property bool late: false       // the index on disk is behind
-    function close() { if (desk) { desk.sync(); desk.destroy(); desk = null } laid = ""; if (late) saveIndex() }
+    function close() { if (desk) { desk.sync(); desk.destroy(); desk = null } laid = ""; if (loaded) flush() }
 }

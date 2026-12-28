@@ -22,15 +22,8 @@ function unpack(art) {
     })
     return art
 }
-function trace(ctx, d) {
-    ctx.beginPath()
-    ops(d).forEach(function (o) {
-        if (o[0] === "M") ctx.moveTo(o[1], o[2])
-        else if (o[0] === "L") ctx.lineTo(o[1], o[2])
-        else if (o[0] === "C") ctx.bezierCurveTo(o[1], o[2], o[3], o[4], o[5], o[6])
-        else ctx.closePath()
-    })
-}
+// The canvas reads such a path itself, several times faster than it can be told one command after the other from here.
+function trace(ctx, d) { ctx.path = d }
 // Paints one region or ink line; the context is already moved and scaled to picture units.
 function paint(ctx, item, fill) {
     ctx.save()

@@ -2,7 +2,7 @@
 
 An offline tap-to-fill coloring book for the reMarkable Paper Pro. It runs in
 [AppLoad](https://github.com/asivery/rm-appload) (a xovi extension) and is plain QML and JavaScript: no helper
-process, no network, no idle timers, no animation.
+process, no network, no idle timers, no animation. It opens at once and fills in what takes longer: [the start](#the-start).
 
 | Library | A category | Coloring by numbers | Free color |
 |---|---|---|---|
@@ -142,6 +142,23 @@ The reasons for the look: [docs/ux-review-1.5.md](docs/ux-review-1.5.md), for th
 
 Titles are set in a cut of [Young Serif](https://github.com/noirblancrouge/YoungSerif), everything else in one of
 [Source Sans](https://github.com/adobe-fonts/source-sans), both under the [SIL Open Font License](ui/fonts/OFL.txt).
+
+## The start
+
+AppLoad's window stands still until `main.qml` is read and built, so that does as little as it can. In order:
+
+1. The list of people is read, and the bar of the first screen is built: name, Switch, Close. That is the first frame.
+2. The active person's index is read. If it is lost, it is put together again from their drawings, a hundred at a time.
+3. The first screen is built between frames and shown in one piece, with empty frames where pictures go. Everything answers.
+4. Blank pictures are read on another thread, colored ones painted one at a time. They all appear together, because on paper each change is a flash.
+5. What a first start has to write is written. After that nothing runs, not even a timer.
+   The other screens are files of their own, read when they are opened.
+
+A tap at any moment first reads what is still missing of 1 and 2, then does what it says. Other screens fill their pictures as in 4.
+
+`.deps/venv/bin/python tools/startup.py [FOLDER ...]` measures it, and compares builds. On a PC, medians in milliseconds from the tap on the icon:
+
+@@TABLE@@
 
 ## AppLoad conventions used
 

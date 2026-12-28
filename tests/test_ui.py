@@ -6,7 +6,7 @@ import ctypes, json, os, pathlib, re, subprocess, sys, tempfile, time, unittest
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 os.environ["NUMPY_MADVISE_HUGEPAGE"] = "0"  # numpy asks for huge pages, which can stall for minutes in a container
-from PySide6.QtCore import Q_ARG, QMetaObject, QPoint, QPointF, QResource, QSettings, Qt, QUrl, qInstallMessageHandler
+from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QPoint, QPointF, QResource, QSettings, Qt, QUrl, qInstallMessageHandler
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QInputDevice, QPointingDevice
 import PySide6, shiboken6
 from PySide6.QtQuick import QQuickItem, QQuickView
@@ -52,7 +52,7 @@ class App:
     """One run of the app with its own save file."""
     serial = 0
 
-    def __init__(self, save, w=1620, h=2160):
+    def __init__(self, save, w=1620, h=2160, wait=True):
         App.serial += 1
         self.prefix = f"/TEST{App.serial}"
         assert QResource.registerResource(str(APP / "resources.rcc"), self.prefix)
@@ -64,17 +64,22 @@ class App:
         self.view.setSource(QUrl("qrc:" + self.prefix + entry))
         self.root = self.view.rootObject()
         assert self.root, warnings
+        if not wait: return self.view.show()
         self.view.show()
         QTest.qWaitForWindowExposed(self.view)
         self.settle()
 
-    def settle(self): QTest.qWait(60)
+    def settle(self):
+        """Time to answer, then until every picture hangs and, after the start, nothing is left to do."""
+        QTest.qWait(60); end = time.time() + 20
+        while not (self.root.property("complete") and self.root.property("settled")):
+            assert time.time() < end, "the start does not end"; QTest.qWait(5)
 
     def close(self):
         self.root.unloading()
         self.view.close()
         self.view.deleteLater()
-        self.settle()
+        QTest.qWait(60)
         QResource.unregisterResource(str(APP / "resources.rcc"), self.prefix)
 
     def items(self, item=None):
@@ -728,9 +733,101 @@ os.kill(os.getpid(), signal.SIGKILL)"""
             self.assertEqual(frames, [], "the screen is drawn again while nothing happens: " + where)
         still("home"); a.category(0); still("drawings"); a.jump("mandala", "numbers"); still("coloring"); a.press("swatch-" + ART["mandala"]["key"][0]); a.paint("mandala", next(r["id"] for r in ART["mandala"]["regions"] if r["n"] == 1)); a.press("clear"); still("the question"); a.press("cancel-clear"); a.press("pen-only"); still("pen only"); a.fingers(press={0: a.middle("picture")}); still("a hand on the picture"); a.fingers(release={0: a.middle("picture")}); a.home(); a.press("person"); a.press("add"); a.type("k"); still("typing a name")
         src = "".join(p.read_text() for p in (ROOT / "ui").glob("*.qml"))
-        self.assertEqual(src.count("Timer {"), 2)
+        self.assertEqual(src.count("Timer {"), 4)       # two wipe a finished page, two at the start: Later.qml and main.qml
         self.assertNotRegex(src, r"(?:repeat|running)\s*:\s*true")
         for word in ("Animation", "Behavior", "Transition", "AnimatedImage"): self.assertNotIn(word, src)
+
+    # ---- the start
+    def quick(self, *a):
+        """A start that is not waited for: AppLoad has loaded the app, and nothing else has happened yet."""
+        self.apps.append(App(self.save, *a, wait=False)); return self.apps[-1]
+
+    def clocks(self, a):
+        """Every timer of the app that runs, wherever it is."""
+        return [t for t in a.root.findChildren(QObject) if t.metaObject().className().startswith("QQmlTimer") and t.property("running")]
+
+    def test_the_first_frame_needs_no_work_and_the_rest_follows_by_itself(self):
+        self.seed({("fox", "free"): 9, ("koi", "numbers"): 5}, last=["koi"])
+        a = self.quick(); self.assertTrue(a.has("home")); self.assertTrue(a.has("close")); self.assertEqual(a.person(), "Artist 1")
+        self.assertFalse(a.has("category-0")); self.assertFalse(a.root.property("drawn")); self.assertFalse(self.save.exists(), "written before the first frame")
+        shots = []; a.view.afterRendering.connect(lambda: shots.append(1), Qt.DirectConnection); seen = []; end = time.time() + 20
+        while not a.root.property("settled") and time.time() < end:
+            app.processEvents()
+            if shots:
+                shots.clear(); i = a.view.grabWindow()
+                if not seen or i != seen[-1]: seen.append(i)
+        self.assertTrue(a.root.property("complete")); self.assertTrue(a.has("category-19")); self.assertTrue(self.save.exists())
+        self.assertLessEqual(len(seen), 5, "on paper every change is a flash"); a.settle(); self.assertEqual(a.view.grabWindow(), seen[-1])
+
+    def test_no_clock_runs_after_the_start(self):
+        a = self.start(); self.assertEqual(self.clocks(a), []); self.assertGreaterEqual(len([t for t in a.root.findChildren(QObject) if t.metaObject().className().startswith("QQmlTimer")]), 2, "the timers are not found")
+        for go in ("category-0", "back", "find-picks", "back", "person", "back", "continue"): a.press(go); self.assertEqual(self.clocks(a), [], go)
+
+    def test_a_tap_at_any_moment_of_the_start_is_answered(self):
+        """The same tap after 0, 1, 2, ... turns of the start: on the person, on Continue as soon as it is there, on Close."""
+        self.seed({("fox", "free"): 9, ("koi", "free"): 5, ("owl", "free"): 5, ("turtle", "free"): 5}); s = QSettings(str(self.file("p1", "index")), QSettings.IniFormat)
+        whole = json.loads(s.value("state")); del s
+        def tap(a, name): c = a.middle(name); QTest.mouseClick(a.view, Qt.LeftButton, Qt.NoModifier, QPoint(round(c.x()), round(c.y())))
+        for turns in list(range(12)) + [16, 24, 40, 80]:
+            for name, there in (("person", "people"), ("continue", "picture"), ("category-0", "drawings"), ("find-surprise", "picture")):
+                with self.subTest(turns=turns, name=name):
+                    a = self.quick(); QTest.qWaitForWindowExposed(a.view)
+                    for _ in range(turns): app.processEvents()
+                    while not a.has(name): app.processEvents()
+                    tap(a, name); self.assertTrue(a.has(there)); a.settle(); self.assertTrue(a.has(there)); self.assertEqual(self.clocks(a), [])
+                    if name == "continue": self.assertEqual(self.index("p1")["recent"][0], "fox")
+                    a.home(); self.assertEqual(a.find("find-started").property("note"), "4"); self.assertEqual(self.index("p1")["counts"], whole["counts"])
+                    self.apps.pop().close()
+        a = self.quick(); fired = []; a.root.close.connect(lambda: fired.append(1)); QTest.qWaitForWindowExposed(a.view); tap(a, "close"); self.assertEqual(fired, [1])
+
+    def test_a_window_that_does_not_tell_of_its_frames(self):
+        """The app starts all the same, a moment later."""
+        a = self.quick(); next(c for c in a.root.findChildren(QObject) if c.metaObject().className().startswith("QQmlConnections")).setProperty("enabled", False)
+        QTest.qWait(100); self.assertFalse(a.root.property("drawn")); a.settle(); self.assertTrue(a.has("category-0")); self.assertEqual(self.clocks(a), [])
+
+    def test_closed_at_any_moment_of_the_start(self):
+        """The window and its engine go away while something is still being read, built or painted."""
+        self.seed({("fox", "free"): 9, ("koi", "free"): 5})
+        for turns in range(30):
+            a = self.quick(); [app.processEvents() for _ in range(turns)]; self.apps.pop().close()
+        a = self.start(); self.assertEqual(a.find("find-started").property("note"), "2")
+
+    def test_closed_before_it_has_read_anything(self):
+        """Nothing may be written over work that was not read yet."""
+        self.seed({("fox", "free"): 9}); files = lambda: {f: f.read_bytes() for f in self.save.parent.rglob("*.ini")}; was = files()
+        a = self.quick(); self.apps.pop().close(); self.assertEqual({f: b for f, b in files().items() if f != self.save}, was)
+        self.file("p1", "index").unlink(); self.quick(); self.apps.pop().close(); a = self.start(); a.reach("fox"); self.assertIn("9 of", a.note("fox"))
+
+    def test_a_lost_index_is_found_again_whatever_is_tapped_meanwhile(self):
+        self.seed({("fox", "free"): 9, (IDS[-1], "numbers"): 5}, last=[IDS[-1]])
+        for turns in (0, 1, 2, 3, 5, 8):
+            with self.subTest(turns=turns):
+                self.file("p1", "index").unlink(); a = self.quick(); QTest.qWaitForWindowExposed(a.view)
+                for _ in range(turns): app.processEvents()
+                c = a.middle("person"); QTest.mouseClick(a.view, Qt.LeftButton, Qt.NoModifier, c.toPoint()); a.settle(); a.home()
+                self.assertEqual(a.find("find-started").property("note"), "2"); self.assertEqual(self.index("p1")["counts"], {"fox": [9, 0], IDS[-1]: [0, 5]}); self.apps.pop().close()
+
+    def test_a_first_tap_that_colors_is_safe_while_the_start_goes_on(self):
+        a = self.quick(); QTest.qWaitForWindowExposed(a.view)
+        while not a.has("continue"): app.processEvents()
+        a.press("continue"); d = self.index("p1")["recent"][0]; r = ART[d]["regions"][0]["id"]; a.press("swatch-red"); a.paint(d, r); self.assertEqual(self.stored("p1", d, "free"), {r: "red"})
+        a = self.restart(); self.assertEqual(self.index("p1")["counts"], {d: [1, 0]}); a.press("continue"); self.assertEqual(a.pixel(d, r), HEX["red"])
+
+    def test_people_who_switch_during_the_start_keep_their_own(self):
+        a = self.start(); a.open("koi", "free"); a.press("swatch-red"); a.paint("koi", "water"); a.add("Kim"); self.apps.pop().close()
+        for turns in (0, 2, 4, 8, 16):
+            with self.subTest(turns=turns):
+                a = self.quick(); QTest.qWaitForWindowExposed(a.view)
+                for _ in range(turns): app.processEvents()
+                a.settle = lambda: None; who = a.person(); a.press("person"); a.press("person-p1" if who == "Kim" else "person-p2"); del a.settle; a.settle()
+                self.assertNotEqual(a.person(), who); self.assertEqual(a.find("find-started").property("note"), "1" if who == "Kim" else "0"); self.apps.pop().close()
+        self.assertEqual([self.index(p)["counts"] for p in ("p1", "p2")], [{"koi": [1, 0]}, {}])
+
+    def test_pictures_come_all_at_once(self):
+        """A page of blank and colored pictures: empty frames, then every picture."""
+        self.seed({(d, "free"): 20 for d in IDS[:4]}); a = self.start(); c = a.middle("category-0"); QTest.mouseClick(a.view, Qt.LeftButton, Qt.NoModifier, c.toPoint()); seen = set()
+        while not a.root.property("complete"): seen.add(tuple(i.property("shown") for i in a.items() if i.objectName() == "thumb")); app.processEvents()
+        seen.add(tuple(i.property("shown") for i in a.items() if i.objectName() == "thumb")); self.assertEqual({len(set(s)) for s in seen}, {1}); self.assertEqual(sorted(s[0] for s in seen), [False, True])
 
     def test_memory_and_files_stay_bounded(self):
         """A walk through the whole library and forty drawings: only a few drawings are held, no save is made by looking."""

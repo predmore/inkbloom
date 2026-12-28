@@ -16,22 +16,34 @@ Item {
     property var glance: null           // of another person than the active one: Store.glance
     property bool sample: false         // the left half in the colors of the key, to show what the page wants to become
     property var fills: ({})
-    property bool colored: false
-    Component.onCompleted: { fills = sample ? store.sample(art) : store.fills(art, glance); colored = Object.keys(fills).length > 0 }
+    property bool colored: false        // known from the index at once, so that nothing moves when the picture comes
+    property bool known: false          // the colors are read
+    readonly property var seen: shown ? fills : ({})
+    property bool blank: false          // no colors: the ready-made picture will do
+    property bool painted: false
+    readonly property bool ready: painted || (blank && (!(side > 1) || sheet.status === Image.Ready || sheet.status === Image.Error))
+    property bool shown: false
+    onReadyChanged: if (ready) store.look()
+    Component.onCompleted: { colored = sample || store.begunBy(art, glance); store.hang(p, colored) }
+    Component.onDestruction: store.take(p)
+    function read() { fills = sample ? store.sample(art) : store.fills(art, glance); colored = Object.keys(fills).length > 0; blank = !colored; known = true }
     clip: true
 
     Image {
-        visible: !p.colored
+        id: sheet
+        visible: p.shown
         x: (p.width - p.side) / 2; y: p.shift; width: p.side; height: p.side
-        source: p.colored || !(p.side > 1) ? "" : "thumb/" + p.art + ".png"
+        source: !p.blank || !(p.side > 1) ? "" : "thumb/" + p.art + ".png"
         sourceSize: Qt.size(Math.ceil(p.side), Math.ceil(p.side))
-        cache: false; asynchronous: false
+        cache: false; asynchronous: true
     }
     Loader {
-        active: p.colored; anchors.fill: parent
+        active: p.colored && p.known; anchors.fill: parent
         sourceComponent: Canvas {
             objectName: "colored"
             renderStrategy: Canvas.Immediate
+            opacity: p.shown ? 1 : 0
+            onPainted: p.painted = true
             onPaint: {
                 const ctx = getContext("2d"), k = p.side / Geo.SIZE
                 ctx.reset()
