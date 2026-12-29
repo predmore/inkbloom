@@ -141,14 +141,18 @@ drawn to one [standard](docs/art-standard.md).
 InkBloom is plain QML and JavaScript, without a helper process.
 
 ```
-./build.sh setup    # once: Qt's Python package into .deps/venv (needs uv and network)
+./build.sh setup    # once: Qt's Python package into .deps/venv, with uv or else python3 and pip (needs network)
 ./build.sh          # dist/inkbloom/ and dist/inkbloom-VERSION.zip (needs node and zip)
+
+./build.sh setup test   # once, for the tests and showcase.py: also numpy, scipy and python-xlib
 ./build.sh test     # build, then all tests, headless; also renders the screens in preview/. TEST_JOBS=4 sets how many at a time
 ./build.sh sheets   # build, then the contact sheets in preview/sheets
 .deps/venv/bin/python tools/showcase.py   # after build.sh test: the framed screens above, in docs/showcase
 python3 tools/package.py    # after build.sh: dist/inkbloom-VERSION-r0.apk for Vellum
 sh tools/check-package.sh   # installs and removes that APK in a throwaway Alpine container (needs Docker)
 ```
+
+**[How the build works](docs/build.md)** walks through the build step by step, with every file that runs in it.
 
 The drawings are built in parallel, and one that has not changed is not built again. From nothing, build and tests took
 10 minutes on four cores, and a bit over one minute on 24 threads.
@@ -171,7 +175,7 @@ The drawings are built in parallel, and one that has not changed is not built ag
 24 titles of 1.x are in `art/*.mjs`. [docs/art-standard.md](docs/art-standard.md) says what a page must be like and how to
 get there; `tools/draft.sh wildlife wolf` shows a drawing being worked on in a second, `tools/review.sh OUT wildlife` makes large
 sheets of line art to judge. To add a drawing, write a `scene` with a new id.
-`tools/build-art.mjs` turns each into one file in `build/art`, places the numbers, and writes `ui/Catalog.js`, the
+`tools/build-art.mjs`, with its parts in `tools/art`, turns each into one file in `build/art`, places the numbers, and writes `ui/Catalog.js`, the
 index the app keeps in memory. It cuts areas that lines divide into separate ones (`sky`, `sky~2`, ...), leaves out what
 is hidden or too small to tap, closes hairline gaps between lines, and says repeated outlines only once. Saves refer to the ids of the
 areas, so do not change a released drawing; after adding new ones run `node tests/art.mjs lock`.

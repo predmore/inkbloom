@@ -1,90 +1,265 @@
-// Drawing tools for the illustrations. A shape is a list of absolute commands; every tool returns one.
-const rad = d => d * Math.PI / 180
-export const polar = (cx, cy, r, deg) => [cx + r * Math.cos(rad(deg)), cy + r * Math.sin(rad(deg))]
-export const poly = (...p) => [['M', ...p[0]], ...p.slice(1).map(q => ['L', ...q]), ['Z']]
-export const line = (...p) => poly(...p).slice(0, -1)
+// Basic shapes. A shape is a list of drawing commands with absolute coordinates, as in an SVG path:
+//   ['M', x, y]  start here        ['C', x1, y1, x2, y2, x, y]  a Bezier curve to x, y
+//   ['L', x, y]  a line to x, y    ['Z']                        close the outline
+// Every function here returns a shape, if nothing else is said. Points are [x, y], angles are in
+// degrees.
+const toRadians = (degrees) => (degrees * Math.PI) / 180
+
+// The point at a distance and angle from a center.
+export const polar = (cx, cy, radius, angle) => [
+  cx + radius * Math.cos(toRadians(angle)),
+  cy + radius * Math.sin(toRadians(angle))
+]
+
+export const poly = (...points) => [
+  ['M', ...points[0]],
+  ...points.slice(1).map((point) => ['L', ...point]),
+  ['Z']
+]
+
+export const line = (...points) => poly(...points).slice(0, -1)
+
 export const rect = (x, y, w, h) => poly([x, y], [x + w, y], [x + w, y + h], [x, y + h])
-export const join = (...s) => s.flat()
+
+export const join = (...shapes) => shapes.flat()
+
 // A soft curve through the points (Catmull-Rom).
-export function curve(p, closed = false) {
-  const n = p.length, at = i => closed ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))]
-  const out = [['M', ...p[0]]]
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
-    out.push(['C', b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, ...c])
+export function curve(points, closed = false) {
+  const count = points.length
+  const pointAt = (i) =>
+    closed ? points[(i + count) % count] : points[Math.max(0, Math.min(count - 1, i))]
+  const shape = [['M', ...points[0]]]
+  for (let i = 0; i < (closed ? count : count - 1); i++) {
+    const before = pointAt(i - 1)
+    const start = pointAt(i)
+    const end = pointAt(i + 1)
+    const after = pointAt(i + 2)
+    shape.push([
+      'C',
+      start[0] + (end[0] - before[0]) / 6,
+      start[1] + (end[1] - before[1]) / 6,
+      end[0] - (after[0] - start[0]) / 6,
+      end[1] - (after[1] - start[1]) / 6,
+      ...end
+    ])
   }
-  if (closed) out.push(['Z'])
-  return out
+  if (closed) shape.push(['Z'])
+  return shape
 }
-export const blob = (...p) => curve(p, true)
-export const soft = (...p) => curve(p)
+
+export const blob = (...points) => curve(points, true)
+export const soft = (...points) => curve(points)
+
 // A soft top edge from the first to the last point, closed along the bottom at y.
-export const ground = (y, ...p) => [...curve(p), ['L', p.at(-1)[0], y], ['L', p[0][0], y], ['Z']]
+export const ground = (y, ...points) => [
+  ...curve(points),
+  ['L', points.at(-1)[0], y],
+  ['L', points[0][0], y],
+  ['Z']
+]
+
 export function ellipse(cx, cy, rx, ry = rx, rot = 0) {
-  const k = 0.5523, m = [['M', 1, 0], ['C', 1, k, k, 1, 0, 1], ['C', -k, 1, -1, k, -1, 0], ['C', -1, -k, -k, -1, 0, -1], ['C', k, -1, 1, -k, 1, 0], ['Z']]
-  return move(m, { sx: rx, sy: ry, rot, x: cx, y: cy })
+  const k = 0.5523 // places the control points so that four curves make a circle
+  const circle = [
+    ['M', 1, 0],
+    ['C', 1, k, k, 1, 0, 1],
+    ['C', -k, 1, -1, k, -1, 0],
+    ['C', -1, -k, -k, -1, 0, -1],
+    ['C', k, -1, 1, -k, 1, 0],
+    ['Z']
+  ]
+  return move(circle, { sx: rx, sy: ry, rot, x: cx, y: cy })
 }
-// Scale, then turn (degrees), then shift.
-export function move(s, { x = 0, y = 0, rot = 0, sx = 1, sy = sx } = {}) {
-  const c = Math.cos(rad(rot)), n = Math.sin(rad(rot))
-  return s.map(([o, ...v]) => {
-    const r = [o]
-    for (let i = 0; i < v.length; i += 2) { const a = v[i] * sx, b = v[i + 1] * sy; r.push(x + a * c - b * n, y + a * n + b * c) }
-    return r
+
+// Scales a shape, then turns it, then shifts it.
+export function move(shape, { x = 0, y = 0, rot = 0, sx = 1, sy = sx } = {}) {
+  const cos = Math.cos(toRadians(rot))
+  const sin = Math.sin(toRadians(rot))
+  return shape.map(([letter, ...numbers]) => {
+    const moved = [letter]
+    for (let i = 0; i < numbers.length; i += 2) {
+      const scaledX = numbers[i] * sx
+      const scaledY = numbers[i + 1] * sy
+      moved.push(x + scaledX * cos - scaledY * sin, y + scaledX * sin + scaledY * cos)
+    }
+    return moved
   })
 }
-// A petal from radius r0 to r1 around a centre, w wide at its widest (at `belly` of its length), pointing at deg.
-export function petal(cx, cy, deg, r0, r1, w, belly = 0.55) {
-  const l = r1 - r0, m = r0 + l * belly, h = w / 2
-  return move([['M', r0, 0], ['C', r0 + l * 0.12, -h * 0.75, m - l * 0.25, -h, m, -h], ['C', m + l * 0.25, -h, r1 - l * 0.16, -h * 0.2, r1, 0],
-    ['C', r1 - l * 0.16, h * 0.2, m + l * 0.25, h, m, h], ['C', m - l * 0.25, h, r0 + l * 0.12, h * 0.75, r0, 0], ['Z']], { x: cx, y: cy, rot: deg })
+
+// A petal that points away from a center, from radius r0 to r1. It is `width` wide at `belly` of
+// its length.
+export function petal(cx, cy, angle, r0, r1, width, belly = 0.55) {
+  const length = r1 - r0
+  const middle = r0 + length * belly
+  const half = width / 2
+  const pointingRight = [
+    ['M', r0, 0],
+    ['C', r0 + length * 0.12, -half * 0.75, middle - length * 0.25, -half, middle, -half],
+    ['C', middle + length * 0.25, -half, r1 - length * 0.16, -half * 0.2, r1, 0],
+    ['C', r1 - length * 0.16, half * 0.2, middle + length * 0.25, half, middle, half],
+    ['C', middle - length * 0.25, half, r0 + length * 0.12, half * 0.75, r0, 0],
+    ['Z']
+  ]
+  return move(pointingRight, { x: cx, y: cy, rot: angle })
 }
-// The arc of a circle as curves, from where the pen is (at angle a) to angle b.
-export function arc(cx, cy, r, a, b) {
-  const n = Math.max(1, Math.ceil(Math.abs(b - a) / 45)), st = (b - a) / n, k = 4 / 3 * Math.tan(rad(st) / 4) * r, out = []
-  for (let i = 0; i < n; i++) {
-    const p = a + i * st, q = p + st, [x, y] = polar(cx, cy, r, p), [u, v] = polar(cx, cy, r, q)
-    out.push(['C', x - k * Math.sin(rad(p)), y + k * Math.cos(rad(p)), u + k * Math.sin(rad(q)), v - k * Math.cos(rad(q)), u, v])
+
+// The arc of a circle as curves without a start: to be added where the pen is already at angle
+// `from`.
+export function arc(cx, cy, radius, from, to) {
+  const count = Math.max(1, Math.ceil(Math.abs(to - from) / 45))
+  const step = (to - from) / count
+  const handle = (4 / 3) * Math.tan(toRadians(step) / 4) * radius
+  const curves = []
+  for (let i = 0; i < count; i++) {
+    const a = from + i * step
+    const b = a + step
+    const [x0, y0] = polar(cx, cy, radius, a)
+    const [x1, y1] = polar(cx, cy, radius, b)
+    curves.push([
+      'C',
+      x0 - handle * Math.sin(toRadians(a)),
+      y0 + handle * Math.cos(toRadians(a)),
+      x1 + handle * Math.sin(toRadians(b)),
+      y1 - handle * Math.cos(toRadians(b)),
+      x1,
+      y1
+    ])
   }
-  return out
+  return curves
 }
-// A piece of a ring between two radii and two angles; r0 = 0 gives a wedge.
-export const sector = (cx, cy, r0, r1, a, b) => [['M', ...polar(cx, cy, r1, a)], ...arc(cx, cy, r1, a, b), ['L', ...polar(cx, cy, r0, b)], ...(r0 ? arc(cx, cy, r0, b, a) : []), ['Z']]
-export const star = (cx, cy, r, n = 5, inner = .5, turn = -90) => poly(...Array.from({ length: n * 2 }, (_, i) => polar(cx, cy, i % 2 ? r * inner : r, turn + i * 180 / n)))
-export const flip = (sh, axis = 750) => move(sh, { x: axis * 2, sx: -1, sy: 1 })
-// A point and direction on the soft curve through the points, t from 0 to 1.
-export function along(p, t) {
-  const n = p.length - 1, f = Math.min(n - 1e-6, Math.max(0, t * n)), i = Math.floor(f), u = f - i, g = j => p[Math.max(0, Math.min(n, j))]
-  const [a, b, c, e] = [g(i - 1), g(i), g(i + 1), g(i + 2)]
-  const v = q => .5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - e[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + e[q]) * u ** 3)
-  const w = q => .5 * ((c[q] - a[q]) + 2 * (2 * a[q] - 5 * b[q] + 4 * c[q] - e[q]) * u + 3 * (3 * b[q] - a[q] - 3 * c[q] + e[q]) * u * u)
-  const l = Math.hypot(w(0), w(1)) || 1
-  return { p: [v(0), v(1)], t: [w(0) / l, w(1) / l] }
+
+// A piece of a ring between two radii and two angles. With r0 = 0 it is a wedge.
+export const sector = (cx, cy, r0, r1, from, to) => [
+  ['M', ...polar(cx, cy, r1, from)],
+  ...arc(cx, cy, r1, from, to),
+  ['L', ...polar(cx, cy, r0, to)],
+  ...(r0 ? arc(cx, cy, r0, to, from) : []),
+  ['Z']
+]
+
+export function star(cx, cy, radius, n = 5, inner = 0.5, turn = -90) {
+  const corners = Array.from({ length: n * 2 }, (_, i) =>
+    polar(cx, cy, i % 2 ? radius * inner : radius, turn + (i * 180) / n)
+  )
+  return poly(...corners)
 }
-// A limb, stem or trunk along a soft curve; `w` holds its half widths from start to end. from/to cut out a stretch.
-export function tube(p, w, from = 0, to = 1, round = true) {
-  const L = [], R = [], n = Math.max(4, Math.round(14 * (to - from)))
-  const wide = t => { const f = Math.min(w.length - 1 - 1e-6, t * (w.length - 1)), i = Math.floor(f); return w[i] + (w[i + 1] - w[i]) * (f - i) }
-  for (let k = 0; k <= n; k++) {
-    const t = from + (to - from) * k / n, { p: q, t: d } = along(p, t), h = wide(t)
-    L.push([q[0] - d[1] * h, q[1] + d[0] * h]); R.unshift([q[0] + d[1] * h, q[1] - d[0] * h])
+
+export const flip = (shape, axis = 750) => move(shape, { x: axis * 2, sx: -1, sy: 1 })
+
+// The place `p` and the direction `t` (of length 1) on the soft curve through the points, where
+// `at` runs from 0 to 1.
+export function along(points, at) {
+  const last = points.length - 1
+  const position = Math.min(last - 1e-6, Math.max(0, at * last))
+  const index = Math.floor(position)
+  const u = position - index
+  const pointAt = (i) => points[Math.max(0, Math.min(last, i))]
+  const [a, b, c, d] = [index - 1, index, index + 1, index + 2].map(pointAt)
+  // The Catmull-Rom polynomial between b and c, and its derivative, for one axis (0 is x, 1 is y).
+  const place = (axis) =>
+    0.5 *
+    (2 * b[axis] +
+      (c[axis] - a[axis]) * u +
+      (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis]) * u * u +
+      (3 * b[axis] - a[axis] - 3 * c[axis] + d[axis]) * u ** 3)
+  const slope = (axis) =>
+    0.5 *
+    (c[axis] -
+      a[axis] +
+      2 * (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis]) * u +
+      3 * (3 * b[axis] - a[axis] - 3 * c[axis] + d[axis]) * u * u)
+  const length = Math.hypot(slope(0), slope(1)) || 1
+  return { p: [place(0), place(1)], t: [slope(0) / length, slope(1) / length] }
+}
+
+// A limb, stem or trunk along a soft curve. `halfWidths` go from its start to its end; from and to
+// cut out a stretch.
+export function tube(points, halfWidths, from = 0, to = 1, round = true) {
+  const widthAt = (at) => {
+    const last = halfWidths.length - 1
+    const position = Math.min(last - 1e-6, at * last)
+    const index = Math.floor(position)
+    return halfWidths[index] + (halfWidths[index + 1] - halfWidths[index]) * (position - index)
   }
-  const cap = (t, s) => { const { p: q, t: d } = along(p, t), h = wide(t); return [45, 90, 135].map(a => { const u = h * Math.sin(rad(a)) * s, v = h * Math.cos(rad(a)) * s; return [q[0] + d[0] * u - d[1] * v, q[1] + d[1] * u + d[0] * v] }) }
-  if (round) return curve([...cap(from, -1), ...L, ...cap(to, 1), ...R], true)
-  return [...curve(L), ['L', ...R[0]], ...curve(R).slice(1), ['Z']]
+
+  const leftSide = []
+  const rightSide = [] // from the end back to the start
+  const steps = Math.max(4, Math.round(14 * (to - from)))
+  for (let k = 0; k <= steps; k++) {
+    const at = from + ((to - from) * k) / steps
+    const { p, t } = along(points, at)
+    const half = widthAt(at)
+    leftSide.push([p[0] - t[1] * half, p[1] + t[0] * half])
+    rightSide.unshift([p[0] + t[1] * half, p[1] - t[0] * half])
+  }
+  if (!round)
+    return [...curve(leftSide), ['L', ...rightSide[0]], ...curve(rightSide).slice(1), ['Z']]
+
+  // The round end at the start (side -1) or at the end (side 1).
+  const cap = (at, side) => {
+    const { p, t } = along(points, at)
+    const half = widthAt(at)
+    return [45, 90, 135].map((angle) => {
+      const forward = half * Math.sin(toRadians(angle)) * side
+      const sideways = half * Math.cos(toRadians(angle)) * side
+      return [p[0] + t[0] * forward - t[1] * sideways, p[1] + t[1] * forward + t[0] * sideways]
+    })
+  }
+  return curve([...cap(from, -1), ...leftSide, ...cap(to, 1), ...rightSide], true)
 }
-export const cloud = (x, y, k = 1, ky = k) => move(blob([-170, 40], [-195, -15], [-140, -60], [-80, -62], [-30, -120], [50, -112], [90, -62], [150, -62], [195, -10], [165, 42], [0, 50]), { x, y, sx: k, sy: ky })
-// One drawing: region() adds an area to colour, ink() a black line (w) or black mark (fill); later is in front.
-// `skip` names areas of a repeated pattern that would lie wholly behind something else.
+
+export function cloud(x, y, scale = 1, scaleY = scale) {
+  const outline = [
+    [-170, 40],
+    [-195, -15],
+    [-140, -60],
+    [-80, -62],
+    [-30, -120],
+    [50, -112],
+    [90, -62],
+    [150, -62],
+    [195, -10],
+    [165, 42],
+    [0, 50]
+  ]
+  return move(blob(...outline), { x, y, sx: scale, sy: scaleY })
+}
+
+// Collects one drawing without the helpers of kit.mjs. region() adds an area to color, ink() a
+// black line of width w or, with `fill`, a black mark; later is in front. `skip` names the areas of
+// a repeated pattern that would lie wholly behind something else.
 export function drawing(id, title, key, skip = '') {
-  let items = []; const all = items, out = new Set(skip.split(' '))
+  const all = []
+  const skipped = new Set(skip.split(' '))
+  let items = all // where new items go
   return {
-    id, title, key, items: all,
-    region(name, colour, shape, w = 6) { if (!out.has(name)) items.push({ id: name, n: key.indexOf(colour) + 1, shape, w }) },
-    ink(shape, w = 6, fill = false) { items.push({ shape, w, fill }) },
-    // One heavy contour around everything drawn in it, w units outside the shapes.
+    id,
+    title,
+    key,
+    items: all,
+    region(name, color, shape, w = 6) {
+      if (!skipped.has(name)) items.push({ id: name, n: key.indexOf(color) + 1, shape, w })
+    },
+    ink(shape, w = 6, fill = false) {
+      items.push({ shape, w, fill })
+    },
+    // Draws one heavy contour around everything drawn in it, w units outside the shapes.
     bold(draw, w = 6) {
-      const was = items; items = []; try { draw() } finally { const own = items; items = was; for (const e of new Set(own.filter(i => i.id).map(i => i.w))) items.push({ shape: own.filter(i => i.id && i.w === e).flatMap(i => i.shape), w: e + 2 * w, fill: false }); items.push(...own) }
+      const outer = items
+      const own = []
+      items = own
+      try {
+        draw()
+      } finally {
+        items = outer
+        const areas = own.filter((item) => item.id)
+        for (const width of new Set(areas.map((area) => area.w))) {
+          const sameWidth = areas.filter((area) => area.w === width)
+          const shape = sameWidth.flatMap((area) => area.shape)
+          items.push({ shape, w: width + 2 * w, fill: false })
+        }
+        items.push(...own)
+      }
     }
   }
 }

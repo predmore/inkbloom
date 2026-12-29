@@ -18,7 +18,7 @@ whatever else is good.
 
 # How to get there
 
-`scene('wolf', ...)` in `art/scenes/wildlife.mjs` is a worked example. Read `art/kit.mjs` for the language. `tools/draft.sh wildlife wolf`
+`scene('wolf', ...)` in `art/scenes/wildlife.mjs` is a worked example. Read `art/kit.mjs`, and the files it names, for the language. `tools/draft.sh wildlife wolf`
 builds and shows one drawing in a second; `CELL=1000` shows it larger.
 
 - **Plan the page first**: one subject, large, its silhouette readable as a black shape; what overlaps it in front, what lies behind.
