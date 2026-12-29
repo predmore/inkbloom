@@ -15,9 +15,9 @@ with nothing to sign up for and nothing that hurries you.
 - **Color by numbers**: every area takes only its own color. A wrong tap changes nothing and names the right one.
 - **Several people, one tablet**: each person has their own pictures, favorites and progress.
 - **Saved after every tap**: close it whenever you like and carry on later. Undo and Redo survive a restart too.
-- **Pen only**: turn it on, and a hand resting on the picture colors nothing.
+- **Pen only**: made for a hand that rests on the picture. Turn it on, and only the pen colors. ([Not yet tried on a real tablet](#limits).)
 - **Start over asks first**, and even that can be undone.
-- **Quick to open**: the first screen comes up right away, and its pictures follow.
+- **Made to open quickly**: the top bar comes first, then the page, then its pictures.
 - **Offline and quiet**: no network, no ads, no accounts, no animation, and no timer running while you look at your page.
 
 <table>
@@ -43,13 +43,13 @@ You need a reMarkable Paper Pro with developer mode, [xovi](https://github.com/a
 Get the files from the [latest release](https://github.com/predmore/inkbloom/releases/latest) and choose **one** of the two ways
 below. In the commands, put the number of the release, such as `1.2.3`, in place of `VERSION`.
 
-> **Updating?** Close InkBloom and back up `/home/root/.config/inkbloom` first. Coming from 1.4, 1.5 keeps people, favorites and
-> colored pictures, except in 26 drawings that were drawn again. From 1.0–1.3 people and favorites stay, but **colored
-> pictures start anew**, because 1.4 drew every picture again. [More about your files](#your-files).
+> **Updating?** Close InkBloom and back up `/home/root/.config/inkbloom` first. An update from 1.4 keeps people, favorites and
+> colored pictures, except in 26 drawings that were drawn again. From 1.0–1.3 **colored pictures start anew**, because 1.4 drew
+> every picture again; the people and favorites of 1.3 stay. [More about your files](#your-files).
 
 ### With Vellum
 
-InkBloom is **not in the official Vellum index yet**; a package submission is being prepared. Until it is accepted,
+[Vellum](https://github.com/vellum-dev/vellum) is a package manager for reMarkable tablets. InkBloom is **not in the official Vellum index yet**; a package submission is being prepared. Until it is accepted,
 `vellum add inkbloom` will not find it, and you install the APK from the release instead. It is an unsigned local package
 for Vellum, not an Android app, so only install one you trust.
 
@@ -92,7 +92,7 @@ Everything is in `/home/root/.config/inkbloom`. Copy that folder to back it up; 
 Folders are named p1, p2, ... and never after a person; a number is not used twice. The app cannot delete a person. To do it
 by hand, close InkBloom and delete their folder.
 
-1.4 has new drawings under the old titles, so colors saved by 1.0–1.3 fit no area any more. People and favorites are taken over;
+1.4 has new drawings under the old titles, so colors saved by 1.0–1.3 fit no area any more. The people of 1.3 and their favorites are taken over;
 progress starts at zero. Nothing old is deleted: the saves of 1.3 stay in `profiles/`, those of 1.0–1.2 in `inkbloom.ini`.
 
 ## Good to know
