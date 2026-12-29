@@ -1,91 +1,87 @@
-# InkBloom
+<h1 align="center">InkBloom</h1>
 
-An offline tap-to-fill coloring book for the reMarkable Paper Pro. It runs in
-[AppLoad](https://github.com/asivery/rm-appload) (a xovi extension) and is plain QML and JavaScript: no helper
-process, no network, no idle timers, no animation. It opens at once and fills in what takes longer: [the start](#the-start).
+<p align="center"><b>A calm coloring book for the reMarkable Paper Pro. Pick a color, tap a shape, watch the page fill.</b></p>
 
-| Library | A category | Coloring by numbers | Free color |
-|---|---|---|---|
-| ![Library](preview/library.png) | ![A category](preview/drawings.png) | ![Coloring by numbers](preview/editor.png) | ![Free color](preview/castle-free.png) |
+<p align="center">
+  <img src="docs/showcase/hero.webp" width="900" alt="InkBloom on a Paper Pro: a finished lighthouse by the sea with the fourteen colors below it, between an owl in free color and a koi pond by numbers">
+</p>
 
-| A finished page | People | Picks | The first start |
-|---|---|---|---|
-| ![A finished page](preview/finished.png) | ![People](preview/people.png) | ![Picks](preview/picks.png) | ![The first start](preview/first.png) |
+InkBloom turns a Paper Pro into a coloring book the whole household can share. There are hundreds of pages, from a quick
+picture for a child to an intricate one for a quiet evening, and everyone has pages and colors of their own. It works offline,
+with nothing to sign up for and nothing that hurries you.
 
-![All 521 drawings](preview/library-overview.png)
+- **521 original drawings in 20 categories**: animals, flowers, landscapes, cozy rooms, storybook scenes, stained glass and more, each marked easy, medium or intricate.
+- **Free color**: fourteen colors, black and white among them. Tap an area to fill it, tap it with another color to change it, or use the eraser.
+- **Color by numbers**: every area takes only its own color. A wrong tap changes nothing and names the right one.
+- **Several people, one tablet**: each person has their own pictures, favorites and progress.
+- **Saved after every tap**: close it whenever you like and carry on later. Undo and Redo survive a restart too.
+- **Pen only**: turn it on, and a hand resting on the picture colors nothing.
+- **Start over asks first**, and even that can be undone.
+- **Quick to open**: the first screen comes up right away, and its pictures follow.
+- **Offline and quiet**: no network, no ads, no accounts, no animation, and no timer running while you look at your page.
 
-- **521 original drawings** in 20 categories, from 24 areas to 220: 100 easy (under 80 areas), 234 medium, 187 intricate (120 and more).
-  Each one is a composition of its own, drawn to one [standard](docs/art-standard.md). Contact sheets: [wildlife](preview/sheets/wildlife.png), [birds](preview/sheets/birds.png),
-  [ocean life](preview/sheets/ocean.png), [small wonders](preview/sheets/wonders.png), [pets](preview/sheets/pets.png),
-  [flowers](preview/sheets/flowers.png), [garden corners](preview/sheets/gardens.png), [landscapes](preview/sheets/landscapes.png),
-  [coast and harbor](preview/sheets/coast.png), [around the world](preview/sheets/travel.png), [architecture](preview/sheets/buildings.png),
-  [cozy rooms](preview/sheets/interiors.png), [still life](preview/sheets/stilllife.png), [kitchen treats](preview/sheets/kitchen.png),
-  [seasons](preview/sheets/seasons.png), [night and space](preview/sheets/sky.png), [storybook](preview/sheets/storybook.png),
-  [journeys](preview/sheets/journeys.png), [stained glass](preview/sheets/glass.png), [patterns](preview/sheets/patterns.png).
-- **Several people, one tablet**: tap the name at the top to add a person or to switch. Everyone has their own colors,
-  history, favorites and progress, and their latest picture hangs beside their name for all to see. There are no passwords: it keeps pictures apart, it does not lock them.
-- **Ways to find a picture**: the categories with their progress; Continue; Surprise, an unfinished picture by chance;
-  Picks, eight hand-picked sets; Favorites; Started; and All. Every list has filters for level and state, and Back
-  returns to the page and the filters you left.
-- **Pictures show your own colors**, as last saved. Untouched pictures and areas are blank. Only the picture offered at the very
-  first start is shown half colored, as an invitation; it opens blank.
-- **The color bar** below a picture, as printers leave it on the edge of a sheet, fills with the colors you have used.
-- **Free color**: pick one of fourteen colors including black and white, tap an area. Tap again with another color to change it, or use the eraser.
-- **By numbers**: each area takes only its matching color. A wrong tap changes nothing and names the right color.
-  The two ways are two pictures of their own; switch between them below the picture. When every number is done, a plaque
-  with your name takes the place of the colors.
-- **Pen only**, for a hand that rests on the picture: a button below it. When on, only the pen colors; fingers and palms do
-  nothing on the picture and still work every button. A finger's tap there is answered in the status line. Off at first, and kept for each person.
-- **Undo, Redo, Start over**: 200 steps, kept across restarts. Start over stands at the left, away from a resting right hand, asks first, and can be undone too.
-- **Autosave after every tap**, separately for each person, drawing and mode.
-- **Fits its window**: full screen, on its side, or in an AppLoad window. The picture gets the room; type and controls
-  stay readable and large enough for a finger.
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/showcase/library.webp" alt="The library: the picture you are working on, and twenty categories"><br><b>The library.</b> Continue where you left off, or choose from twenty categories.</td>
+    <td width="50%" align="center"><img src="docs/showcase/category.webp" alt="The category Around the World, with filters for level and state"><br><b>A category.</b> Filter by level, or by new, started and finished.</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/showcase/numbers.webp" alt="A koi pond, partly colored by numbers"><br><b>Color by numbers.</b> A check appears when a color is done.</td>
+    <td width="50%" align="center"><img src="docs/showcase/people.webp" alt="The list of people, each with their latest picture"><br><b>People.</b> Everyone's latest picture hangs beside their name.</td>
+  </tr>
+</table>
 
-A set's progress is the mean of its drawings, each counted once with its better mode. It is rounded down and says 100%
-only when all are complete. Every enclosed shape is an area of its own; a sliver narrower than about 3 mm is colored
-together with the area beside it. The smallest areas have a spot 22 px (2.4 mm) wide, so an area narrower than 60 px also
-catches taps up to 24 px beside its number (sizes at full screen).
+<sub>These are the app's own screens in a frame drawn for this page. They show screen colors; the Paper Pro's color e-ink shows them differently.</sub>
+
+See [all 521 drawings on one sheet](preview/library-overview.png), or [category by category](#the-drawings).
 
 ## Install
 
-> InkBloom 1.5.1 looks new and keeps what you have in 1.4: people, favorites and colored pictures, except in 26 drawings that were
-> drawn again since. From 1.0–1.3 people and favorites stay, but **colored pictures start anew**, because 1.4 drew every picture again.
+You need a reMarkable Paper Pro with developer mode, [xovi](https://github.com/asivery/xovi), qt-resource-rebuilder and
+[AppLoad](https://github.com/asivery/rm-appload). InkBloom opens from AppLoad.
 
-[Download the latest release](https://github.com/predmore/inkbloom/releases/latest). Back up
-the folder `/home/root/.config/inkbloom` before updating. Close InkBloom first.
+Get the files from the [latest release](https://github.com/predmore/inkbloom/releases/latest) and choose **one** of the two ways
+below. In the commands, put the number of the release, such as `1.2.3`, in place of `VERSION`.
 
-### Local Vellum package (Paper Pro)
+> **Updating?** Close InkBloom and back up `/home/root/.config/inkbloom` first. Coming from 1.4, 1.5 keeps people, favorites and
+> colored pictures, except in 26 drawings that were drawn again. From 1.0–1.3 people and favorites stay, but **colored
+> pictures start anew**, because 1.4 drew every picture again. [More about your files](#your-files).
 
-This is an **unsigned local APK**, not an Android application or a listing in the official Vellum index.
-Only install a release you trust. Download the APK and SHA256SUMS from the same release,
-verify the APK against the published checksum and copy it to the tablet. With Vellum and AppLoad
-already installed, run on the tablet (replace the filename
-for later releases):
+### With Vellum
+
+InkBloom is **not in the official Vellum index yet**; a package submission is being prepared. Until it is accepted,
+`vellum add inkbloom` will not find it, and you install the APK from the release instead. It is an unsigned local package
+for Vellum, not an Android app, so only install one you trust.
+
+Download `inkbloom-VERSION-r0.apk` and `SHA256SUMS` from the same release and compare the checksum. Copy the APK to the tablet and,
+with Vellum and AppLoad already installed, run there:
 
 ```sh
-vellum add --allow-untrusted ./inkbloom-1.5.1-r0.apk
+vellum add --allow-untrusted ./inkbloom-VERSION-r0.apk
 ```
 
-The flag is for this local package only. Do not disable signature checks globally.
-Reload AppLoad and open InkBloom. Repeat with a newer APK to update; `vellum del inkbloom`
-removes the package. Choose one installation method: move an existing manual InkBloom
-folder outside AppLoad before switching to Vellum. Do not overwrite package-managed files.
+The flag is for this one package; do not turn signature checks off globally. Reload AppLoad and open **InkBloom**. To update, do the same
+with a newer APK. `vellum del inkbloom` removes it.
 
-### Manual AppLoad ZIP
+If you installed the ZIP before, move its InkBloom folder out of AppLoad first, and do not overwrite files that Vellum manages.
 
-You need a Paper Pro with developer mode, [xovi](https://github.com/asivery/xovi), qt-resource-rebuilder and AppLoad.
+### With the ZIP
 
-```
-unzip dist/inkbloom-1.5.1.zip
+On your computer, with the tablet connected by USB:
+
+```sh
+unzip inkbloom-VERSION.zip
 scp -r inkbloom root@10.11.99.1:/home/root/xovi/exthome/appload/
 ```
 
-Open AppLoad, tap its reload button once, then **InkBloom**. Update the same way. To leave, tap **Close** on the
-first screen, or swipe from the top center to the middle and use AppLoad's bar.
+Open AppLoad, tap its reload button once, then **InkBloom**. Update the same way. To remove it, delete
+`/home/root/xovi/exthome/appload/inkbloom`.
 
-### Your files, and updating from 1.0–1.3
+To leave InkBloom, tap **Close** on the first screen, or swipe from the top center to the middle and use AppLoad's bar.
 
-Everything is in `/home/root/.config/inkbloom`; copy that folder to back it up.
+### Your files
+
+Everything is in `/home/root/.config/inkbloom`. Copy that folder to back it up; delete it only if you want the colors gone too.
 
 | File | What it holds |
 |---|---|
@@ -93,21 +89,63 @@ Everything is in `/home/root/.config/inkbloom`; copy that folder to back it up.
 | `artists/p1/index.ini` | one person's progress, favorites, last opened drawings and Pen only |
 | `artists/p1/fox.ini` | one drawing of that person: colors and history of both modes |
 
-1.4 has new drawings under the old titles, so colors saved by earlier versions fit no area any more. The people of 1.3 and
-their favorites are taken over; progress starts at zero. Nothing old is deleted: the saves of 1.3 stay in `profiles/`, those of
-1.0–1.2 in `inkbloom.ini`. Folders are named p1, p2, ... and never after a person; a number is not used twice. The app
-cannot delete a person. To do it by hand, close InkBloom and delete their folder.
+Folders are named p1, p2, ... and never after a person; a number is not used twice. The app cannot delete a person. To do it
+by hand, close InkBloom and delete their folder.
 
-To remove InkBloom, delete `/home/root/xovi/exthome/appload/inkbloom` and, if you want the colors gone too,
-`/home/root/.config/inkbloom`.
+1.4 has new drawings under the old titles, so colors saved by 1.0–1.3 fit no area any more. People and favorites are taken over;
+progress starts at zero. Nothing old is deleted: the saves of 1.3 stay in `profiles/`, those of 1.0–1.2 in `inkbloom.ini`.
+
+## Good to know
+
+- **Free color and By numbers are two pictures of their own.** Switch between them below the picture. When every number is
+  done, a plaque with your name takes the place of the colors.
+- **Pictures show your own colors**, as last saved. Untouched pictures are blank. Only the picture offered at the very first start is
+  shown half colored, as an invitation; it opens blank.
+- **The color bar** below a picture, as printers leave it on the edge of a sheet, fills with the colors you have used.
+- **Finding a picture**: the categories; Continue; Surprise, an unfinished picture by chance; Picks, eight hand-picked sets;
+  Favorites; Started; and All. Back returns to the page and the filters you left.
+- **People** have no passwords. This keeps pictures apart, it does not lock them. Tap the name at the top to add a person or to switch.
+- **Pen only** is a button below the picture, off at first and kept for each person. Fingers and palms then do nothing on the
+  picture, still work every button, and a finger's tap on the picture is answered in the status line.
+- **Undo** goes back 200 steps. Start over stands at the left, away from a resting right hand.
+- **Progress** of a set is the mean of its drawings, each counted once with its better mode. It is rounded down and says 100% only
+  when all are complete.
+- **Small areas**: every enclosed shape is an area of its own; a sliver narrower than about 3 mm is colored together with the area
+  beside it. The smallest areas have a spot 22 px (2.4 mm) wide, so an area narrower than 60 px also catches taps up to 24 px
+  beside its number (sizes at full screen).
+- **Windows**: it runs full screen, on its side, or in an AppLoad window.
+
+## Limits
+
+- **Pen only is not tested on a tablet yet**, neither the pen's way into the app nor a real palm.
+- **1.5.2 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
+  and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
+- **Colors on the panel**: rose, mint, sky and gray were changed after a look at a real Paper Pro, where the old ones ran
+  together. Green is a true green (`#00be00`); the new mint and sky keep it apart from them. The values are measured apart
+  on screen, but not yet checked on the tablet. The previews show screen colors; the panel shows them differently.
+- Anyone can switch to anyone. A person cannot be deleted in the app.
+- The name keys cover Latin letters with common accents. A connected keyboard can type others.
+- The app does not turn with the tablet; a wide layout is used when AppLoad gives it a wide window.
+- In AppLoad's smallest windows many areas are too small for a finger, and long titles end in dots.
+- If the disk is full or not writable, the app cannot tell you that a save failed.
+
+## The drawings
+
+From 24 areas to 220: 100 easy (under 80 areas), 234 medium, 187 intricate (120 and more). Each one is a composition of its own,
+drawn to one [standard](docs/art-standard.md).
+
+[wildlife](preview/sheets/wildlife.png) · [birds](preview/sheets/birds.png) · [ocean life](preview/sheets/ocean.png) · [small wonders](preview/sheets/wonders.png) · [pets](preview/sheets/pets.png) · [flowers](preview/sheets/flowers.png) · [garden corners](preview/sheets/gardens.png) · [landscapes](preview/sheets/landscapes.png) · [coast and harbor](preview/sheets/coast.png) · [around the world](preview/sheets/travel.png) · [architecture](preview/sheets/buildings.png) · [cozy rooms](preview/sheets/interiors.png) · [still life](preview/sheets/stilllife.png) · [kitchen treats](preview/sheets/kitchen.png) · [seasons](preview/sheets/seasons.png) · [night and space](preview/sheets/sky.png) · [storybook](preview/sheets/storybook.png) · [journeys](preview/sheets/journeys.png) · [stained glass](preview/sheets/glass.png) · [patterns](preview/sheets/patterns.png)
 
 ## Build and test
+
+InkBloom is plain QML and JavaScript, without a helper process.
 
 ```
 ./build.sh setup    # once: Qt's Python package into .deps/venv (needs uv and network)
 ./build.sh          # dist/inkbloom/ and dist/inkbloom-VERSION.zip (needs node and zip)
 ./build.sh test     # build, then all tests, headless; also renders the screens in preview/. TEST_JOBS=4 sets how many at a time
 ./build.sh sheets   # build, then the contact sheets in preview/sheets
+.deps/venv/bin/python tools/showcase.py   # after build.sh test: the framed screens above, in docs/showcase
 python3 tools/package.py    # after build.sh: dist/inkbloom-VERSION-r0.apk for Vellum
 sh tools/check-package.sh   # installs and removes that APK in a throwaway Alpine container (needs Docker)
 ```
@@ -161,7 +199,7 @@ does what it says. The other screens are files of their own, read when they are 
 the icon. Cold is the first opening after AppLoad has started or read its list again, when Qt compiles the files and keeps the
 result on disk; warm is any later one. Five covers are colored, or all twenty:
 
-| | first frame, 1.5.1 | now | every button, 1.5.1 | now | every picture, 1.5.1 | now | longest wait for an answer, 1.5.1 | now |
+| | first frame, 1.5.1 | 1.5.2 | every button, 1.5.1 | 1.5.2 | every picture, 1.5.1 | 1.5.2 | longest wait for an answer, 1.5.1 | 1.5.2 |
 |---|---|---|---|---|---|---|---|---|
 | cold, five | 540 | 203 | 540 | 409 | 663 | 512 | 115 | 103 |
 | warm, five | 110 | 18 | 110 | 65 | 231 | 163 | 114 | 24 |
@@ -186,16 +224,6 @@ all touches, and the pen goes through to the `MouseArea` that colors in either s
 `PointerDevice.Stylus` alone would miss the pen if the tablet's platform plugin, which is not public, reports it as a plain mouse.
 The tests send the pen into Qt where a digitizer's plugin does (`QWindowSystemInterface::handleTabletEvent`), and as a plain mouse too.
 
-## Limits
+## License
 
-- **Pen only is not tested on a tablet yet**, neither the pen's way into the app nor a real palm.
-- **1.5.1 is not tested on a tablet yet**: its speed there, ghosting and palm touches. On a PC a screen takes 50 to 75 ms
-  and a tap about 20 ms, most of it the safe write to disk; the tablet is slower.
-- **Colors on the panel**: rose, mint, sky and gray were changed after a look at a real Paper Pro, where the old ones ran
-  together. Green is a true green (`#00be00`); the new mint and sky keep it apart from them. The values are measured apart
-  on screen, but not yet checked on the tablet. The previews show screen colors; the panel shows them differently.
-- Anyone can switch to anyone. A person cannot be deleted in the app.
-- The name keys cover Latin letters with common accents. A connected keyboard can type others.
-- The app does not turn with the tablet; a wide layout is used when AppLoad gives it a wide window.
-- In AppLoad's smallest windows many areas are too small for a finger, and long titles end in dots.
-- If the disk is full or not writable, the app cannot tell you that a save failed.
+[MIT](LICENSE). InkBloom is an independent project, not made or endorsed by reMarkable.
