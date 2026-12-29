@@ -144,7 +144,7 @@ InkBloom is plain QML and JavaScript, without a helper process.
 ./build.sh setup    # once: Qt's Python package into .deps/venv, with uv or else python3 and pip (needs network)
 ./build.sh          # dist/inkbloom/ and dist/inkbloom-VERSION.zip (needs node and zip)
 
-./build.sh setup test   # once, for the tests and showcase.py: also numpy, scipy and python-xlib
+./build.sh setup test   # once, for the tests and other tools: also numpy, scipy and python-xlib
 ./build.sh test     # build, then all tests, headless; also renders the screens in preview/. TEST_JOBS=4 sets how many at a time
 ./build.sh sheets   # build, then the contact sheets in preview/sheets
 .deps/venv/bin/python tools/showcase.py   # after build.sh test: the framed screens above, in docs/showcase

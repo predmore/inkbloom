@@ -45,8 +45,8 @@ Paints each `build/art/<id>.ini` as a small blank picture, `build/thumb/<id>.png
 
 **3. Pack the resources**: `rcc`
 
-`build.sh` lists all files of `ui/`, `build/art/` and `build/thumb/` in `application.qrc`, and `rcc` packs them into
-`resources.rcc`. It is an archive; nothing is compiled.
+`build.sh` lists all files of `ui/`, the `.ini` files of `build/art/` and the `.png` files of `build/thumb/` in
+`application.qrc`, and `rcc` packs them into `resources.rcc`. It is an archive; nothing is compiled.
 
 **4. Copy** `manifest.json` and `icon.png`.
 
@@ -64,10 +64,10 @@ a few minutes, depending on the number of cores.
 | `tools/art/*.mjs` | its parts; the top of `build-art.mjs` lists them |
 | `tests/load.mjs` | lets node run `ui/Geo.js`, the app's own geometry, so that build and app agree on what a tap hits |
 | `art/index.mjs`, `art/classics.mjs` | the list of all drawings |
-| `art/kit.mjs` | the language the drawings are written in; it only passes on the names from the next five |
+| `art/kit.mjs` | the language the drawings are written in; it only passes on the names from `scene`, `outlines` and `motifs` |
 | `art/scene.mjs` | collects the shapes of one drawing |
 | `art/shapes.mjs`, `art/outlines.mjs` | circles, curves, outlines from points |
-| `art/clip.mjs` | cuts one shape with another |
+| `art/clip.mjs` | cuts one shape with another, for `scene` and `outlines` |
 | `art/motifs.mjs` | things that many drawings use: trees, flowers, houses |
 | `art/scenes/*.mjs`, the other `art/*.mjs` | the 521 drawings |
 | `tools/render.py` | step 2 |
