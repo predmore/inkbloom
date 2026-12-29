@@ -204,7 +204,8 @@ def select_drawings(names):
 def render_cell(job):
     """The pixels of one picture. A worker process can return bytes, but not a QImage."""
     drawing_id, size, colored = job
-    return bytes(picture(drawing_id, size, colored).constBits())
+    image = picture(drawing_id, size, colored)  # the variable keeps it alive while it is read
+    return bytes(image.constBits())
 
 
 def sheet_palette():
@@ -226,6 +227,9 @@ def sheet(out, size, columns, look, names):
     ids, captions = select_drawings(names)
     looks = {"blank": [False], "color": [True], "both": [False, True]}[look]
     jobs = [(drawing_id, size, colored) for drawing_id in ids for colored in looks]
+    # Before QGuiApplication starts: worker processes forked after it can crash.
+    with ProcessPoolExecutor(WORKERS) as pool:
+        pictures = list(pool.map(render_cell, jobs))
 
     has_captions = size >= 150
     gap = 14 if has_captions else 6
@@ -242,16 +246,15 @@ def sheet(out, size, columns, look, names):
     font.setPixelSize(17)
     painter.setFont(font)
     painter.setPen(QPen(Qt.black, 2))
-    with ProcessPoolExecutor(WORKERS) as pool:
-        for k, pixels in enumerate(pool.map(render_cell, jobs)):
-            x = gap + k % columns * (size + gap)
-            y = gap + k // columns * row_height
-            painter.drawImage(x, y, QImage(pixels, size, size, QImage.Format_RGB32))
-            painter.drawRect(x, y, size, size)
-            if has_captions:
-                drawing_id = jobs[k][0]
-                caption = captions.get(drawing_id, drawing_id)
-                painter.drawText(QRectF(x, y + size + 2, size, 22), Qt.AlignCenter, caption)
+    for k, pixels in enumerate(pictures):
+        x = gap + k % columns * (size + gap)
+        y = gap + k // columns * row_height
+        painter.drawImage(x, y, QImage(pixels, size, size, QImage.Format_RGB32))
+        painter.drawRect(x, y, size, size)
+        if has_captions:
+            drawing_id = jobs[k][0]
+            caption = captions.get(drawing_id, drawing_id)
+            painter.drawText(QRectF(x, y + size + 2, size, 22), Qt.AlignCenter, caption)
     painter.end()
 
     small = image.convertToFormat(QImage.Format_Indexed8, sheet_palette(), Qt.AvoidDither)
