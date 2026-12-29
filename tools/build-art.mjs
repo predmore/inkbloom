@@ -54,7 +54,7 @@ if (process.env.ART_LOG || process.argv.length > 2) selected.forEach(printReport
 if (errors.length) {
   console.error(errors.join('\n'))
   process.exitCode = 1
-} else if (!DRAFT && drawings.every(({ id }) => reports[id]?.areas)) {
+} else if (!DRAFT && drawings.every(({ id }) => Number.isInteger(reports[id]?.areas))) {
   removeOldFiles()
   const areasOf = (id) => reports[id].areas
   fs.writeFileSync(repoFile('ui/Catalog.js'), catalogText(CATEGORIES, COLLECTIONS, areasOf))
