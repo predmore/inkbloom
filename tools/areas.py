@@ -8,6 +8,8 @@ page in its own colors, at the right with every area in a color of its own: one 
     joined   an enclosed white place that is colored together with an area elsewhere
     neck     two wide parts of one area, connected only through a narrow opening: perhaps a line
              that ends too early
+    open     two areas without a closed line between them, or a white place without an area: a fault,
+             the tests refuse it
     left out a shape that was too small for a finger, so that what lies behind it shows
 
 These are questions, not faults: sky between leaves is joined on purpose. At the right a
@@ -155,6 +157,29 @@ def find_necks(owner, regions):
     return sorted(found, key=lambda f: -f[0])
 
 
+def find_open(drawing):
+    """Enclosed white places of the blank page that hold the numbers of two areas, or of none."""
+    image = render.picture(drawing["id"], VIEW)
+    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(VIEW, VIEW, 4)
+    white = pixels[..., 0] > 128
+    places, count = ndimage.label(white)
+    scale = VIEW / render.PAGE
+    found, owner = [], {}
+    for region in drawing["regions"]:
+        x, y, _ = region["labels"][0]
+        spot = int(places[int(y * scale), int(x * scale)])
+        if spot == 0 or spot in owner:
+            found.append(f"{region['id']} at {round(x)},{round(y)} runs into {owner.get(spot)}")
+        owner[spot] = region["id"]
+    distance = ndimage.distance_transform_edt(np.pad(white, 1))[1:-1, 1:-1]
+    widths = ndimage.maximum(distance, places, range(1, count + 1))
+    for spot in range(1, count + 1):
+        if spot not in owner and widths[spot - 1] > 16.5 * scale:
+            y, x = np.argwhere(places == spot)[0]
+            found.append(f"no area at {round(x / scale)},{round(y / scale)}")
+    return found
+
+
 def distinct_colors(owner, count):
     """A color for each region that differs from those around it."""
     around = [set() for _ in range(count)]
@@ -206,6 +231,7 @@ def examine(job):
         raise OSError(f"cannot write {out / drawing_id}.png")
 
     lines = [f"{drawing_id}: {len(regions)} areas"]
+    lines += [f"  open    {text}" for text in find_open(drawing)]
     color = lambda region: f"{region['id']} {drawing['key'][region['n'] - 1]}"
     lines += [f"  joined  at {x},{y} r{r} size {s}: with {color(g)}" for s, x, y, r, g in joined[:12]]
     lines += [f"  neck    at {x},{y} r{r} between parts of r{s}+: {color(g)}" for s, x, y, r, g in necks[:12]]

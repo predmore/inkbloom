@@ -112,8 +112,8 @@ const cupflower = (x, y, q, c, c2 = c, a = 0, v = 0) => at('cup', x, y, q / 100,
 // Lavender: x, y the foot, h the height, lean the shift of the tip.
 const lav = (x, y, h, c = 'L', c2 = 'P', lean = 0, n = 6, q = 1) => at('lav', x, y, 1, 0, () => { const p = u => [lean * u * u, -h * u], a = Math.atan2(lean, h) / D; stem([p(0), p(.5), p(.98)], 6); const top = Math.min(.62, n * 34 * q / h); for (let i = 0; i < n; i++) { const [u, v] = p(1 - top + top * i / n), k = q * (1 - .42 * i / n); at('w', u, v, k, a, () => r(i % 2 ? c2 : c, B('0,14! -26,14 -44,-6 -34,-30! -18,-22 -12,-36 0,-48! 12,-36 18,-22 34,-30! 44,-6 26,14'))) } const [u, v] = p(1); at('w', u, v, q, a, () => r(c, B('0,20! -20,8 -14,-22 0,-40! 14,-22 20,8'))) })
 // A round head of small florets, one area with the florets drawn in it: hydrangea, geranium (n 5), phlox.
-const puff = (x, y, q, c, { c2 = c === 'P' ? 'L' : 'P', n = 4, f = .31, tilt = 1, turn = 0, fine = false } = {}) => { if (fine) f = 21 / q; const ring = k => Array.from({ length: 12 }, (_, i) => [x + k * cos(i * 30), y + k * tilt * sin(i * 30)]), sh = LOBES(ring(q), q < 62 ? q * .62 : q * .42, q * .1); r(c, sh); if (q < 46) { for (let i = 0; i < 7; i++) ink(L([[x + q * .62 * cos(i * 51), y + q * tilt * .62 * sin(i * 51)], [x + q * .9 * cos(i * 51), y + q * tilt * .9 * sin(i * 51)]]), 4); return } if (q < 62) { for (const [u, v] of [[-.42, -.3], [.36, -.36], [0, .1], [-.4, .42], [.44, .34]]) ink(O([[x + q * u - q * .14, y + q * v * tilt], [x + q * u, y + q * v * tilt - q * .14], [x + q * u + q * .14, y + q * v * tilt]]), 4); return }
-  within(B(ring(q * .97)), () => { for (const [m, d, o] of [[1, 0, 0], [5, .7 / f, 10]]) for (let i = 0; i < m; i++) at('floret', x + q * f * d * cos(o + turn + i * 360 / m), y + q * f * d * tilt * sin(o + turn + i * 360 / m), [q * f / 100, q * f * tilt / 100], i * 47 + m * 13, () => { r(c2, PETALS(n, 58, 100, 'round', 0), 5); dot(0, 0, 8) }); for (let i = 0; i < 6; i++) ink(L([[x + q * .8 * cos(40 + turn + i * 60), y + q * tilt * .8 * sin(40 + turn + i * 60)], [x + q * .97 * cos(40 + turn + i * 60), y + q * tilt * .97 * sin(40 + turn + i * 60)]]), 4) }) }
+const puff = (x, y, q, c, { c2 = c === 'P' ? 'L' : 'P', n = 4, f = .31, tilt = 1, turn = 0, fine = false, out = .7, eye = true } = {}) => { if (fine) f = 21 / q; const ring = k => Array.from({ length: 12 }, (_, i) => [x + k * cos(i * 30), y + k * tilt * sin(i * 30)]), sh = LOBES(ring(q), q < 62 ? q * .62 : q * .42, q * .1); r(c, sh); if (q < 46) { for (let i = 0; i < 7; i++) ink(L([[x + q * .62 * cos(i * 51), y + q * tilt * .62 * sin(i * 51)], [x + q * .9 * cos(i * 51), y + q * tilt * .9 * sin(i * 51)]]), 4); return } if (q < 62) { for (const [u, v] of [[-.42, -.3], [.36, -.36], [0, .1], [-.4, .42], [.44, .34]]) ink(O([[x + q * u - q * .14, y + q * v * tilt], [x + q * u, y + q * v * tilt - q * .14], [x + q * u + q * .14, y + q * v * tilt]]), 4); return }
+  within(B(ring(q * .97)), () => { for (const [m, d, o] of [[1, 0, 0], [5, out / f, 10]]) for (let i = 0; i < m; i++) at('floret', x + q * f * d * cos(o + turn + i * 360 / m), y + q * f * d * tilt * sin(o + turn + i * 360 / m), [q * f / 100, q * f * tilt / 100], i * 47 + m * 13, () => { r(c2, PETALS(n, 58, 100, 'round', 0), 5); if (eye) dot(0, 0, 8) }); for (let i = 0; i < 6; i++) ink(L([[x + q * .8 * cos(40 + turn + i * 60), y + q * tilt * .8 * sin(40 + turn + i * 60)], [x + q * .97 * cos(40 + turn + i * 60), y + q * tilt * .97 * sin(40 + turn + i * 60)]]), 4) }) }
 // ---- small things
 const grassTicks = (list, w = 4) => { for (const [x, y, k = 1] of list) ink([...O([[x - 22 * k, y - 22 * k], [x - 12 * k, y - 10 * k], [x - 8 * k, y]]), ...O([[x, y - 36 * k], [x + 1, y - 16 * k], [x, y]]), ...O([[x + 24 * k, y - 26 * k], [x + 12 * k, y - 14 * k], [x + 8 * k, y]])], w) }
 // ---- more tools: vines whose leaves hang on stalks, a robin, bees, sprays, masses of leaves
@@ -126,10 +126,10 @@ const sward = (list, w = 7) => { for (const [x, y, a, h, n = 5, lean = 0] of lis
 // Roses for a climber, their foot at 0, 60: seen from the side, and a bud that shows its color between the sepals.
 const bud = (x, y, q, c = 'R', a = 0) => at('bud', x, y, q / 100, a, () => { r(c, B('0,-100! 46,-52 48,16 0,60 -48,16 -46,-52')); ink(O('0,-100 14,-50 -4,-6'), 5); r('G', B('0,66! -46,52 -62,6 -56,-34! -24,-2 0,24! 24,-2 56,-34! 62,6 46,52')) })
 // A songbird that looks left, its feet at 0, 0: round breast, folded wing, a long notched tail.
-const robin = (x, y, k, f = 1, { c = 'B', breast = 'O', wing = 'S', turn = 0 } = {}) => at('robin', x, y, [k * f, k], turn, () => {
-  for (const u of [-20, 20]) { ink(L([[u + 6, -40], [u, -8]]), 8); for (const [a, b] of [[-24, 4], [-6, 9], [16, 5]]) ink(L([[u, -8], [u + a, b]]), 7) }
+const robin = (x, y, k, f = 1, { c = 'B', breast = 'O', wing = 'S', turn = 0, beak = 1, sit = false } = {}) => at('robin', x, y, [k * f, k], turn, () => {
+  if (!sit) for (const u of [-20, 20]) { ink(L([[u + 6, -40], [u, -8]]), 8); for (const [a, b] of [[-24, 4], [-6, 9], [16, 5]]) ink(L([[u, -8], [u + a, b]]), 7) }
   r(wing, B('78,-104! 150,-86 224,-50 300,2! 266,6 250,30! 186,2 120,-26 62,-44!')); ink(O('180,-42 214,-22 252,6'), 4)
-  { const m = Math.max(1, 1 / k), p = (x, y) => K(-80 + x * m, -163 + y * m), s = (x, y) => [-80 + x * m, -163 + y * m]; r('Y', B([p(4, -27), s(-28, -19), p(-58, 3), s(-28, 17), p(0, 27)])) }
+  { const m = Math.max(1, 1 / k) * beak, p = (x, y) => K(-80 + x * m, -163 + y * m), s = (x, y) => [-80 + x * m, -163 + y * m]; r('Y', B([p(4, -27), s(-28, -19), p(-58, 3), s(-28, 17), p(0, 27)])) }
   const body = B('-96,-160 -84,-200 -44,-216 -6,-204 18,-172 60,-138 100,-96 104,-60 72,-36 20,-26 -40,-34 -84,-70 -100,-118'); r(c, body); within(body, () => r(breast, B('-130,-176! -70,-176 -44,-150 -40,-116 -18,-74 10,-44 30,0! -130,0!'))); ink(body, 6)
   r(wing, B('-10,-138! 34,-146 84,-112 122,-72 170,-34! 120,-40 60,-46 14,-66 -14,-100')); ink(O('10,-138 12,-112 34,-102 48,-118 62,-100 80,-92 92,-106'), 4); ink(O('10,-86 60,-68 120,-50'), 4); ink(O('60,-90 104,-68 146,-46'), 4)
   for (const [u, v] of [[-66, -124], [-48, -98], [-72, -92], [-28, -72], [-50, -64], [-8, -50]]) ink(O([[u - 9, v - 6], [u, v + 3], [u + 9, v - 6]]), 4)
@@ -182,7 +182,7 @@ const tomleafsA = (c, x, y, a, l) => at('leaf', x, y, l / 290, a, () => { r(c, T
 // A foxglove whose bells hang from a stem in turn, each with its own open mouth; closed buds at the tip. x, y is the foot.
 const foxbell = (x, y, h, c = 'P', c2 = 'S', lean = 0, n = 6, q = 1, from = .36) => at('foxbell', x, y, 1, 0, () => { const p = u => [lean * u * u, -h * u]; stem([p(0), p(.5), p(1)], 10)
   for (const [u, s, l] of [[.99, 0, 58], [.955, -1, 50], [.93, 1, 54]]) r('G', LEAF(...p(u), -90 + s * 52, l * q, l * .62 * q))
-  for (let i = n - 1; i >= 0; i--) { const s = i % 2 ? 1 : -1, k = q * mix(1, .66, i / (n - 1)), [u, v] = p(mix(from, .9, i / (n - 1))); at('foxcup', u, v, k, s * -46, () => { r(c, B('-15,-8! -36,24 -40,60 -54,98! 0,122 54,98! 40,60 36,24 15,-8!')); r(c2, E(0, 98, 53, 25)); if (k > .92) for (const [a, b] of [[-20, 96], [0, 104], [20, 96]]) dot(a, b, 5) }) } })
+  for (let i = n - 1; i >= 0; i--) { const s = i % 2 ? 1 : -1, k = q * mix(1, .66, i / (n - 1)), [u, v] = p(mix(from, .9, i / (n - 1))); at('foxcup', u, v, k, s * -46, () => { r(c, B('-15,-8! -36,24 -40,60 -54,98! 0,122 54,98! 40,60 36,24 15,-8!')); r(c2, E(0, 98, 53, 25)); if (k > 1.1) for (const [a, b] of [[-20, 96], [0, 104], [20, 96]]) dot(a, b, 5) }) } })
 // A rose seen from the side: a coiled heart, petals wrapped about it, two that fall open. Its foot is at 0, 70.
 const siderose = (x, y, q, c = 'R', c2 = 'P', a = 0) => at('side', x, y, q / 100, a, () => {
   r('G', B('0,60! -46,58 -86,96! -34,100 0,84! 34,100 86,96! 46,58')); r(c, B('-66,-20! -80,-80 -40,-122 0,-110 40,-122 80,-80 66,-20! 0,20'))
@@ -198,7 +198,7 @@ const twine = (x, y, q, c, c2, c3) => at('twine', x, y, q / 100, 0, () => { cons
 const skip = (c, n = 1) => each(n, () => r(c, Q(-9000, -9000, 9, 9)))
 // A leaf of the monstera with its deep slits, its stalk at x, y.
 const slitleaf = (c, x, y, a, l) => at('slit', x, y, l / 100, a, () => { const up = '-12,-10 -16,-32 0,-50! 16,-58 27,-54! 31,-38 25,-20! 37,-34 41,-52! 54,-50 62,-42! 60,-28 50,-15! 64,-24 72,-35! 82,-28 88,-19! 84,-12 75,-7! 88,-9 96,-9!'.split(' '), down = up.map(q => q.replace(',-', ',')).reverse()
-  r(c, B(['0,0!', ...up, '108,0!', ...down].join(' '))); ink(L('18,0 74,0'), 5); for (const s of [-1, 1]) for (const [u, v, p, q] of [[14, 0, 13, 30], [28, 0, 43, 31], [50, 0, 62, 17]]) ink(L([[u, s * v], [p, s * q]]), 4) })
+  const sh = B(['0,0!', ...up, '108,0!', ...down].join(' ')); r(c, sh); short(sh, () => { ink(L('18,0 74,0'), 5); for (const s of [-1, 1]) for (const [u, v, p, q] of [[14, 0, 13, 30], [28, 0, 43, 31], [50, 0, 62, 17]]) ink(L([[u, s * v], [p, s * q]]), 4) }, 20) })
 // A band painted round a pot: x, the height of its upper edge, half its width there, its own height, with n teeth in it.
 const toothed = (body, c, c2, x, y, w, h, k, n) => within(body, () => { const sag = u => w * k * Math.sqrt(Math.max(0, 1 - u * u)), row = (v, m = 24) => Array.from({ length: m + 1 }, (_, i) => { const u = i / m * 2 - 1; return [x + w * 1.04 * u, y + v + sag(u)] }); r(c, P([...row(0), ...row(h).reverse()])); for (let i = 0; i < n; i++) { const p = (q, v) => { const u = q / n * 2 - 1; return [x + w * u, y + v + sag(u)] }; r(c2, P([p(i + .06, 2), p(i + .94, 2), p(i + .5, h - 5)])) } })
 // Uses up the name of a group n times, for things that are gone.
@@ -210,7 +210,7 @@ scene('gardengate', 'The Garden Gate', () => {
   bg('K'); const cam = camera(0, 150, -430, 0, -4, 1330, 750, 770)
   pen(4, () => { cloud(130, 330, .5, 'S', 0); cloud(1390, 380, .5, 'S', 2); land('S', '-10,760 300,740 560,690 900,672 1200,740 1510,760'); 
     // the cottage at the end of the path
-    at('cottage', 86, 0, 1, 0, () => { r('Y', P('640,800 640,640 860,640 860,800')); r('O', B('600,650! 650,548 690,520 830,520 880,560 904,650! 820,640 700,640')); r('R', Q(806, 470, 40, 66)); r('R', ARCH(724, 694, 60, 110)); r('K', Q(668, 676, 44, 56)); r('K', Q(798, 676, 46, 56)); ink(L('672,740 716,740'), 6); ink(L('793,740 849,740'), 6) }) })
+    at('cottage', 86, 0, 1, 0, () => { r('Y', P('640,800 640,640 900,640 900,800')); r('O', B('600,650! 650,548 690,520 850,520 900,560 924,650! 820,640 700,640')); r('R', Q(806, 470, 40, 66)); r('R', ARCH(724, 694, 60, 110)); r('K', Q(668, 676, 44, 56)); r('K', Q(798, 676, 46, 56)); ink(L('672,740 716,740'), 6); ink(L('793,740 849,740'), 6) }) })
   land('G', '-10,800 600,782 1510,800', 1510, 5)
   const path = '700,804! 800,804! 824,900 868,1040 960,1230 1180,1510! 330,1510! 520,1230 622,1040 676,900'; r('S', B(path)); within(B(path), () => { for (const t of ['640,860 750,870 860,860', '600,950 750,964 900,950', '540,1070 740,1090 960,1070', '440,1220 740,1246 1050,1220', '360,1390 740,1370 1150,1392']) ink(O(t), 5); for (const t of ['752,866 748,962', '706,962 690,1086', '810,960 832,1084', '752,1090 750,1244', '620,1236 580,1376', '890,1236 936,1382', '740,1372 740,1510']) ink(O(t), 5) })
   pen(4, () => { crown('G', '560,900 540,830 600,780 660,800 690,850 690,900', 60, 14, 0); crown('P', '896,930 900,860 950,820 1010,830 1040,930', 60, 14, 0) }); grassTicks([[560, 1010], [930, 1160]])
@@ -226,15 +226,15 @@ scene('gardengate', 'The Garden Gate', () => {
   for (const d of [-40, 40]) ink(O(bend(d)), 5); each(10, i => { const a = 180 + i * 18, b = a + 18; ink(L([on(a, -40), on(b, 40)]), 6); ink(L([on(a, 40), on(b, -40)]), 6) })
   bold(() => { for (const s of [-1, 1]) r('O', P([[750 + s * rx - 84, q0[1] + 14], [750 + s * rx + 84, q0[1] + 14], [750 + s * rx + 74, q0[1] - 34], [750 + s * rx - 74, q0[1] - 34]])) }, 5)
   bold(() => {
-    const vine = Array.from({ length: 41 }, (_, i) => on(mix(184, 357, i / 40), 66 * Math.sin(i * Math.PI / 6.7))); r('G', T(vine, [17, 17, 16, 17, 17]))
-    for (const [a, d, u, l, w] of [[192, 60, 170, 130, 70], [204, -58, 40, 130, 72], [219, 104, -112, 130, 74], [222, 66, 200, 120, 66], [246, -60, 100, 120, 66], [262, 78, -76, 130, 70], [262, 60, -140, 110, 60], [284, -56, 60, 120, 66], [301, 96, -34, 130, 74], [318, -60, 130, 130, 70], [334, 60, 0, 130, 70], [334, 60, -70, 120, 66]]) { const [x, y] = on(a, d); lf('G', x, y, u, l, w, { veins: 0 }) }
-    garden(...on(198, 14), 88, 'R', 'P', 0, -12); siderose(...on(233, 10), 86, 'R', 'P', -26); garden(...on(272, 10), 100, 'R', 'P', 0, 6); siderose(...on(309, 10), 86, 'R', 'P', 34); garden(...on(346, -4), 78, 'R', 'P', 0, 16)
-    for (const [a, d, e, t, q] of [[216, 74, 134, -46, 60], [244, 70, 130, -20, 58], [324, 74, 136, 58, 62]]) { const p = on(a, d), s = on(a + 2, e); stem([p, s], 9); bud(...s, q, 'R', t) }
+    const vine = Array.from({ length: 41 }, (_, i) => on(mix(198, 345, i / 40), 66 * Math.sin(i * Math.PI / 6.7))); r('G', T(vine, [17, 17, 16, 17, 17]))
+    stem('412,274 392,244 366,221', 10); for (const [a, d, u, l, w] of [[192, 60, 170, 130, 70], [204, -58, 40, 130, 72], [0, 0, 176, 118, 66], [222, 66, 200, 120, 66], [246, -60, 100, 120, 66], [262, 78, -76, 130, 70], [262, 60, -140, 110, 60], [284, -56, 60, 120, 66], [301, 96, -34, 130, 74], [318, -60, 130, 130, 70], [334, 60, 0, 130, 70], [334, 60, -70, 120, 66]]) { const [x, y] = a ? on(a, d) : [392, 246]; lf('G', x, y, u, l, w, { veins: 0 }) }
+    garden(...on(198, 14), 88, 'R', 'P', 0, -12); siderose(...on(233, 10), 86, 'R', 'P', -26); garden(...on(272, 10), 100, 'R', 'P', 0, 6); siderose(...on(309, 10), 86, 'R', 'P', 34); garden(...on(342.5, 0), 86, 'R', 'P', 0, 16)
+    bud(340, 190, 62, 'R', -40); for (const [a, d, e, t, q] of [[244, 70, 130, -20, 58], [324, 74, 136, 58, 62]]) { const p = on(a, d), s = on(a + 2, e); stem([p, s], 9); bud(...s, q, 'R', t) }
   }, 3)
   // on the left foxgloves and great daisies, on the right tulips, a fern and lavender
   bold(() => {
-    foxbell(196, 1500, 700, 'P', 'S', -10, 5, 1.15, .4); foxbell(60, 1500, 540, 'L', 'S', 6, 4, 1.1, .5); lf('G', 150, 1390, -112, 230, 100); 
-    bloom(66, 1350, 84, 'Y', 'O', { n: 7, v: .62, heart: .34, lines: 0 }); bloom(210, 1420, 104, 'S', 'Y', { n: 8, v: .7, heart: .3, lines: 0 })
+    foxbell(232, 1500, 700, 'P', 'S', -10, 5, 1.15, .4); foxbell(10, 1500, 540, 'L', 'S', 6, 4, 1.1, .5); lf('G', 262, 1500, -56, 250, 92); 
+    bloom(54, 1345, 84, 'Y', 'O', { n: 7, v: .62, heart: .34, lines: 0 }); bloom(226, 1428, 104, 'S', 'Y', { n: 8, v: .7, heart: .3, lines: 0 })
   }, 3)
   bold(() => {
     for (const [x, y, u, v, a, c] of [[1290, 1480, 1240, 1190, -10, 'R'], [1360, 1480, 1370, 1090, 3, 'Y'], [1440, 1480, 1470, 1200, 10, 'R']]) { stem([[x, y], [mix(x, u, .3), mix(y, v, .5)], [u, v]], 10); cupflower(u, v, 100, c, 'O', a, 0) }
@@ -247,8 +247,8 @@ scene('greenhouse', 'Victorian Greenhouse', () => {
   bg('K'); pen(4, () => { cloud(180, 180, .85, 'S', 0); cloud(1330, 230, .75, 'S', 2); crown('M', '-60,1000 -40,520 60,430 160,480 220,1000', 96, 26, 3, 34); crown('M', '1290,1000 1340,500 1440,430 1560,480 1560,1000', 96, 26, 3, 34) })
   land('G', '-10,1070 700,1050 1510,1070', 1510, 5)
   // what grows inside
-  const palm1 = (x, y, k) => { r('B', P([[x - 20 * k, y], [x - 13 * k, y - 200 * k], [x + 13 * k, y - 200 * k], [x + 20 * k, y]])); for (const v of [50, 100, 150]) ink(L([[x - 17 * k, y - v * k], [x + 17 * k, y - v * k]]), 4); for (const [a, l, b] of [[-178, 180, -.5], [-2, 180, .5], [-140, 200, -.35], [-40, 200, .35], [-90, 170, 0]]) lf('G', x, y - 196 * k, a, l * k, 72 * k, { b, veins: 0 }) }
-  const banana = (x, y, k) => { for (const [a, l, b] of [[-150, 210, -.12], [-30, 210, .12], [-116, 290, -.06], [-64, 290, .06], [-90, 320, 0]]) lf(a === -90 ? 'M' : 'G', x, y, a, l * k, 100 * k, { b, veins: 3 }) }
+  const palm1 = (x, y, k) => { r('B', P([[x - 20 * k, y], [x - 15 * k, y - 208 * k], [x + 15 * k, y - 208 * k], [x + 20 * k, y]])); for (const v of [50, 100, 150]) ink(L([[x - 17 * k, y - v * k], [x + 17 * k, y - v * k]]), 4); for (const [a, l, b] of [[-92, 158, .1], [-120, 168, -.42], [-60, 168, .42], [-160, 136, -.55], [-20, 136, .55]]) lf('G', x, y - 206 * k, a, l * k, 50 * k, { b, plain: true }) }
+  const banana = (x, y, k) => { for (const [a, l, b] of [[-113, 285, -.1], [-67, 285, .1], [-140, 170, -.1], [-40, 170, .1], [-90, 330, 0]]) lf(a === -90 ? 'M' : 'G', x, y, a, l * k, (a === -90 ? 88 : 74) * k, { b, veins: 0, plain: a !== -90 }) }
   const citrus = (x, y, k) => { r('B', Q(x - 21 * k, y - 150 * k, 42 * k, 150 * k)); r('G', LOBES(Array.from({ length: 9 }, (_, i) => [x + 92 * k * cos(i * 40), y - 220 * k + 92 * k * sin(i * 40)]), 56 * k, 13 * k)); for (const [u, v] of [[-40, -250], [34, -262], [-4, -200], [50, -196]]) r('Y', E(x + u * k, y + v * k, 23 * k)) }
   const lemon = x => { r('B', Q(x - 17, 800, 34, 140)); r('R', P([[x - 44, 930], [x + 44, 930], [x + 32, 1004], [x - 32, 1004]])); r('G', LOBES(Array.from({ length: 9 }, (_, i) => [x + 42 * cos(i * 40), 780 + 44 * sin(i * 40)]), 36, 9)); for (const [u, v] of [[-17, 760], [16, 786]]) r('Y', E(x + u, v, 17)) }
   bold(() => {
@@ -258,13 +258,13 @@ scene('greenhouse', 'Victorian Greenhouse', () => {
       for (let i = 0; i < cols; i++) for (const [v0, v1] of [[0, .5], [.5, 1]]) { const e = (u, a, b) => Array.from({ length: 5 }, (_, k) => rib(u, mix(a, b, k / 4))); r((i + (v0 ? 1 : 0)) % 2 ? 'K' : 'M', [...O(e(i / cols, v0, v1)), ['L', ...rib((i + 1) / cols, v1)], ...O(e((i + 1) / cols, v1, v0)).slice(1), ['Z']]) }
       r('S', Q(Math.min(X(262), X(596)), 440, 334, 38)); { const x = X(560); r('S', B([K(x - 36, 440), K(x + 36, 440), [x + 21, 414], K(x + 27, 386), K(x - 27, 386), [x - 21, 414]])); r('Y', E(x, 358, 30)) }
       r('S', Q(Math.min(X(280), X(630)), 700, 350, 36))
-      r('S', Q(Math.min(X(280), X(620)), 736, 340, 270)); for (const [i, x] of [298, 464].entries()) { const x0 = Math.min(X(x), X(x + 140)), sh = ARCH(x0, 752, 140, 254, .8); r('M', sh); within(sh, () => { const c = x0 + 70; (s < 0 ? [banana, palm1] : [citrus, banana])[i](c, 1010, s < 0 && i ? .92 : .84) }); ink(sh, 6) }
+      r('S', Q(Math.min(X(280), X(620)), 736, 340, 270)); for (const [i, x] of [298, 464].entries()) { const x0 = Math.min(X(x), X(x + 140)), sh = ARCH(x0, 752, 140, 254, .8), leafy = s < 0 ? !i : i; r(leafy ? 'K' : 'M', sh); within(sh, () => { const c = x0 + 70; (s < 0 ? [banana, palm1] : [citrus, banana])[i](c, 1010, s < 0 && i ? .92 : .84) }); ink(sh, 6) }
       r('R', Q(Math.min(X(280), X(630)), 1000, 350, 104)); const f = (u, v) => [X(mix(280, 630, u)), mix(1000, 1104, v)]; courses(f, 2, 4) }
     // the middle: a great round gable of glass
     r('S', B([K(464, 1104), K(464, 560), [548, 358], [750, 274], [952, 358], K(1036, 560), K(1036, 1104)])); const c0 = [750, 560]
     for (let i = 0; i < 6; i++) r(i % 2 ? 'K' : 'M', SEC(...c0, 112, 256, 180 + i * 30, 210 + i * 30)); for (let i = 0; i < 3; i++) r(i % 2 ? 'M' : 'K', SEC(...c0, 0, 100, 180 + i * 60, 240 + i * 60))
     at('doorframe', 0, 0, 1, 0, () => r('S', Q(464, 590, 572, 514))); r('S', Q(452, 556, 596, 44)); each(9, i => dot(494 + i * 64, 578, 8))
-    for (const [x, f] of [[492, palm1], [888, lemon]]) { const sh = Q(x, 622, 120, 378); r('M', sh); within(sh, () => f(x + 60, 1006, 1.08)); ink(L([[x, 720], [x + 120, 720]]), 6); ink(sh, 6) }
+    for (const [x, f] of [[492, palm1], [888, lemon]]) { const sh = Q(x, 622, 120, 378); r('M', sh); ink(L([[x, 720], [x + 120, 720]]), 6); within(sh, () => f(x + 60, 1006, 1.08)); ink(sh, 6) }
     for (const x of [464, 876]) { r('R', Q(x, 1000, 160, 104)); ink(L([[x, 1052], [x + 160, 1052]]), 4); ink(L([[x + 80, 1000], [x + 80, 1052]]), 4); ink(L([[x + 40, 1052], [x + 40, 1104]]), 4); ink(L([[x + 120, 1052], [x + 120, 1104]]), 4) }
     r('G', Q(630, 622, 240, 482)); for (const x of [661, 777]) { r('K', Q(x, 654, 62, 96)); r('M', Q(x, 784, 62, 146)); r('K', Q(x, 964, 62, 106)) } ink(L('750,622 750,1104'), 6); r('Y', E(738, 942, 0.1)); dot(738, 942, 7); dot(762, 942, 7)
     // ironwork on the ridge
@@ -277,21 +277,21 @@ scene('greenhouse', 'Victorian Greenhouse', () => {
   bold(() => {
     
     for (const [x, y, u, v] of [[120, 1500, 100, 1210], [250, 1500, 270, 1170], [390, 1500, 410, 1290]]) stem([[x, y], [mix(x, u, .4) - 8, mix(y, v, .5)], [u, v]], 10)
-    for (const [x, y, a, l] of [[110, 1390, 200, 150], [116, 1350, -20, 150], [262, 1360, 205, 140], [262, 1310, -30, 140], [398, 1400, -10, 120]]) lf('G', x, y, a, l, 78, { teeth: 6, veins: 0 })
-    garden(100, 1190, 100, 'P', 'R', 0, -10); garden(270, 1150, 108, 'Y', 'S', 0, 8); garden(410, 1260, 94, 'P', 'S', 0, 14)
+    for (const [x, y, a, l] of [[398, 1400, -10, 120]]) lf('G', x, y, a, l, 78, { teeth: 6, veins: 0 })
+    garden(90, 1184, 100, 'P', 'R', 0, -14); garden(286, 1146, 108, 'Y', 'S', 0, 8); garden(420, 1262, 94, 'P', 'S', 0, 14)
     for (const [x, h, l] of [[46, 230, -14], [150, 180, 6], [262, 235, -8], [372, 176, 10]]) spike(x, 1530, h, 'L', 'P', l, 3, 1.15)
   }, 3)
   // the right bed: foxgloves, tulips, low daisies
   bold(() => {
-    foxbell(1400, 1530, 520, 'P', 'S', -8, 6, 1.12, .34)
+    foxbell(1392, 1530, 520, 'P', 'S', -8, 6, 1.12, .34)
     at('bedleaf', 0, 0, 1, 0, () => { lf('G', 1300, 1530, -118, 220, 84, { b: .1 }); lf('G', 1390, 1540, -66, 220, 84, { b: -.1 }) })
-    for (const [x, y, u, v, a, c] of [[1130, 1530, 1110, 1310, -8, 'R'], [1230, 1530, 1244, 1260, 6, 'Y']]) { stem([[x, y], [u, v]], 9); cupflower(u, v, 98, c, c === 'R' ? 'P' : 'S', a, 0) } at('bedleaf', 0, 0, 1, 0, () => { lf('G', 1140, 1540, -128, 170, 62, { b: .2 }); lf('G', 1180, 1540, -64, 190, 62, { b: -.1 }) })
+    for (const [x, y, u, v, a, c] of [[1110, 1530, 1070, 1320, -10, 'R'], [1210, 1530, 1206, 1262, 2, 'Y']]) { stem([[x, y], [u, v]], 9); cupflower(u, v, 98, c, c === 'R' ? 'P' : 'S', a, 0) } at('bedleaf', 0, 0, 1, 0, () => { lf('G', 1140, 1540, -128, 170, 62, { b: .2 }); lf('G', 1180, 1540, -64, 190, 62, { b: -.1 }) })
     for (const [x, y, q] of [[1310, 1440, 80]]) { stem([[x, 1530], [x, y]], 8); bloom(x, y, q, 'S', 'Y', { n: 8, v: .66, heart: .34, lines: 0 }) }
   }, 3)
 }),
 scene('wateringcan', 'Watering Can Bouquet', () => {
   bg('S'); pen(4, () => { each(5, i => r(i % 2 ? 'S' : 'M', Q(-10 + i * 304, -10, 304, 1130))) })
-  r('B', P('-10,1100 1510,1100 1510,1510 -10,1510')); ink(L('-10,1210 1510,1190'), 5); ink(L('-10,1350 1510,1340'), 5); ink(O('60,1150 200,1160 330,1148'), 4); ink(O('1120,1270 1260,1282 1420,1262'), 4); ink(O('90,1282 180,1290 260,1280'), 4); ink(L('410,1206 400,1352'), 4); ink(L('1090,1344 1110,1510'), 4)
+  r('B', P('-10,1100 1510,1100 1510,1510 -10,1510')); ink(L('-10,1210 1510,1190'), 5); ink(L('-10,1350 1510,1340'), 5); ink(O('60,1150 200,1160 330,1148'), 4); ink(O('1120,1270 1260,1282 1420,1262'), 4); ink(O('240,1262 300,1270 352,1260'), 4); ink(L('72,1209 64,1350'), 4); ink(L('1024,1345 1040,1510'), 4)
   bold(() => {
     at('inside', 0, 0, 1, 0, () => { r('B', E(690, 842, 238, 44)) }); r('Y', T('480,860 330,810 210,880 220,1040 330,1150 500,1190', [25, 25, 25, 25, 25, 25]))
     r('Y', B('880,1230! 1040,1130 1110,950 1190,800! 1262,826! 1200,1010 1120,1210 920,1330!')); r('Y', B('1176,812! 1140,740! 1330,800! 1278,850!')); r('U', E(1236, 768, 116, 44, 17)); 
@@ -313,16 +313,16 @@ scene('wateringcan', 'Watering Can Bouquet', () => {
     lf('G', 640, 850, 120, 150, 70, { b: .1 }); lf('G', 800, 840, 60, 140, 66, { b: -.1 })
   }, 4)
   // on the table: a cut rosebud and the snips
-  bold(() => { stem('60,1440 170,1430 260,1408', 9); lf('G', 110, 1438, 24, 130, 60); lf('G', 170, 1430, -64, 130, 62); wrapbud(276, 1402, 88, 'R', 'P', 78)
-    // a ball of garden twine, its loose end on the table
-    ink(O('1276,1440 1330,1478 1390,1466 1420,1432 1462,1424 1520,1450'), 9); twine(1210, 1376, 104, 'Y', 'S', 'S')
+  bold(() => { stem('60,1396 170,1386 260,1364', 9); lf('G', 110, 1394, 24, 130, 60); lf('G', 170, 1386, -64, 130, 62); wrapbud(276, 1358, 88, 'R', 'P', 78)
+    // a seedling in a small clay pot
+    at('seedpot', 0, 0, 1, 0, () => { clay(1236, 1462, 210, 176, 'R', 'P'); stem('1236,1290 1232,1240 1240,1196', 10); lf('G', 1236, 1252, 206, 118, 62, { b: .1 }); lf('G', 1234, 1236, -28, 124, 64, { b: -.1 }); lf('G', 1240, 1200, -82, 96, 54) })
  }, 3)
 }),
 scene('treebench', 'Under the Old Oak', () => {
   bg('K'); pen(4, () => { r('Y', E(1090, 712, 78)); land('M', '-10,800 260,750 600,800 1000,790 1510,730') }); pen(5, () => { for (const y of [842, 906]) r('S', Q(-10, y, 1520, 22)); each(19, i => { const x = -6 + i * 84; r(i % 2 ? 'S' : 'Y', P([[x, 972], [x, 812], [x + 26, 780], [x + 52, 812], [x + 52, 972]])) }) })
   land('G', '-10,950 500,934 1000,934 1510,950', 1510, 5)
   const mass = (c, t, n = 2) => crown(c, t, 88, 26, n, 38)
-  bold(() => { for (const [x, y, k] of [[196, 1180, .84], [82, 1214, 1.12]]) at('stool', x, y, k, 0, () => { r('S', B('-28,14! -20,-60 -26,-120! 26,-120! 20,-60 32,14!')); r('R', B('-100,-104! -86,-160 -30,-200 34,-198 88,-156 100,-104! 0,-86')); for (const [u, v] of [[-48, -138], [8, -164], [54, -126]]) r('S', E(u, v, 19, 16)) }) }, 4)
+  bold(() => { for (const [x, y, k] of [[196, 1180, .84], [82, 1214, 1.12]]) at('stool', x, y, k, 0, () => { r('S', B('-28,14! -20,-60 -26,-120! 26,-120! 20,-60 32,14!')); r('R', B('-100,-104! -86,-160 -30,-200 34,-198 88,-156 100,-104! 0,-86')); for (const [u, v] of [[-48, -138], [8, -164], [54, -126]]) r('S', E(u, v, k < 1 ? 24 : 19, k < 1 ? 21 : 16)) }) }, 4)
   // the far foliage, then the tree: a short stout trunk that parts into three boughs, each thinner as it goes
   bold(() => {
     mass('Y', '-60,-60 -60,420 120,440 300,400 420,440 640,430 760,340 960,380 1180,360 1560,380 1560,-60', 0)
@@ -349,8 +349,9 @@ scene('treebench', 'Under the Old Oak', () => {
   // the bench stands square to us: one eye, one vanishing point, so every rail is level and every depth runs to the same spot
   const cam = camera(0, 172, -330, 0, 0, 1560, 750, 462), X0 = -24, X1 = 118
   bold(() => {
+    at('rearleg', 0, 0, 1, 0, () => { for (const x of [694, 1262]) r('B', Q(x, 1180, 44, 112)) })
     for (const x of [X0 + 3, X1 - 13]) face('B', cam, [[x, 0, 17], [x + 10, 0, 17], [x + 10, 88, 17], [x, 88, 17]])
-    for (const [y, c] of [[50, 'O'], [65, 'S'], [80, 'O']]) box(cam, X0 - 2, y, 13, X1 + 2, y + 10, 17, c, c, c)
+    for (const [y, c] of [[50, 'O'], [65, 'S'], [80, 'O']]) box(cam, X0 - 2, y, 13, X1 + 2, y + 13.4, 17, c, c, c)
     at('post', 0, 0, 1, 0, () => { for (const x of [X0 - 4, X1 - 7]) face('B', cam, [[x, 36, 12.5], [x + 11, 36, 12.5], [x + 11, 97, 12.5], [x + 5.5, 101, 12.5], [x, 97, 12.5]]) })
     box(cam, X0 + 4, 26, -30, X1 - 4, 35, -26, 'B', 'B', 'B'); box(cam, X0 - 1, 37, -36, X1 + 1, 43, 14, 'S', 'O', 'Y'); for (const z of [-13]) line3(cam, [[X0 - 1, 43, z], [X1 + 1, 43, z]], 5)
     for (const x of [X0 - 1, X1 - 9]) { face('B', cam, [[x, 0, -38], [x + 10, 0, -38], [x + 10, 60, -38], [x, 60, -38]]); face('S', cam, [[x - 2, 66, -42], [x + 12, 66, -42], [x + 12, 66, 13], [x - 2, 66, 13]]); face('O', cam, [[x - 2, 59, -42], [x + 12, 59, -42], [x + 12, 66, -42], [x - 2, 66, -42]]) }
@@ -359,7 +360,7 @@ scene('treebench', 'Under the Old Oak', () => {
   // a rug hangs over the back and down over the seat
   bold(() => { const c = (x, y, z) => cam(x, y, z), rug = (cc, y0, z0, y1, z1) => { const sh = P([c(66, y0, z0), c(98, y0, z0), c(98, y1, z1), c(66, y1, z1)]); r(cc, sh); for (const x of [74, 90]) ink(L([c(x, y0, z0), c(x, y1, z1)]), 5) }
     rug('R', 92, 12, 43.5, 12); for (const y of [80, 68, 56]) ink(L([c(66, y, 12), c(98, y, 12)]), 5); rug('P', 43.5, 12, 43.5, -37); ink(L([c(66, 43.5, -14), c(98, 43.5, -14)]), 5); rug('R', 43.5, -37.5, 18, -37.5); ink(L([c(66, 31, -37.5), c(98, 31, -37.5)]), 5); for (let x = 67; x < 98; x += 5) ink(L([c(x, 18, -37.5), c(x, 13.5, -37.5)]), 6) }, 3)
-  { const [x, y] = cam(24, 43, -10); bold(() => at('book', x, y - 26, 1.36, 0, () => { r('R', P('-108,2 0,30 108,2 108,-16 0,12 -108,-16')); r('Y', B('0,14! -40,-20 -80,-22 -100,-8! -84,-66! -60,-74 -30,-70 0,-44!')); r('Y', B('0,14! 40,-20 80,-22 100,-8! 84,-66! 60,-74 30,-70 0,-44!')); for (const s of [-1, 1]) { ink(O([[s * 18, -30], [s * 44, -48], [s * 72, -50]]), 4); ink(O([[s * 18, -14], [s * 46, -32], [s * 78, -34]]), 4) } }), 3) }
+  { const [x, y] = cam(24, 43, -10); bold(() => at('book', x, y - 26, 1.36, 0, () => { r('R', P('-116,-40 -116,18 0,50 116,18 116,-40 0,-6')); r('S', B('0,14! -40,-20 -80,-22 -100,-8! -84,-66! -60,-74 -30,-70 0,-44!')); r('S', B('0,14! 40,-20 80,-22 100,-8! 84,-66! 60,-74 30,-70 0,-44!')); for (const s of [-1, 1]) { ink(O([[s * 18, -30], [s * 44, -48], [s * 72, -50]]), 4); ink(O([[s * 18, -14], [s * 46, -32], [s * 78, -34]]), 4) } }), 3) }
   // what the oak has dropped
   bold(() => { oakleaf('Y', 24, 1530, -42, 240, 1.1); nut(330, 1450, .9, -58); oakleaf('O', 700, 1540, -168, 220, 1.1); nut(890, 1430, .82, 24); oakleaf('O', 1130, 1520, -36, 200, 1.1) }, 4)
   grassTicks([[1440, 1380, 1.1]])
@@ -369,14 +370,14 @@ scene('wheelbarrow', 'Wheelbarrow of Blooms', () => {
   pen(4, () => { crown('M', '-60,980 -60,480 60,380 210,420 300,540 420,560 560,980', 104, 28, 5, 42); crown('G', '940,980 1060,600 1180,560 1260,430 1420,390 1570,480 1570,980', 104, 28, 5, 42) })
   pen(5, () => { r('S', Q(-10, 800, 1520, 40)); skip('S'); each(14, i => { const x = -30 + i * 152; r('S', P([[x, 990], [x, 660], [x + 42, 606], [x + 84, 660], [x + 84, 990]])) }) })
   land('G', '-10,985 500,965 1000,970 1510,985', 1510, 5); const way = '-10,1330 400,1308 900,1306 1510,1286'; land('S', way, 1510, 5); grassTicks([[360, 1180, 1.1], [1180, 1060], [1400, 1120, 1.1], [760, 1230], [1130, 1250]])
-  ink(O('-10,1424 400,1404 900,1402 1510,1386'), 5); for (const t of ['620,1308 616,1402', '330,1412 312,1510', '800,1402 804,1510']) ink(L(t), 5)
+  ink(O('-10,1424 400,1404 900,1402 1510,1386'), 5); for (const t of ['620,1308 616,1402', '800,1402 804,1510']) ink(L(t), 5)
   const cam = camera(-150, 205, -560, 14, -13, 2500, 600, 905), far = 24, near = -24
   // frame, wheel and tub
-  const beam = z => { const p = [[-112, 34], [-60, 40], [50, 46], [172, 74]], h = 9; face('B', cam, [...p.map(([x, y]) => [x, y, z - 5]), ...[...p].reverse().map(([x, y]) => [x, y - h, z - 5])]); face('S', cam, [...p.map(([x, y]) => [x, y, z - 5]), ...[...p].reverse().map(([x, y]) => [x, y, z + 5])]) }
-  const wheel = () => { const c = [-112, 32], hoopAt = (q, z) => B(RING(cam, c[0], c[1], z, q, 'z')); r('B', UNION(hoopAt(33, 5), hoopAt(33, -5))); r('R', hoopAt(33, -5)); r('K', hoopAt(25.5, -5)); each(6, i => { const a = i * 60 + 22, p = q => cam(c[0] + q * cos(a), c[1] + q * sin(a), -5); ink(L([p(5), p(25.5)]), 10) }); r('Y', hoopAt(8, -6)) }
+  const beam = z => { const p = [[-120, 33], [-60, 40], [50, 46], [172, 74]], h = 9; face('B', cam, [...p.map(([x, y]) => [x, y, z - 5]), ...[...p].reverse().map(([x, y]) => [x, y - h, z - 5])]); face('S', cam, [...p.map(([x, y]) => [x, y, z - 5]), ...[...p].reverse().map(([x, y]) => [x, y, z + 5])]) }
+  const wheel = () => { const c = [-112, 32], hoopAt = (q, z) => B(RING(cam, c[0], c[1], z, q, 'z')); r('B', UNION(hoopAt(33, 5), hoopAt(33, -5))); r('R', hoopAt(33, -5)); r('G', hoopAt(25.5, -5)); each(6, i => { const a = i * 60 + 22, p = q => cam(c[0] + q * cos(a), c[1] + q * sin(a), -5); ink(L([p(5), p(25.5)]), 10) }); r('Y', hoopAt(8, -6)) }
   bold(() => {
     face('B', cam, [[58, 46, far], [70, 47, far], [80, 0, far + 4], [70, 0, far + 4]]); beam(far); wheel(); beam(near)
-    { const p = (y, z) => cam(-112, 32 + y, z); r('S', P([p(3.4, -6), p(3.4, near - 6), p(-3.4, near - 6), p(-3.4, -6)])); r('Y', B(RING(cam, -112, 32, near - 6, 6.6, 'z'))); dot(...cam(-112, 32, near - 6), 6) }
+    { skip('S'); r('S', B(RING(cam, -115, 29, near - 6, 6.6, 'z'))) }
   }, 5)
   const T0 = [[-104, 106], [98, 104]], B0 = [[-62, 44], [62, 47]], zt = 48, zb = 30
   const side = (u, v) => cam(mix(mix(T0[0][0], T0[1][0], u), mix(B0[0][0], B0[1][0], u), v), mix(mix(T0[0][1], T0[1][1], u), mix(B0[0][1], B0[1][1], u), v), -mix(zt, zb, v)), end = (u, v) => cam(mix(T0[0][0], B0[0][0], v), mix(T0[0][1], B0[0][1], v), mix(mix(zt, -zt, u), mix(zb, -zb, u), v))
@@ -384,7 +385,7 @@ scene('wheelbarrow', 'Wheelbarrow of Blooms', () => {
   bold(() => {
     // foliage and stems at the back
     for (const [x, y, a, l, w, b] of [[330, 640, 200, 240, 110, .1], [380, 560, 226, 240, 104, -.1], [560, 430, 250, 230, 104, .1], [760, 380, -84, 220, 100, .1], [930, 440, -52, 240, 104, -.1], [1120, 560, -30, 240, 108, .1], [1150, 660, -4, 230, 104, .1]]) lf('G', x, y, a, l, w, { b })
-    foxbell(470, 640, 520, 'P', 'S', -80, 3, 1.05, .64); foxbell(1010, 640, 530, 'P', 'S', 80, 3, 1.05, .64); lav(620, 560, 430, 'L', 'P', -20, 7, 1.2); lav(890, 560, 410, 'L', 'P', 30, 7, 1.2)
+    foxbell(470, 640, 520, 'P', 'S', -80, 3, 1.05, .64); foxbell(1010, 640, 530, 'P', 'S', 80, 3, 1.05, .64); lav(620, 560, 430, 'L', 'P', -20, 7, 1.2); lav(896, 560, 436, 'L', 'P', 20, 7, 1.27)
     bloom(750, 290, 128, 'Y', 'B', { n: 8, kind: 'point', back: 'R', heart: .34, v: .66, lines: 0 }); bloom(560, 400, 104, 'P', 'Y', { n: 6, kind: 'notch', lines: 2, a: -14 }); bloom(950, 400, 106, 'P', 'Y', { n: 6, kind: 'notch', lines: 2, a: 14 }); 
     cupflower(270, 700, 120, 'Y', 'R', -52, 1); cupflower(1230, 690, 120, 'Y', 'R', 54, 1)
     garden(660, 480, 124, 'R', 'P', 0, -10); garden(860, 480, 124, 'P', 'S', 0, 12); garden(490, 560, 132, 'P', 'S', 0, -18); garden(1030, 560, 132, 'R', 'P', 0, 16); bloom(760, 596, 124, 'S', 'Y', { n: 9, v: .68, heart: .32, lines: 1 })
@@ -402,10 +403,11 @@ scene('wheelbarrow', 'Wheelbarrow of Blooms', () => {
     garden(420, 730, 116, 'R', 'P', 0, -8); bloom(600, 720, 96, 'Y', 'B', { n: 7, v: .62, heart: .3, lines: 1 }); garden(760, 730, 122, 'R', 'P', 0, 6); bloom(930, 710, 100, 'P', 'Y', { n: 6, kind: 'notch', lines: 2, a: 17 }); garden(1090, 730, 112, 'P', 'S', 0, 14)
     leafy('G', '650,770 668,840 648,910', 3, 92, 56, { wide: 7, turn: 62, less: .2 })
   }, 3)
+  at('soil', 0, 0, 1, 0, () => { for (const t of ['-10,1420! 90,1406 210,1416 300,1446 350,1520! -10,1520!', '1040,1520! 1076,1452 1170,1412 1330,1402 1510,1396! 1510,1520!']) r('B', B(t)) })
   bold(() => {
     const stalk = (x, y, u, v, q, c, o) => { stem([[x, 1530], [mix(x, u, .4), mix(1530, v, .5)], [u, v]], 9); lf('G', mix(x, u, .4), mix(1530, v, .36), -36, 110, 58);  bloom(u, v, q, c, 'Y', o) }
-    skip('G', 2); stalk(200, 1520, 236, 1380, 76, 'P', { n: 6, kind: 'notch', v: .6, heart: .3, lines: 0 }); stalk(80, 1520, 74, 1350, 82, 'S', { n: 7, v: .66, heart: .32, lines: 0 }); 
-    for (const [x, h, l] of [[1440, 330, 10], [1370, 260, -10]]) lav(x, 1530, h, 'L', 'P', l, 3, 1.5); for (const [x, a, l] of [[1250, -130, 150], [1400, -70, 200], [1330, -104, 170]]) lf('G', x, 1530, a, l, 56, { plain: true }); stalk(1160, 1520, 1150, 1400, 70, 'P', { n: 6, kind: 'notch', v: .6, heart: .3, lines: 0 })
+    skip('G', 2); stem([[210, 1530], [222, 1480], [218, 1440]], 9); lf('G', 214, 1520, -34, 124, 60); burn('bloom'); burn('cup'); cupflower(218, 1446, 108, 'R', 'Y', 6, 0); stalk(80, 1520, 78, 1338, 94, 'S', { n: 7, v: .66, heart: .32, lines: 0 }); 
+    for (const [x, h, l] of [[1440, 330, 10], [1370, 260, -10]]) lav(x, 1530, h, 'L', 'P', l, 3, 1.5); for (const [x, a, l] of [[1250, -130, 150], [1400, -70, 200], [1330, -104, 170]]) lf('G', x, 1530, a, l, 56, { plain: true }); stalk(1180, 1520, 1164, 1392, 88, 'P', { n: 6, kind: 'notch', v: .6, heart: .34, lines: 0, tilt: .74, a: -14 })
   }, 3)
 }),
 scene('fountain', 'Courtyard Fountain', () => {
@@ -413,19 +415,19 @@ scene('fountain', 'Courtyard Fountain', () => {
   // the courtyard: an arcade under a tiled roof, trees behind it
   pen(4, () => {
     crown('G', '-60,330 -40,170 120,90 280,150 400,300', 90, 26, 3, 38); crown('G', '1100,300 1220,150 1390,90 1550,180 1560,330', 90, 26, 3, 38); r('S', Q(-10, 380, 1520, 560)); r('O', P('-10,290 1510,290 1510,392 -10,392')); ink(L('-10,318 1510,318'), 4); each(20, i => ink(O([[i * 80 - 20, 392], [i * 80 + 20, 372], [i * 80 + 60, 392]]), 4)); each(20, i => ink(L([[i * 80 + 20, 318], [i * 80 + 20, 374]]), 4))
-    for (const x of [40, 340, 920, 1220]) { const sh = ARCH(x, 480, 240, 460); r('K', sh); within(sh, () => { crown('M', [[x - 40, 960], [x - 30, 690], [x + 90, 640], [x + 200, 680], [x + 290, 760], [x + 290, 960]], 84, 20, 0, 32) }); }
+    for (const x of [40, 340, 920, 1220]) { const sh = ARCH(x, 480, 240, 460); r('K', sh); within(sh, () => { crown('G', [[x - 40, 960], [x - 30, 690], [x + 90, 640], [x + 200, 680], [x + 290, 760], [x + 290, 960]], 84, 20, 0, 32) }); }
     for (const x of [-20, 280, 1160, 1460]) { r('E', Q(x + 2, 600, 56, 42)) } for (const x of [580, 868]) r('E', Q(x + 2, 600, 48, 42))
   })
   r('Y', Q(-10, 930, 1520, 600)); for (const u of [-1, 1]) for (const [a, b] of [[640, 800], [700, 1010]]) ink(L([[750 + u * a, 930], [750 + u * b, 1510]]), 4)
   // an orange tree on the left, a clipped cypress on the right
-  bold(() => { { const x = 158; r('O', B([K(x - 26, 940), [x - 20, 840], K(x - 24, 740), K(x + 24, 740), [x + 20, 840], K(x + 26, 940)])); crown('G', Array.from({ length: 10 }, (_, i) => [x + 138 * cos(i * 36), 650 + 132 * sin(i * 36)]), 74, 18, 3, 30); for (const [u, v] of [[-72, -30], [36, -72], [76, 26], [-20, 62], [-10, -10]]) { r('O', E(x + u, 650 + v, 27)); ink(L([[x + u - 4, 638 + v], [x + u + 6, 634 + v]]), 5) } clay(x, 1130, 200, 220, 'P', 'P', { k: .17, soil: 'G' }); hoop(x, 1010, 78, .17) }
-    { const x = 1342; crown('G', [K(x, 440), [x + 38, 560], [x + 70, 720], [x + 84, 860], K(x + 74, 940), K(x - 74, 940), [x - 84, 860], [x - 70, 720], [x - 38, 560]], 62, 13, 6, 30); clay(x, 1130, 200, 220, 'P', 'P', { k: .17, soil: 'G' }); hoop(x, 1010, 78, .17); r('M', LOBES([K(x - 92, 938), [x - 50, 900], [x, 894], [x + 50, 900], K(x + 92, 938), [x, 952]], 46, 10)) } }, 4)
+  bold(() => { { const x = 158; r('O', B([K(x - 26, 940), [x - 20, 840], K(x - 24, 740), K(x + 24, 740), [x + 20, 840], K(x + 26, 940)])); crown('M', Array.from({ length: 10 }, (_, i) => [x + 138 * cos(i * 36), 650 + 132 * sin(i * 36)]), 74, 18, 3, 30); for (const [u, v] of [[-72, -30], [36, -72], [76, 26], [-20, 62], [-10, -10]]) { r('O', E(x + u, 650 + v, 27)); ink(L([[x + u - 4, 638 + v], [x + u + 6, 634 + v]]), 5) } clay(x, 1130, 200, 220, 'P', 'P', { k: .17, soil: 'G' }); hoop(x, 1010, 78, .17) }
+    { const x = 1342; crown('M', [K(x, 440), [x + 38, 560], [x + 70, 720], [x + 84, 860], K(x + 74, 940), K(x - 74, 940), [x - 84, 860], [x - 70, 720], [x - 38, 560]], 62, 13, 6, 30); clay(x, 1130, 200, 220, 'P', 'P', { k: .17, soil: 'G' }); hoop(x, 1010, 78, .17); r('G', LOBES([K(x - 92, 938), [x - 50, 900], [x, 894], [x + 50, 900], K(x + 92, 938), [x, 952]], 46, 10)) } }, 4)
   // the pool: eight-sided, its walls set with tiles
   const oct = (R, q, dy = 0) => Array.from({ length: 8 }, (_, i) => [750 + R * cos(22.5 + i * 45), 1130 + q * sin(22.5 + i * 45) + dy]), rim = oct(752, 146), foot = oct(716, 138, 212), side = oct(722, 140, 30), low = oct(722, 140, 190)
   bold(() => {
     r('E', P([rim[3], rim[2], rim[1], rim[0], [rim[0][0], rim[0][1] + 212], [rim[1][0] + 6, rim[1][1] + 216], [rim[2][0] - 6, rim[2][1] + 216], [rim[3][0], rim[3][1] + 212]]))
     for (const [i, n] of [[0, 3], [1, 4], [2, 3]]) { const [a, b, c, e] = [side[i], side[i + 1], low[i + 1], low[i]], f = (u, v) => [mix(mix(a[0], b[0], u), mix(e[0], c[0], u), v), mix(mix(a[1], b[1], u), mix(e[1], c[1], u), v)]
-      for (let k = 0; k < n; k++) { const g = (u, v) => f((k + u) / n, mix(.06, .98, v)), odd = (i + k) % 2; r(odd ? 'M' : 'P', P([g(0, 0), g(1, 0), g(1, 1), g(0, 1)])); r('U', B([K(...g(.5, .08)), g(.62, .38), K(...g(.92, .5)), g(.62, .62), K(...g(.5, .92)), g(.38, .62), K(...g(.08, .5)), g(.38, .38)])); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const s = (p, q) => g(u ? 1 - p : p, v ? 1 - q : q); ink(O([s(0, .3), s(.17, .22), s(.26, 0)]), 5) } } }
+      for (let k = 0; k < n; k++) { const g = (u, v) => f((k + u) / n, mix(.06, .98, v)), odd = (i + k) % 2; r(odd ? 'M' : 'P', P([g(0, 0), g(1, 0), g(1, 1), g(0, 1)])); r('U', B([K(...g(.5, .08)), g(.62, .38), K(...g(.92, .5)), g(.62, .62), K(...g(.5, .92)), g(.38, .62), K(...g(.08, .5)), g(.38, .38)])); } }
     r('S', P([rim[3], rim[2], rim[1], rim[0], ...oct(752, 146, 34).slice(0, 4)])); r('S', P(rim)); r('U', P(oct(664, 116, 4))) ; for (const i of [0, 1, 2, 3]) ink(L([rim[i], oct(664, 116, 4)[i]]), 4)
   }, 5)
   const pool = P(oct(664, 116, 4)); within(pool, () => { for (const [x, y, w] of [[300, 1090, 60], [1180, 1080, 60], [560, 1222, 60], [980, 1222, 56], [750, 1060, 50], [420, 1200, 44]]) ripple(x, y, w, 4) }); ink(pool, 6)
@@ -433,9 +435,9 @@ scene('fountain', 'Courtyard Fountain', () => {
     // pedestal and the great bowl with its flutes
     turned('E', 750, 1160, [[74, 400, true], [58, 350], [50, 270], [78, 190], [96, 130], [80, 84], [130, 34, true], [136, 0, true]], .16); hoop(750, 1160 - 128, 96, .16); hoop(750, 1160 - 84, 82, .16); hoop(750, 1160 - 346, 58, .16)
     const bowl = TURN(750, 826, [[326, 96, true], [306, 50], [220, 4], [96, -26, true]], .15); r('S', bowl); within(bowl, () => { for (let i = -5; i <= 5; i++) { const u = i / 5.4, e = Math.sqrt(1 - u * u); ink(O([[750 + 326 * u, 742 + 48 * e], [750 + 300 * u, 790 + 44 * e], [750 + 210 * u, 834 + 30 * e], [750 + 90 * u, 856 + 14 * e]]), 5) } }); ink(bowl, 6)
-    turned('E', 750, 826, [[348, 136, true], [342, 96, true]], .15); r('E', E(750, 690, 348, 52)); r('U', E(750, 684, 300, 33))
+    turned('E', 750, 826, [[348, 136, true], [342, 96, true]], .15); r('E', E(750, 690, 348, 52)); r('U', E(750, 678, 298, 27))
     // the small bowl above it, and a pine cone at the very top
-    turned('E', 750, 706, [[42, 200, true], [32, 150], [32, 90], [54, 36], [74, 0, true]], .16); hoop(750, 706 - 46, 50, .16); turned('S', 750, 500, [[158, 44, true], [140, 16], [84, -10], [44, -22, true]], .16); turned('E', 750, 500, [[176, 76, true], [172, 44, true]], .2); r('E', E(750, 424, 176, 35)); r('U', E(750, 422, 148, 24))
+    turned('E', 750, 706, [[42, 200, true], [32, 150], [32, 90], [54, 36], [74, 0, true]], .16); hoop(750, 706 - 46, 50, .16); turned('S', 750, 500, [[158, 44, true], [140, 16], [84, -10], [44, -22, true]], .16); turned('E', 750, 500, [[176, 76, true], [172, 44, true]], .2); r('E', E(750, 424, 176, 35)); r('U', E(750, 423, 164, 29))
     turned('E', 750, 428, [[26, 40, true], [34, 0, true]], .16); 
   }, 5)
   // the water: every jet is one thrown curve, thin where it leaves, wider as it falls, white where it lands
@@ -444,11 +446,11 @@ scene('fountain', 'Courtyard Fountain', () => {
   const spill = (f, x0, y0, dx, y1, w0, w1) => { const at1 = (t, s) => { const w = mix(w0, w1, t) / 2, u = Math.atan2(2 * (y1 - y0) * t + 30, dx), px = X(f, x0 + dx * t), py = y0 + (y1 - y0) * t * t; return [px + f * s * w * Math.sin(u), py - s * w * Math.cos(u)] }, ts = [.02, .12, .26, .42, .58, .74, .88, 1], a = ts.map(t => at1(t, 1)), b = ts.map(t => at1(t, -1)); r('M', [...O(a), ['L', ...b.at(-1)], ...O([...b].reverse()).slice(1), ['Z']]); ink(O([.3, .45, .6, .72].map(t => at1(t, .1))), 4); ink(O([.62, .74, .86, .94].map(t => at1(t, -.25))), 4); return X(f, x0 + dx) }
   const foam = (x, y, w) => { ink(E(x, y + w * .1, w * 1.5, w * .4), 4); r('M', LOBES([[x - w, y + w * .1], [x - w * .6, y - w * .26], [x, y - w * .4], [x + w * .6, y - w * .26], [x + w, y + w * .1], [x, y + w * .26]], w * .5, w * .16)); ink(O([[x - w * .4, y], [x - w * .2, y - w * .14], [x, y]]), 4); ink(O([[x + w * .14, y + w * .02], [x + w * .34, y - w * .12], [x + w * .5, y + w * .04]]), 4) }
   bold(() => {
-    for (const f of [-1, 1]) { const [, a] = jet(f, 14, 290, 90, 140, 690, 9, 17); foam(a, 692, 40) }
+    for (const f of [-1, 1]) { const [, a] = jet(f, 14, 290, 90, 140, 690, 9, 17); r('M', LOBES([[a - 46, 694], [a - 34, 672], [a, 660], [a + 34, 672], [a + 46, 694], [a, 700]], 28, 8)) }
     skip('M', 2)
     const cone = B('750,268! 788,300 800,344 780,386 750,396 720,386 700,344 712,300'); r('O', cone); short(cone, () => { for (const [y, l] of [[296, [0]], [322, [-20, 20]], [346, [-42, 0, 42]], [370, [-22, 22]]]) for (const u of l) ink(O([[736 + u, y - 8], [750 + u, y + 6], [764 + u, y - 8]]), 5) }, 12); ink(cone, 6)
     for (const f of [-1, 1]) { foam(spill(f, 338, 712, 104, 1096, 40, 62), 1102, 62); foam(spill(f, 196, 746, 64, 1160, 48, 72), 1170, 72)
-      for (const [x, y, a, k] of [[338, 712, -38, 1], [204, 742, -10, 1.12]]) at('shell', X(f, x), y, [f * k, k], f * a, () => { r('Y', B('-14,-26! 14,-26! 40,4 44,26! 34,42 16,34! 0,48 -16,34! -34,42 -44,26! -40,4')); for (const q of [-1, 1]) ink(L([[q * 5, -20], [q * 16, 34]]), 4) }) }
+      for (const [x, y, a, k] of [[338, 712, -38, 1], [204, 742, -10, 1.12]]) at('shell', X(f, x), y, [f * k, k], f * a, () => { r('Y', B('-14,-26! 14,-26! 40,4 44,26! 34,42 16,34! 0,48 -16,34! -34,42 -44,26! -40,4')); for (const q of [-1, 1]) ink(L([[q * 6, -10], [q * 13, 14]]), 5) }) }
   }, 3)
   // a bowl of flowers at either corner of the pool
   bold(() => { for (const [x, c, h] of [[150, 'P', 'Y'], [1350, 'Y', 'O']]) { const f = x < 750 ? 1 : -1, y0 = clay(x, 1462, 240, 150, 'O', 'O', { k: .17, taper: .74, soil: 'G' }); for (const [a, l] of [[-168, 140], [-12, 140], [-128, 130], [-52, 130]]) lf('G', x, y0 + 8, a, l, 76, { veins: 0 }); bloom(x - f * 72, y0 - 62, 72, c, h, { n: 6, v: .62, lines: 0 }); bloom(x + f * 74, y0 - 54, 72, c, h, { n: 6, v: .62, lines: 0 }); bloom(x + f * 4, y0 - 104, 80, c === 'P' ? 'O' : 'P', 'Y', { n: 7, v: .62, lines: 0 }); bloom(x, y0 - 10, 66, c, h, { n: 6, v: .62, lines: 0 }) } }, 4)
@@ -456,7 +458,7 @@ scene('fountain', 'Courtyard Fountain', () => {
 scene('steppingstones', 'Stepping-Stone Path', () => {
   bg('K'); pen(4, () => { r('Y', E(1230, 150, 92)); crown('M', '-60,640 -60,250 60,130 230,170 330,290 380,440 400,640', 104, 28, 5, 40); crown('M', '1080,640 1110,470 1180,360 1300,300 1430,290 1570,370 1570,640', 104, 28, 4, 40) })
   // a picket fence with a gate under a tiled roof
-  pen(5, () => { for (const y of [470, 570]) r('O', Q(-10, y, 1520, 36)); for (const x of [496, 988]) at('picket', x, 0, 1, 0, () => r('Y', P('0,650 0,440 22,404 44,440 44,650'))); for (let i = 0; i < 19; i++) { const x = 4 + i * 98; if (x > 480 && x < 1010) continue; r(i % 2 ? 'S' : 'Y', P([[x, 650], [x, 440], [x + 22, 404], [x + 44, 440], [x + 44, 650]])) } })
+  pen(5, () => { for (const y of [470, 570]) r('O', Q(-10, y, 1520, 36)); for (const x of [496, 988]) at('picket', x, 0, 1, 0, () => r('Y', P('0,650 0,440 22,404 44,440 44,650'))); for (let i = 0; i < 19; i++) { const x = 4 + i * 98; if (x > 480 && x < 1010) continue; if (x > 1460) { skip('S'); continue } r(i % 2 ? 'S' : 'Y', P([[x, 650], [x, 440], [x + 22, 404], [x + 44, 440], [x + 44, 650]])) } })
   bold(() => at('gate', 772, 664, 1, 0, () => at('in', -700, -774, 1, 0, () => {
     for (const x of [500, 850]) { r('S', Q(x, 330, 50, 440)); skip('O') } r('S', Q(500, 392, 400, 40))
     { const n = 5, t = u => 560 - 70 * Math.sin(Math.PI * u); for (let i = 0; i < n; i++) { const x = 556 + i * 57.6; r(i % 2 ? 'L' : 'P', B([K(x, 764), K(x, t(i / n)), K(x + 57.6, t((i + 1) / n)), K(x + 57.6, 764)])) } } for (const y of [586, 676]) r('O', Q(556, y, 288, 32)); dot(820, 662, 9)
@@ -466,16 +468,15 @@ scene('steppingstones', 'Stepping-Stone Path', () => {
   // the stones lie flat in the lawn, a stride of grass between them, and shrink by one rule towards the gate
   const Z = [3.6, 2.68, 2.04, 1.56, 1.2, .94], Xs = [792, 738, 808, 700, 838, 690], stones = Z.map((z, i) => [Xs[i], 434 + 928 / z, 450 / z, 124 / z, 46 / z, z, i])
   const slab = ([x, y, w, h, d, z, i]) => { const ring = Array.from({ length: 10 }, (_, k) => { const a = k * 36 + 10 + i * 23, q = 1 + .075 * Math.sin(k * 2.3 + i * 1.7); return [x + w / 2 * q * cos(a), y + h / 2 * q * sin(a)] }), sh = trace(B(ring)), ys = sh.map(p => p[1]), xl = sh.reduce((a, b) => b[0] < a[0] ? b : a), xr = sh.reduce((a, b) => b[0] > a[0] ? b : a)
-    skip('L'); if (z < 3) ink(O([[x - w * .4, y + h * .42 + d * .3], [x - w * .1, y + h * .53 + d * .5], [x + w * .3, y + h * .47 + d * .4]]), 5); r(i % 2 ? 'O' : 'S', B(ring))
-    if (z < 3.5) { const p = (u, v) => [x + u * w, y + v * h]; ink(O([p(-.36, -.04), p(-.24, -.12), p(-.12, -.04), p(-.04, -.1)]), 4); if (z < 2.2) { ink(O([p(.1, .2), p(.2, .12), p(.32, .16)]), 4); ink(O([p(.16, -.26), p(.24, -.2), p(.34, -.22)]), 4) } } }
+    skip('L'); if (z < 2.2) at('edge', 0, 0, 1, 0, () => { const e = Math.max(32, 50 / z); r('O', B([K(...xl), [xl[0] + w * .02, xl[1] + e * .7], ...ring.filter(p => p[1] > y + h * .12).sort((a, b) => a[0] - b[0]).map(p => [p[0], p[1] + e]), [xr[0] - w * .02, xr[1] + e * .7], K(...xr)])) }); else ink(B(ring.map(p => [p[0], p[1] + 6])), 8); r('S', B(ring))
+    const p = (u, v) => [x + u * w, y + v * h]; if (z < 2.2) { ink(L([p(.2, -.47), p(.14, -.2), p(.22, -.06), p(.17, .12)]), 4); ink(L([p(-.3, .02), p(-.22, .1), p(-.12, .06)]), 4) } if (z < 1.5) ink(L([p(.22, -.06), p(.32, .02)]), 4) }
   const cushion = (x, y, w, h, c, list) => { r(c, LOBES([[x - w / 2, y], [x - w * .36, y - h * .7], [x, y - h], [x + w * .36, y - h * .74], [x + w / 2, y], [x + w * .2, y + h * .22], [x - w * .24, y + h * .2]], Math.max(26, w * .15), Math.max(6, w * .035))); for (const [u, v, q] of list) at('thyme', x + u * w, y + v * h, 1, u * 200, () => { r('P', PETALS(5, q * .64, q)) }) }
   // thyme in low cushions beside the way, never on it
-  bold(() => { cushion(500, 806, 210, 96, 'M', [[-.22, -.3, 34], [.18, -.46, 34]]); cushion(1064, 930, 250, 116, 'M', [[-.28, -.24, 35], [0, -.6, 35], [.28, -.24, 35]]); cushion(404, 1070, 290, 130, 'M', [[-.28, -.24, 40], [0, -.6, 40], [.28, -.24, 40]]) }, 3)
+  bold(() => { cushion(500, 806, 210, 96, 'M', [[-.22, -.3, 34], [.18, -.46, 34]]); cushion(1064, 930, 250, 116, 'M', [[-.28, -.24, 35], [0, -.6, 35], [.28, -.24, 35]]); cushion(390, 1070, 290, 130, 'M', [[-.28, -.24, 40], [0, -.6, 40], [.28, -.24, 40]]) }, 3)
   bold(() => { for (const s of stones) slab(s) }, 4)
   // tufts of grass and daisies in the lawn between them
-  bold(() => { const pair = [[606, 1268, 596], [562, 1154, 566]]; for (const [x, y, u] of pair) ink(O([[u, 1346], [mix(u, x, .4), mix(1346, y, .5)], [x, y]]), 9); for (const [x, y] of pair) { bloom(x, y, 64, 'S', 'Y', { n: 6, v: .6, heart: .4, lines: 0, seeds: false }) } }, 3)
-  sward([[1080, 1330, 70, 62, 5]], 6)
-  grassTicks([[640, 730, .6], [920, 710, .6], [640, 880, .8], [330, 880, .8], [1000, 1040, 1], [900, 990, .8]])
+  bold(() => { for (const [x, y, u, v] of [[574, 1172, 578, 1340]]) { stem([[u, v], [u + 10, mix(v, y, .5)], [x, y]], 10); at('daisyleaf', 0, 0, 1, 0, () => { lf('G', u + 2, v - 6, -148, 88, 44, { b: .1 }); lf('G', u + 2, v - 6, -36, 88, 44, { b: -.1 }) }); bloom(x, y, x < 700 ? 66 : 58, 'S', 'Y', { n: 6, v: .6, heart: .4, lines: 0, seeds: false }) } }, 3)
+  grassTicks([[640, 730, .6], [920, 710, .6], [640, 880, .8], [330, 880, .8], [760, 1130, .9]])
   // the left border: two foxgloves, and before them one fern that arches from a single crown
   bold(() => {
     foxbell(110, 1330, 760, 'P', 'S', 10, 5, 1.2, .38); foxbell(290, 1330, 560, 'L', 'S', 16, 4, 1.05, .4)
@@ -497,16 +498,16 @@ scene('rosearbor', 'Trellis of Roses', () => {
   // a woven lattice: every lath runs over one, under the next
   pen(5, () => { const a = 57, s = 330, h = 25, u = [cos(a), sin(a)], v = [cos(-a), sin(-a)], g = h / Math.sin(2 * a * D), at0 = (i, j) => [750 + (i + j) * s * u[0], 750 + (i - j) * s * u[1]]
     for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const [x, y] = at0(i, j); if (x < -330 || x > 1830 || y < -330 || y > 1830) continue; const [p, q] = (i + j) % 2 ? [u, v] : [v, u], l = s - g, k = (e, f) => [x + p[0] * (e * l) + q[0] * f * g, y + p[1] * (e * l) + q[1] * f * g]; r((i + j) % 2 ? 'S' : 'Y', P([k(-1, -1), k(1, -1), k(1, 1), k(-1, 1)])); dot(x, y, 6) } })
-  const spray = (x, y, a, k = 1, n = 3) => at('spray', x, y, k, a, () => { stem('0,0 60,-6 120,0', 7); if (n > 2) for (const [b, w] of [[64, 88], [-60, 92]]) lf('G', 74, -3, b, 150, w, { teeth: 6, veins: 0 }); lf('G', 116, 0, 0, 170, 100, { teeth: 7, veins: 0 }) })
-  const bud = (x, y, u, v, q, a) => { stem(`${x},${y} ${mix(x, u, .5) + 14},${mix(y, v, .5)} ${u},${v}`, 7); garden(u + 60 * q / 100 * sin(a), v - 60 * q / 100 * cos(a), q, 'R', 'P', 2, a) }
+  const spray = (x, y, a, k = 1, n = 3) => at('spray', x, y, k, a, () => { const one = (x, y, a, l, w, teeth) => { lf('G', x, y, a, l, w, { teeth, plain: true }); ink(L([[x + l * .15 * cos(a), y + l * .15 * sin(a)], [x + l * .66 * cos(a), y + l * .66 * sin(a)]]), 5) }; stem('0,0 60,-6 124,0', 11); if (n > 2) for (const [b, w] of [[66, 88], [-62, 92]]) one(66, -3, b, 150, w, 6); one(116, 0, 0, 170, 100, 7) })
+  const bud = (x, y, u, v, q, a) => { at('stalk', 0, 0, 1, 0, () => r('G', T([[x, y], [mix(x, u, .5) + 10, mix(y, v, .5) + 8], [u, v]], [16, 15, 15], 0, 1, false))); garden(u + 60 * q / 100 * sin(a), v - 60 * q / 100 * cos(a), q, 'R', 'P', 2, a) }
   bold(() => {
-    spray(300, 1300, 176, 1); spray(330, 1390, 14, 1.05); spray(400, 800, 196, 1.05); spray(690, 470, -112, 1, 1); spray(800, 300, 16, 1); spray(960, 1130, 100, 1); spray(1250, 1150, -70, 1.05); spray(1330, 1200, 100, .95, 1); spray(262, 240, 196, .95); spray(1000, 60, 4, 1); spray(700, 920, -40, 1); spray(1200, 330, -30, .95); spray(1190, 460, 60, 1)
-    bud(810, 250, 640, 130, 92, -30); bud(1080, 1140, 1100, 850, 98, 8); bud(286, 304, 440, 210, 88, 44);
-    stem('800,330 900,420 1050,420', 9)
-    r('B', T('330,1530 300,1290 440,1080 420,820 560,600 760,470 800,250 960,90 980,-30', [24, 24, 22, 22, 20, 20, 19, 18, 18], 0, 1, false)); r('B', T('430,860 760,930 960,1130 1230,1150 1530,1310', [20, 19, 18, 18, 17], 0, 1, false)); r('B', T('560,620 330,470 260,230 90,90 -40,70', [20, 18, 18, 17, 17], 0, 1, false))
+    burn('spray'); spray(300, 1392, 14, 1.05); spray(300, 860, 214, .8); spray(796, 420, -150, .9, 1); burn('spray'); spray(960, 1130, 100, 1); spray(1250, 1150, -70, 1.05); spray(1330, 1200, 100, .95, 1); spray(140, 330, 40, .5, 1); spray(1000, 60, 4, 1); spray(700, 920, -40, 1); spray(1200, 330, -30, .95); spray(1090, 480, 96, .9)
+    bud(800, 290, 640, 150, 92, -40); bud(1120, 1150, 1096, 900, 98, 6); bud(150, 300, 420, 196, 88, 52)
+    r('B', UNION(T('330,1540 285,1400 205,1240 190,1060 270,890 450,830 660,810 785,690 790,500 800,280 940,110 980,-40', [24, 24, 23, 22, 22, 21, 21, 20, 20, 19, 18, 18], 0, 1, false), T('430,835 700,900 900,1110 1230,1150 1540,1310', [20, 19, 19, 18, 18], 0, 1, false), T('215,1000 120,830 126,560 140,330 100,90', [20, 19, 18, 18, 17], 0, 1, false),
+      T('796,330 900,400 1060,410', [18, 17, 17], 0, 1, false), T('780,620 860,640 920,690', [17, 17, 17], 0, 1, false), T('880,1080 820,1140 760,1230', [18, 17, 17], 0, 1, false), T('290,1400 210,1420 140,1420', [18, 17, 17], 0, 1, false))); skip('B', 2); at('sidecane', 0, 0, 1, 0, () => r('B', T('1140,480 1270,580 1420,640', [18, 17, 17], 0, 1, false)))
   }, 3)
   bold(() => {
-    garden(960, 130, 128, 'P', 'S', 1, 26); garden(560, 600, 205, 'R', 'P', 0, -10); garden(420, 1060, 190, 'P', 'S', 0, 14); garden(290, 430, 130, 'P', 'S', 1, -28); garden(840, 660, 128, 'R', 'P', 1, 34)
+    garden(960, 130, 128, 'P', 'S', 1, 26); garden(560, 600, 205, 'R', 'P', 0, -10); garden(420, 1060, 190, 'P', 'S', 0, 14); garden(290, 430, 130, 'P', 'S', 1, -28); garden(930, 700, 122, 'R', 'P', 1, 24)
     garden(1290, 1120, 178, 'R', 'P', 0, 8); garden(740, 1250, 150, 'R', 'P', 0, -20); garden(110, 100, 132, 'R', 'P', 0, 20); garden(1110, 380, 160, 'R', 'P', 0, 24); garden(1420, 1390, 120, 'P', 'S', 0, 0); garden(130, 1400, 124, 'R', 'P', 1, -30); garden(1430, 640, 120, 'P', 'S', 1, -20)
   }, 4)
 }),
@@ -527,11 +528,11 @@ scene('birdbath', 'Morning Birdbath', () => {
     for (const u of [-.55, 0, .55]) ink(O([[750 + 74 * u, 960], [750 + 60 * u, 1080], [750 + 60 * u, 1200], [750 + 96 * u, 1350]]), 4)
     turned('E', 750, 1450, [[122, 72, true], [150, 60], [150, 36, true]], .2); turned('S', 750, 1450, [[190, 38, true], [206, 0, true]], .2); hoop(750, 930, 92, .2, 5)
     turned('E', 750, 900, [[420, 118, true], [380, 56], [280, 4], [160, -20], [110, -40, true]], .2)
-    for (const u of [-.86, -.62, -.32, 0, .32, .62, .86]) ink(O([[750 + 408 * u, 780 + 84 * Math.sqrt(1 - u * u) + 14], [750 + 330 * u, 850 + 50 * Math.sqrt(1 - u * u)], [750 + 170 * u, 900 + 34 * Math.sqrt(1 - u * u)]]), 4)
+    for (const u of [-.66, -.33, 0, .33, .66]) ink(O([[750 + 408 * u, 794 + 84 * Math.sqrt(1 - u * u)], [750 + 318 * u, 838 + 62 * Math.sqrt(1 - u * u)], [750 + 216 * u, 862 + 64 * Math.sqrt(1 - u * u)]]), 4)
     turned('S', 750, 900, [[446, 150, true], [440, 112, true]], .2); r('S', E(750, 750, 446, 89)); r('U', E(750, 744, 384, 60))
   }, 5)
   // rings run out from the bather
-  within(E(750, 744, 376, 54), () => { ink(E(750, 760, 262, 46), 4); ink(E(866, 764, 214, 30), 5); ink(O('480,742 530,736 576,742'), 4) })
+  within(E(750, 744, 376, 54), () => { for (const t of ['470,744 520,756 584,762', '520,726 560,732 612,734', '610,776 650,782 690,784']) ink(O(t), 5) })
   // it sits in the water, breast to us and head turned, a wing thrown up to either side; each wing is an arm from the
   // shoulder to the wrist, with the long quills fanned from the hand and the short ones hanging from the forearm
   const quill = (l, w) => B([K(0, -w * .2), [l * .4, -w * .42], [l * .8, -w * .5], [l * .97, -w * .26], [l, w * .06], [l * .94, w * .36], [l * .7, w * .5], [l * .4, w * .4], K(0, w * .2)])
@@ -558,7 +559,7 @@ scene('birdbath', 'Morning Birdbath', () => {
     for (const [t, q, c, o] of [['176,1530 184,1330 150,1150', 104, 'P', { n: 7, v: .66, tilt: .8, heart: .36, a: -12, lines: 0 }], ['310,1530 334,1390 344,1270', 98, 'P', { n: 7, v: .66, tilt: .86, heart: .34, a: 10, lines: 0 }], ['1330,1530 1322,1340 1360,1130', 108, 'P', { n: 7, v: .66, tilt: .8, heart: .36, a: 12, lines: 0 }]]) { stem(t, 10); const [x, y] = t.split(' ').at(-1).split(',').map(Number); bloom(x, y, q, c, 'Y', o) }
     lf('G', 184, 1330, -34, 120, 66); lf('G', 326, 1420, -24, 130, 70); lf('G', 318, 1450, 206, 130, 70); lf('G', 1322, 1350, -26, 130, 70); lf('G', 1324, 1420, 206, 120, 66)
     for (const [x, h, l] of [[1130, 300, -16], [1210, 360, 6], [1056, 230, -10]]) spike(x, 1530, h, 'U', 'P', l, 4, 1.15)
-    for (const [a, l] of [[-150, 150], [-34, 170], [-108, 180], [-66, 190]]) lf('G', 952, 1530, a, l, 74); for (const [a, l] of [[-150, 170], [-40, 160], [-96, 190]]) lf('G', 556, 1530, a, l, 74); bloom(440, 1440, 74, 'S', 'Y', { n: 8, v: .68, heart: .34, lines: 0 })
+    for (const [a, l] of [[-112, 100], [-34, 170], [-108, 180], [-66, 190]]) lf('G', 952, 1530, a, l, 74); for (const [a, l] of [[-150, 170], [-40, 160], [-96, 190]]) lf('G', 556, 1530, a, l, 74); bloom(440, 1440, 74, 'S', 'Y', { n: 8, v: .68, heart: .34, lines: 0 })
   }, 3)
 }),
 scene('veggiepatch', 'Vegetable Patch', () => {
@@ -572,8 +573,8 @@ scene('veggiepatch', 'Vegetable Patch', () => {
   const stalk = (x, y, s, list) => { const e = list.at(-1); ink(O([[x, y], [x + s * 50, y - 10], [x + s * 88, y + 40], [x + s * e[0], y + e[1] - e[2] * .9]]), 8) }
   const truss = (x, y, s, list, front) => { if (front) stalk(x, y, s, list); for (const [u, v, q, c] of list) tomato(x + s * u, y + v, q, c, s * (u - 80) * .12) }
   // a frame for the tomatoes: two posts and a middle one, and rails that end behind the outer posts
-  const vines = [[300, 1, [[120, 1, -34, 236], [140, -1, -30, 230, 'M'], [470, -1, -8, 240], [540, 1, 8, 236, 'M']], [[270, 1, [[50, 84, 52, 'R'], [146, 112, 48, 'O']]], [270, -1, [[80, 84, 50, 'O'], [180, 118, 54, 'R']]], [590, -1, [[90, 104, 56, 'R']]]]],
-    [750, -1, [[270, -1, -12, 230], [116, 1, -28, 244, 'M'], [660, -1, 4, 244], [400, 1, 14, 230, 'G']], [[430, -1, [[60, 88, 54, 'R'], [158, 112, 46, 'Y']]], [250, 1, [[70, 84, 52, 'O']]], [590, 1, [[70, 84, 54, 'R']]]]],
+  const vines = [[300, 1, [[120, 1, -34, 236], [140, -1, -30, 230, 'M'], [470, -1, -8, 240], [540, 1, 8, 0, 'M']], [[270, 1, [[50, 84, 52, 'R'], [146, 112, 48, 'O']]], [270, -1, [[80, 84, 50, 'O'], [180, 118, 54, 'R']]], [590, -1, [[90, 104, 56, 'R']]]]],
+    [750, -1, [[270, -1, -12, 230], [116, 1, -28, 244, 'M'], [672, -1, 0, 236], [400, 1, 14, 230, 'G']], [[430, -1, [[60, 88, 54, 'R'], [158, 112, 46, 'Y']]], [250, 1, [[70, 84, 52, 'O']]], [590, 1, [[70, 84, 54, 'R']]]]],
     [1200, 1, [[120, 1, -38, 236, 'M'], [330, -1, -4, 236, 'M'], [366, 1, -14, 240], [640, -1, -4, 230], [650, 1, 0, 240]], [[150, -1, [[90, 88, 54, 'R']]], [160, 1, [[80, 84, 52, 'R']]], [470, 1, [[70, 84, 52, 'O'], [164, 112, 50, 'R']]], [450, -1, [[80, 88, 52, 'R']]]]]]
   // stalks to the far side pass behind the cane, so that they do not cut it
   bold(() => { for (const [x, f, leaves, fruit] of vines) { const X = x + f * 34; for (const [y, s] of leaves) if (s !== f) ink(O([[X, y + 30], [X + s * 34, y + 10], [X + s * 80, y + 2]]), 10); for (const [y, s, list] of fruit) if (s !== f) stalk(X, y, s, list) } })
@@ -581,7 +582,7 @@ scene('veggiepatch', 'Vegetable Patch', () => {
   bold(() => {
     const plant = (x, f, leaves, fruit) => { const way = [[x + f * 44, 850], [x + f * 32, 700], [x + f * 42, 560], [x + f * 30, 400], [x + f * 38, 250], [x + f * 14, 90]]; r('G', T(way, [20, 19, 18, 18, 16, 11]))
       for (const y of [640, 470, 160]) ink(O([[x - f * 6, y + 8], [x + f * 12, y - 4], [x + f * 32, y + 6]]), 8)
-      for (const [y, s, a, l, c = 'G'] of leaves) { const X = x + f * 34; if (s === f) ink(O([[X, y + 26], [X + s * 20, y + 8], [X + s * 44, y]]), 10); tomleafsA(c, X + s * (s === f ? 40 : 66), y + 2, s > 0 ? a : 180 - a, l) }
+      for (const [y, s, a, l, c = 'G'] of leaves) { if (!l) { burn('leaf'); continue } const X = x + f * 34; if (s === f) ink(O([[X, y + 26], [X + s * 20, y + 8], [X + s * 44, y]]), 10); tomleafsA(c, X + s * (s === f ? 40 : 66), y + 2, s > 0 ? a : 180 - a, l) }
       for (const [y, s, list] of fruit) truss(x + f * 34, y, s, list, s === f) }
     for (const v of vines) plant(...v)
   }, 3)
@@ -592,7 +593,7 @@ scene('veggiepatch', 'Vegetable Patch', () => {
   const cabbage = (x, y, q, t = 0) => at('cabbage', x, y, [q / 100, q / 100 * .86], t, () => {
     for (const [a, l, w, c] of [[-146, 128, 120, 'G'], [-34, 128, 120, 'G'], [-108, 126, 112, 'M'], [-70, 126, 112, 'G'], [-176, 134, 112, 'M'], [-4, 134, 112, 'M']]) headleafA(c, 0, 6, a, l, w, .3, .045)
     const ball = B('0,-84 50,-70 76,-24 70,28 36,62 0,70 -36,62 -70,28 -76,-24 -50,-70'); r('M', ball)
-    within(ball, () => { r('G', B([K(-120, -120), K(26, -120), [34, -70], [16, -30], [30, 6], [10, 40], K(14, 100), K(-120, 100)])); for (const v of ['-4,66 -30,20 -40,-30 -26,-70', '-34,24 -52,4 -66,-2', '-41,-24 -56,-40', '-30,16 -10,-6 -4,-30', '-38,-24 -20,-44 -12,-58', '34,56 48,20 46,-20 34,-54', '49,14 62,2', '46,-20 58,-34']) ink(O(v), 4) }); ink(ball, 6)
+    within(ball, () => { r('G', B([K(-120, -120), K(26, -120), [34, -70], [16, -30], [30, 6], [10, 40], K(14, 100), K(-120, 100)])); for (const v of ['-4,66 -30,20 -40,-30 -26,-70', '-34,24 -52,4 -66,-2', '-41,-24 -56,-40', '-30,16 -10,-6 -4,-30', '-38,-24 -20,-44 -12,-58', '36,30 45,8 43,-16', '45,8 56,-4']) ink(O(v), 4) }); ink(ball, 6)
     for (const [a, l, w, c] of [[152, 128, 108, 'G'], [28, 128, 108, 'G'], [90, 104, 128, 'M']]) headleafA(c, ...at2(26, a), a, l - 26, w, .34, .05)
   })
   bold(() => { cabbage(1220, 1070, 128, 3); cabbage(310, 1060, 152, -3); cabbage(800, 1064, 146, 2) }, 4)
@@ -602,11 +603,11 @@ scene('veggiepatch', 'Vegetable Patch', () => {
   // the basket with the harvest
   bold(() => at('basket', 1140, 1470, 1, 0, () => {
     const arch = q => O([[-190 + q, -200], [-176 + q, -330 + q * .2], [-100 + q * .6, -430 + q], [0, -458 + q], [100 - q * .6, -430 + q], [176 - q, -330 + q * .2], [190 - q, -200]]); r('S', [...arch(0), ['L', 156, -200], ...O([[156, -200], [142, -324], [78, -404], [0, -424], [-78, -404], [-142, -324], [-156, -200]]).slice(1), ['Z']])
-    for (const [x, a, l] of [[-136, -152, 220], [-84, -112, 230]]) { const p = u => rib(x, -240, a, l, a < -120 ? .1 : 0, u); fernA(a === -112 ? 'M' : 'G', [p(0), p(.5), p(1)], 120, 6) }
+    for (const [x, y, a, l] of [[-158, -284, -156, 176], [-66, -300, -112, 214]]) { const p = u => rib(x, y, a, l, a < -120 ? .1 : 0, u); fernA(a === -112 ? 'M' : 'G', [p(0), p(.5), p(1)], 120, 6) }
     r('L', B('96,-150! 60,-220 70,-300 120,-330 164,-300 172,-226 150,-150!')); r('G', B('76,-296! 96,-346 118,-352 128,-384! 150,-378! 144,-346 172,-318 174,-280! 146,-306 126,-280! 104,-310')); ink(O('92,-250 90,-220 100,-190'), 5)
-    for (const [x, y, a] of [[-132, -206, -16], [-68, -204, 4]]) at('carrot', x, y, 1, a, () => { r('O', B('-40,60! -46,-10 -34,-48 0,-56 34,-48 46,-10 40,60!')); ink(O('-42,-6 -24,0 -8,-4'), 4); ink(O('40,-22 24,-16 12,-20'), 4) })
+    for (const [x, y, a] of [[-134, -242, -26], [-62, -252, -5]]) at('carrot', x, y, 1, a, () => { r('O', B('-38,110! -44,10 -38,-36 0,-50 38,-36 44,10 38,110!')); for (const t of ['-42,-8 -26,0 -8,-2', '42,12 26,20 10,18', '-40,34 -26,41 -12,39']) ink(O(t), 5) })
     tomato(6, -214, 62, 'R', -8)
-    const body = B('-206,-190! 206,-190! 190,-80 158,0! 0,14 -158,0! -190,-80'); r('Y', body); within(body, () => { for (let j = 0; j < 3; j++) { const y = -152 + j * 54; ink(O([[-220, y], [0, y + 12], [220, y]]), 5); for (let i = -5; i <= 5; i++) { const x = (i + (j % 2 ? .5 : 0)) * 54; ink(L([[x, y + 12 - Math.abs(x) * .05], [x * .97, y + 66 - Math.abs(x) * .05]]), 5) } } }); ink(body, 6)
+    const body = B('-206,-190! 206,-190! 190,-80 158,0! 0,14 -158,0! -190,-80'); r('Y', body); within(body, () => { for (let j = 0; j < 3; j++) { const y = -152 + j * 54; if (j) ink(O([[-220, y], [0, y + 12], [220, y]]), 5); for (let i = -5; i <= 5; i++) { const x = (i + (j % 2 ? .5 : 0)) * 54; ink(L([[x, y + (j ? 12 : -14) - Math.abs(x) * .05], [x * .97, y + 66 - Math.abs(x) * .05]]), 5) } } }); ink(body, 6)
     r('O', RR(-222, -206, 444, 50, 22)); for (let i = -5; i <= 5; i++) ink(O([[i * 38 - 10, -202], [i * 38 + 4, -182], [i * 38 - 2, -160]]), 5)
   }), 4)
   grassTicks([[200, 1470, 1.2], [480, 1450, 1.1], [760, 1476, 1.2], [1430, 1480, 1]])
@@ -630,11 +631,11 @@ scene('scarecrow', 'Friendly Scarecrow', () => {
     // trousers
     r('U', B('580,1000! 560,1090 540,1150 520,1230 482,1326! 560,1362 632,1370! 676,1280 706,1190 750,1106! 786,1190 806,1270 822,1360! 900,1374 976,1346! 962,1250 950,1150 920,1000!'))
     for (const t of ['750,1066 746,1086 750,1106', '716,1088 690,1104 660,1108', '784,1090 812,1108 840,1110', '566,1130 590,1150 618,1150', '900,1080 912,1120 908,1160', '948,1200 920,1216 890,1214', '828,1262 850,1274 876,1272', '612,1300 624,1280 626,1262']) ink(O(t), 4); ink(O('494,1300 560,1332 642,1342'), 4); ink(O('818,1330 896,1344 970,1318'), 4)
-    r('Y', B('580,1172! 656,1182! 640,1264! 560,1248!')); ink(L('572,1186 592,1189'), 5); ink(L('642,1196 662,1199'), 5); ink(L('558,1234 578,1238'), 5); ink(L('630,1248 650,1251'), 5); ink(L('618,1180 600,1254'), 4)
+    r('Y', B('580,1172! 656,1182! 640,1264! 560,1248!')); ink(L('572,1186 592,1189'), 5); ink(L('642,1196 662,1199'), 5); ink(L('558,1234 578,1238'), 5); ink(L('630,1248 650,1251'), 5)
     // shirt, one outline with its sleeves, which end in a wide, open hem
     const shirt = UNION(B('600,640! 640,610 860,610 900,640! 934,760 940,900 930,1040! 750,1064 570,1040! 560,900 566,760'), B('660,612! 520,620 400,624 330,614! 318,674 330,734! 420,732 520,752 640,800!'), B('840,612! 980,620 1100,624 1170,614! 1182,674 1170,734! 1080,732 980,752 860,800!')); r('R', shirt)
     within(shirt, () => { within(B('574,560! 926,560! 926,752! 960,792! 960,1080! 540,1080! 540,792! 574,752!'), () => { for (const [x, b] of [[634, -14], [866, 14]]) r('O', B([K(x - 22, 600), [x - 22 + b, 820], K(x - 24 - b * .4, 1080), K(x + 24 - b * .4, 1080), [x + 22 + b, 820], K(x + 22, 600)])); for (const y of [760, 862, 964]) r('O', B([K(540, y - 8), [750, y + 16], K(960, y - 8), K(960, y + 32), [750, y + 56], K(540, y + 32)])) })
-      for (const f of [-1, 1]) { const X = x => 750 + f * x; for (const x of [216, 298]) r('O', B([K(X(x), 600), [X(x + 14), 676], K(X(x), 780), K(X(x + 38), 780), [X(x + 52), 676], K(X(x + 38), 600)])); r('Y', B([K(X(380), 590), [X(392), 676], K(X(380), 780), K(X(450), 780), K(X(450), 590)])); ink(O([[X(172), 600], [X(184), 670], [X(182), 742]]), 6) } }); ink(shirt, 6)
+      for (const f of [-1, 1]) { const X = x => 750 + f * x; for (const x of [216, 298]) r('O', B([K(X(x), 600), [X(x + 14), 676], K(X(x), 780), K(X(x + 38), 780), [X(x + 52), 676], K(X(x + 38), 600)])); r('Y', B([K(X(380), 590), [X(392), 676], K(X(380), 780), K(X(450), 780), K(X(450), 590)])); ink(O([[X(180), 642], [X(185), 676], [X(184), 706]]), 6) } }); ink(shirt, 6)
     // a cord round each wrist, its ends hanging
     for (const f of [-1, 1]) { const X = x => 750 + f * x; for (const [u, v] of [[470, 760], [440, 768]]) ink(O([[X(456), 704], [X(mix(456, u, .8)), 730], [X(u), v]]), 6); r('B', RR(Math.min(X(438), X(474)), 634, 36, 80, 14)) }
     ink(L('750,680 750,1058'), 5); for (const y of [742, 850, 950]) r('Y', E(750, y, 19))
@@ -651,7 +652,7 @@ scene('scarecrow', 'Friendly Scarecrow', () => {
   // a straw hat with a sunflower
   bold(() => { skip('Y'); r('Y', B('606,290! 616,180 650,110 700,96 750,112 800,92 856,110 884,180 894,290! 820,312 680,312')); r('B', B('606,292! 611,206! 750,228 889,206! 894,292! 820,314 680,314')); at('brim', 0, 0, 1, 0, () => r('Y', B('458,316! 520,284 604,274! 680,290 750,294 820,290 896,274! 980,284 1042,316! 960,344 860,354 750,357 640,354 540,344'))); for (const t of ['690,120 684,160 690,200', '810,116 818,160 810,200', '750,130 750,190', '500,316 560,326', '940,326 1000,316', '640,322 720,330', '790,332 850,326']) ink(O(t), 4); bloom(880, 246, 82, 'O', 'B', { n: 9, kind: 'point', heart: .36, lines: 0 }) }, 5)
   // a bird has made friends with him
-  bold(() => robin(1142, 612, .88, 1, { c: 'B', breast: 'O', wing: 'U', turn: -7 }), 3)
+  bold(() => robin(1166, 612, .88, 1, { c: 'B', breast: 'O', wing: 'U', turn: -7, beak: 1.3 }), 3)
   // pumpkins: a small one on the left; on the right a broad one, and a tall one that peeps out behind it
   bold(() => { r('B', LOBES('560,1530! 640,1470 750,1452 860,1470 940,1530!', 90, 10))
     for (const [x, y, k, h] of [[1290, 1330, .82, 1.24], [404, 1440, .8, 1], [1130, 1424, 1.24, .92]]) at('pump', x, y, [k, k * h], 0, () => { r('O', B('-40,-84 -120,-70 -140,0 -110,70 -40,84')); r('O', B('40,-84 120,-70 140,0 110,70 40,84')); r('O', B('0,-92 -52,-76 -66,0 -50,78 0,92 50,78 66,0 52,-76')); r('G', B(x < 700 ? '-32,-78! -22,-112 -34,-142! 22,-150! 28,-112 36,-78!' : '-24,-80! -8,-112 14,-140! 44,-124! 26,-104 28,-80!')) })
@@ -670,10 +671,10 @@ scene('pottedshelf', 'Potting Shed Shelf', () => at('v2', 0, 0, 1, 0, () => {
     turned('U', 1032, 470, [[86, 176, true], [86, 0, true]], .16); at('tin', 0, 0, 1, 0, () => { const tin = TURN(1032, 470, [[86, 176, true], [86, 0, true]], .16); within(tin, () => r('S', B('930,350! 1032,366 1134,350! 1134,426! 1032,442 930,426!'))); ink(tin, 6); r('R', B('1032,424! 996,392 1004,374 1022,374 1032,386! 1042,374 1060,374 1068,392')) })
     clay(1310, 470, 250, 190, 'Y', 'R', { k: .16, rim: .26 })
   }, 4)
-  bold(() => { for (const [t, n, q] of [['1230,280 1180,320 1176,440 1146,560 1170,700', 6, 92], ['1390,280 1440,330 1424,460 1446,600 1410,760 1430,860', 7, 92]]) trail(t, n, q, 'G', 'G'); for (const [x, y, q, a] of [[1250, 276, 96, -156], [1370, 276, 98, -28], [1306, 250, 112, -94], [1262, 300, 90, 100], [1350, 300, 92, 76]]) ivy('G', x, y, q, a) }, 3)
+  bold(() => { for (const [t, n, q] of [['1232,276 1186,296 1172,380 1168,480 1146,590 1170,710', 6, 86], ['1388,276 1436,298 1450,380 1444,480 1446,620 1412,760 1430,860', 7, 88]]) trail(t, n, q, 'G', 'G', .34); for (const [x, y, q, a] of [[1256, 282, 96, -160], [1364, 282, 98, -20], [1310, 262, 112, -92], [1276, 284, 96, -128], [1344, 284, 96, -54]]) ivy('G', x, y, q, a) }, 3)
   // trowel and fork on their hooks
-  bold(() => { r('B', RR(60, 640, 250, 50, 12)); for (const x of [120, 250]) r('Y', E(x, 665, 17)) }, 4)
-  bold(() => { for (const [x, k] of [[120, 0], [250, 1]]) at('tool', x, 680, .92, 0, () => { ink(O([[-6, 40], [-14, 8], [0, -22], [14, 8], [6, 40]]), 7); r('R', RR(-27, 34, 54, 128, 22)); dot(0, 54, 6); ink(L([[-11, 162], [-11, 192]]), 7); ink(L([[11, 162], [11, 192]]), 7)
+  bold(() => { r('B', RR(60, 640, 250, 50, 12)); for (const x of [120, 250]) r('Y', E(x, 665, 21)) }, 4)
+  bold(() => { for (const [x, k] of [[120, 0], [250, 1]]) at('tool', x, 680, .92, 0, () => { ink(L([[0, 6], [0, 40]]), 9); r('R', RR(-27, 34, 54, 128, 22)); dot(0, 54, 6); ink(L([[0, 160], [0, 196]]), 18)
     if (!k) { r('U', B([K(-46, 190), K(46, 190), [48, 262], K(0, 350), [-48, 262]])); ink(L([[0, 212], [0, 290]]), 5) } else r('U', B([K(-62, 192), [0, 174], K(62, 192), K(62, 336), K(34, 336), K(32, 240), K(15, 236), K(14, 348), K(-14, 348), K(-15, 236), K(-32, 240), K(-34, 336), K(-62, 336)])) }) }, 4)
   // the bench: its top, its edge, two drawers
   bold(() => { r('O', P('-20,1150 1520,1150 1520,1320 -20,1320')); r('B', Q(-20, 1320, 1540, 40)); r('S', Q(-20, 1360, 1540, 160)); for (const x of [40, 780]) { r('O', Q(x, 1388, 680, 140)); r('Y', E(x + 340, 1450, 30)) } }, 4); ink(L('-20,1206 1520,1206'), 4); grain([[90, 1300, 150], [560, 1296, 190], [1250, 1302, 140], [130, 1430, 160], [500, 1470, 150], [860, 1470, 170], [1250, 1430, 150]])
@@ -681,12 +682,12 @@ scene('pottedshelf', 'Potting Shed Shelf', () => at('v2', 0, 0, 1, 0, () => {
   bold(() => {
     const y = clay(650, 1244, 380, 300, 'P', 'R', { k: .15, rim: .2 }), body = TURN(650, 1244, [[167, 240, true], [129, 0, true]], .15); toothed(body, 'Y', 'R', 650, 1058, 158, 74, .15, 6); ink(body, 6); at('rim2', 0, 0, 1, 0, () => turned('R', 650, 1244, [[190, 300, true], [184, 240, true]], .15)); at('rim2', 0, 0, 1, 0, () => { r('R', E(650, y, 190, 28)); r('B', E(650, y + 2, 164, 22)) })
     const leaves = [[592, 520, -112, 262], [716, 510, -62, 262], [508, 664, -164, 206], [806, 640, -20, 236], [532, 836, 168, 186], [792, 806, 16, 214], [652, 800, -94, 268]]
-    for (const [u, v] of leaves) stem([[mix(650, u, .16), y + 6], [mix(650, u, .5), mix(y, v, .5)], [u, v]], 11); for (const [u, v, a, l] of leaves) slitleaf('G', u, v, a, l)
+    for (const [i, [u, v]] of leaves.entries()) { const x = [650, 650, 602, 698, 566, 734, 650][i], y0 = i < 2 ? 860 : y + 6; stem([[x, y0], [mix(x, u, .4), mix(y0, v, .5)], [u, v]], 12) } for (const [u, v, a, l] of leaves) slitleaf('G', u, v, a, l)
   }, 4)
   // a sack of soil with a seedling before it, and the seed packets
   bold(() => {
     r('S', B('946,1256! 928,1130 950,1000! 1000,984 1060,996 1120,984 1190,1000! 1212,1130 1196,1256!')); r('B', E(1070, 972, 128, 34)); r('Y', B('942,1010! 990,1036 1060,1016 1130,1036 1198,1010! 1206,968 1190,944! 1160,980 1070,994 980,980 950,944! 934,968')); r('G', LEAF(1078, 1190, -126, 118, 64)); r('G', LEAF(1078, 1190, -54, 118, 64)); ink(L('1078,1190 1078,1218'), 7); ink(O('970,1236 980,1190 972,1140'), 4); ink(O('1176,1230 1166,1190 1178,1140'), 4)
-    for (const [x, a, c] of [[1290, -7, 'P'], [1408, 8, 'U']]) at('packet', x, 1262, 1, a, () => { r(c, Q(-64, -204, 128, 204)); r('S', Q(-64, -204, 128, 40)); if (c === 'U') { r('O', B('-26,-104! 0,-114 26,-104! 6,-20 0,-12 -6,-20')); r('G', B('0,-102! -34,-124 -24,-152! 0,-134 24,-152! 34,-124')) } else bloom(0, -82, 50, 'Y', 'R', { n: 6, v: .62, heart: .44, lines: 0, seeds: false }) })
+    for (const [x, a, c] of [[1290, -7, 'P'], [1408, 8, 'U']]) at('packet', x, 1262, 1, a, () => { r(c, Q(-64, -204, 128, 204)); r('S', Q(-64, -204, 128, 40)); if (c === 'U') { r('O', B('-26,-104! 0,-114 26,-104! 6,-20 0,-12 -6,-20')); r('G', B('0,-102! -34,-124 -24,-152! 0,-134 24,-152! 34,-124')) } else bloom(0, -82, 57, 'Y', 'R', { n: 5, v: .62, heart: .4, lines: 0, seeds: false }) })
   }, 4)
   bold(() => { const y = clay(880, 1290, 150, 126, 'O', 'Y', { k: .17, rim: .34 }); stem([[880, y], [876, y - 40], [880, y - 84]], 10); lf('G', 880, y - 78, -154, 96, 58); lf('G', 880, y - 78, -26, 96, 58); lf('G', 880, y - 80, -90, 78, 48) }, 4)
   // the watering can, in front of the pot
@@ -697,32 +698,34 @@ scene('pottedshelf', 'Potting Shed Shelf', () => at('v2', 0, 0, 1, 0, () => {
 scene('topiary', 'Topiary Walk', () => {
   bg('K'); pen(4, () => { cloud(210, 170, .8, 'S', 0); cloud(1290, 140, .8, 'S', 2) })
   // the house at the end of the walk
-  pen(5, () => { crown('Y', '-60,760 -60,420 80,360 230,400 380,470 440,760', 96, 26, 3, 38); crown('Y', '1060,760 1120,470 1270,400 1420,360 1560,420 1560,760', 96, 26, 3, 38)
+  pen(5, () => { crown('M', '-60,760 -60,420 80,360 230,400 380,470 440,760', 96, 26, 3, 38); crown('M', '1060,760 1120,470 1270,400 1420,360 1560,420 1560,760', 96, 26, 3, 38)
     r('S', Q(480, 390, 540, 350)); each(2, i => { r('O', Q(545 + i * 350, 176, 60, 110)); r('S', Q(533 + i * 350, 156, 84, 36)) }); r('R', P('440,402 540,250 960,250 1060,402')); for (const y of [300, 350]) ink(L([[540 - (y - 250) * .66, y], [960 + (y - 250) * .66, y]]), 4); r('S', P('640,402 750,270 860,402')); r('K', E(750, 356, 24)); r('O', Q(466, 394, 568, 34))
     for (const x of [506, 602, 832, 928]) for (const y of [448, 594]) { if (y > 500 && x > 560 && x < 900) continue; skip('Y'); r('K', Q(x + 1, y + 2, 64, 86)); ink(L([[x + 1, y + 45], [x + 65, y + 45]]), 4); ink(L([[x - 6, y + 94], [x + 72, y + 94]]), 6) }
     for (const x of [604, 834]) { skip('Y'); r('K', Q(x - 1, 596, 64, 86)); ink(L([[x - 1, 639], [x + 63, 639]]), 4); ink(L([[x - 8, 688], [x + 70, 688]]), 6) }
     skip('Y'); r('K', Q(698, 440, 104, 50)); ink(L('750,442 750,488'), 4); r('S', P('676,540 824,540 750,500')); r('U', ARCH(698, 540, 104, 200, .3)); ink(L('750,552 750,740'), 4); dot(738, 650, 5); dot(762, 650, 5) })
-  land('M', '-10,770 500,732 1000,732 1510,770', 1510, 5)
-  const way = '690,738! 810,738! 1220,1510! 280,1510!'; r('Y', B(way)); within(B(way), () => { for (const [i, y] of [790, 860, 960, 1100, 1290].entries()) { ink(L([[200, y], [1300, y]]), 4); const y2 = [860, 960, 1100, 1290, 1510][i]; const X = q => 120 + (q - 738) * 1.06, m = (y + y2) / 2, g = (y2 - y) * .4; for (const u of [-.5, 0, .5].map(v => v * 2 / 3)) { r('O', P([[750 + u * X(m), y + 9], [750 + u * X(m) + X(m) * .13, m], [750 + u * X(m), y2 - 9], [750 + u * X(m) - X(m) * .13, m]])) } for (const u of [-1 / 6, 1 / 6]) ink(L([[750 + u * X(y), y], [750 + u * X(y2), y2]]), 4) } })
-  for (const f of [-1, 1]) { const X = x => 750 + f * x; r('R', [...LOBES([[X(112), 738], [X(628), 1510]], 60, -9 * f, false), ['L', X(470), 1510], ['L', X(60), 738], ['Z']]) }
+  land('Y', '-10,770 500,732 1000,732 1510,770', 1510, 5)
+  const way = '690,731! 810,731! 1220,1510! 280,1510!'; r('S', B(way)); within(B(way), () => { for (const [i, y] of [790, 860, 960, 1100, 1290].entries()) { ink(L([[200, y], [1300, y]]), 4); const y2 = [860, 960, 1100, 1290, 1510][i]; const X = q => 120 + (q - 738) * 1.06, m = (y + y2) / 2, g = (y2 - y) * .4; for (const u of [-.5, 0, .5].map(v => v * 2 / 3)) { if (!i) skip('O'); else r('O', P([[750 + u * X(m), m - (y2 - y) * .32], [750 + u * X(m) + X(m) * .105, m], [750 + u * X(m), m + (y2 - y) * .32], [750 + u * X(m) - X(m) * .105, m]])) } for (const u of [-1 / 6, 1 / 6]) ink(L([[750 + u * X(y), y], [750 + u * X(y2), y2]]), 4) } })
+  for (const f of [-1, 1]) { const X = x => 750 + f * x; r('R', [...LOBES([[X(112), 731], [X(628), 1510]], 60, -9 * f, false), ['L', X(470), 1510], ['L', X(60), 731], ['Z']]) }
   const tub = (x, y, q, c = 'O', c2 = 'R') => { r(c, P([[x - q * .5, y - q * .8], [x + q * .5, y - q * .8], [x + q * .42, y], [x - q * .42, y]])); if (q < 100) skip(c2); else r(c2, Q(x - q * .58, y - q * 1.02, q * 1.16, q * .31)); if (q > 120) { ink(L([[x - q * .16, y - q * .72], [x - q * .14, y - 6]]), 4); ink(L([[x + q * .16, y - q * .72], [x + q * .14, y - 6]]), 4) } }
   // far pair: cones; middle pair: three balls on one stem
   bold(() => { for (const x of [574, 926]) { tub(x, 830, 70); crown('G', [[x - 42, 764], [x - 24, 660], K(x, 570), [x + 24, 660], [x + 42, 764]], 40, 8, 0, 18) } }, 3)
   bold(() => { for (const f of [-1, 1]) { const x = 750 + f * 252, y = 1010, q = 124; tub(x, y, q, 'U', 'O'); r('B', Q(x - 20, 800, 40, 90)); for (const [yy, s] of [[758, 72], [640, 57], [548, 43]]) crown('G', Array.from({ length: 16 }, (_, i) => [x + s * cos(i * 22.5), yy + s * sin(i * 22.5)]), 30, 5, s > 60 ? 1 : 0, 26) } }, 4)
   const clip = (...sh) => LOBES(trace(UNION(...sh)), 44, 8)
   // in front on the left: a rabbit that sits up, haunch, forelegs and paws in view
-  bold(() => { const x = 216, y = 1470; tub(x, y, 230); at('rabbit', x - 6, y - 224, 1.06, 0, () => {
-    r('G', clip(LEAF(28, -420, -112, 210, 76, -.06))); r('G', clip(E(-128, -52, 46), B('-118,2! -150,-90 -120,-210 -50,-300 40,-320 96,-260 100,-160 84,-60 90,2!'), E(66, -374, 92, 76, 14), E(128, -356, 48, 42)))
-    r('G', clip(LEAF(62, -420, -80, 224, 98, .1))); r('M', LEAF(68, -446, -80, 166, 46, .1)); ink(O('60,-398 76,-420 100,-420'), 0.1)
+  bold(() => { const x = 216, y = 1470; tub(x, y, 230); at('rabbit', x + 2, y - 226, .94, 0, () => {
+    r('G', clip(LEAF(28, -420, -112, 210, 76, -.06))); r('G', clip(B('-118,2! -150,-90 -120,-210 -50,-300 40,-320 96,-260 100,-160 84,-60 90,2!'), E(66, -374, 92, 76, 14), E(128, -356, 48, 42)))
+    r('G', clip(LEAF(62, -420, -80, 228, 112, .1))); r('M', LEAF(68, -440, -80, 160, 42, .1)); ink(O('60,-398 76,-420 100,-420'), 0.1)
     dot(84, -396, 11); ink(E(84, -396, 18), 4); ink(B('136,-384! 162,-380! 146,-362!'), 4, true); ink(O('146,-362 144,-346 126,-338'), 5); ink(O('144,-346 152,-338 160,-340'), 5)
     r('G', clip(B('34,-220! 90,-230 108,-150 100,-40 128,-22 126,2! 52,2! 56,-60 40,-130'))); ink(L('104,-2 104,-20'), 5)
-    r('G', clip(B('-108,2! -140,-70 -90,-150 0,-150 44,-70 30,-30 70,-20 74,4!'))); ink(L('50,2 50,-16'), 5); bows(-52, -72, 32, 3); bows(-30, -240, 32, 3) }) }, 5)
+    r('G', clip(B('-108,2! -140,-70 -90,-150 0,-150 44,-70 30,-30 70,-20 74,4!'))); ink(L('50,2 50,-16'), 5); at('tail', -106, -44, 1, 0, () => { r('M', LOBES(Array.from({ length: 10 }, (_, i) => [42 * cos(i * 36), 42 * sin(i * 36)]), 27, 7)); ink(O('-14,8 -4,-4 8,4'), 4) }); bows(-34, -84, 32, 3); bows(-30, -240, 32, 3) }) }, 5)
   // and on the right a spiral: one tilted cushion upon the other, all on one stem
-  bold(() => { const x = 1270, y = 1470; tub(x, y, 230, 'O', 'R'); r('B', Q(x - 22, y - 330, 44, 112))
-    // one band of box winds up a slim cone: it climbs across the front, passes behind and comes round again
-    const w = v => mix(18, 196, (v - 470) / 680); r('B', LOBES([K(x - w(1090) * .62, 1090), K(x - 10, 520), K(x + 10, 520), K(x + w(1090) * .62, 1090)], 44, 5))
-    for (const [v, p] of [[1150, 170], [984, 146], [840, 124], [718, 102]]) { const t = p * .58, a = v - p * .5, L0 = x - w(v) * 1.04, R0 = x + w(a) * 1.04; r('G', LOBES([[L0, v - t * .5], [L0 + t * .34, v - t * .14], [mix(L0, R0, .34), v + p * .02], [mix(L0, R0, .7), v - p * .2], [R0 - t * .24, a - t * .16], [R0 + t * .06, a - t * .56], [R0 - t * .4, a - t * .86], [mix(L0, R0, .66), v - p * .2 - t], [mix(L0, R0, .3), v - t * .94], [L0 + t * .34, v - t * .84]], 34, 6)); bows(mix(L0, R0, .4), v - t * .42, 26, 3, -14) }
-    skip('G'); r('G', LOBES([K(x - 62, 632), [x - 40, 570], K(x + 4, 452), [x + 34, 530], [x + 54, 590], [x + 10, 622]], 34, 6)) }, 5)
+  bold(() => { const x = 1270, y = 1470; tub(x, y, 230, 'O', 'R'); r('B', B([K(x - 24, y - 218), K(x - 12, 560), K(x + 12, 560), K(x + 24, y - 218)]))
+    // one band of box winds up the stem and grows slimmer: the turns behind the stem first, then those before it
+    const F = [[1120, 172, 44], [930, 142, 38], [764, 112, 32], [626, 82, 27]], turn = (y0, x0, q0, y1, x1, q1, sag) => { const p = u => [mix(x0, x1, (1 - cos(u * 180)) / 2), mix(y0, y1, u) + sag * Math.sin(Math.PI * u)]; return LOBES(trace(T(Array.from({ length: 9 }, (_, i) => p(i / 8)), [q0 * .8, q0, mix(q0, q1, .5), q1, q1 * .8])).slice(0, -1), 38, 6) }
+    const rise = 34; at('coil', 0, 0, 1, 0, () => F.forEach(([v, w, q], i) => { const [v2, w2, q2] = F[i + 1] || [540, 40, 22]; r('G', turn(v - rise, x + w, q * .84, v2 + rise, x - w2, q2 * .84, -12)) }))
+    r('B', B([K(x - 24, y - 218), K(x - 12, 560), K(x + 12, 560), K(x + 24, y - 218)]))
+    F.forEach(([v, w, q]) => { r('G', turn(v + rise, x - w, q, v - rise, x + w, q, 22)); bows(x - w * .3, v + 30, 26, 3, -8) })
+    skip('G'); r('G', LOBES([K(x - 58, 566), [x - 40, 510], K(x + 2, 400), [x + 34, 470], [x + 54, 540], [x + 6, 566]], 34, 6)) }, 5)
 }),
 scene('zengarden', 'Zen Rock Garden', () => {
   bg('K'); pen(4, () => { r('Y', E(360, 190, 112)); land('M', '-10,300 200,230 420,280 700,200 980,270 1510,230') })
@@ -731,31 +734,31 @@ scene('zengarden', 'Zen Rock Garden', () => {
     for (const y of [358, 468]) { r('S', Q(-10, y, 1520, 32)); for (const x of [128, 408, 688, 968, 1248]) { r('B', RR(x - 22, y - 10, 44, 52, 12)) } } })
   // gravel: furrows drawn from edge to edge, wider the nearer they are
   const isles = [[440, 960, 392], [1130, 850, 222], [1040, 1310, 320]], bent = (x, c) => { let lo = 400, hi = 1800; for (let k = 0; k < 40; k++) { const y = (lo + hi) / 2; let f = y; for (const [u, v, q] of isles) f -= (y - v) * Math.min(1, (q * q / ((x - u) ** 2 + ((y - v) / .42) ** 2 + 1)) ** 1.5); f < c ? lo = y : hi = y } return (lo + hi) / 2 }
-  r('S', Q(-10, 556, 1520, 960)); within(Q(-10, 566, 1520, 950), () => { let y = 592; for (let d = 26; y < 1620; y += d, d *= 1.05) { const way = Array.from({ length: 74 }, (_, i) => [24 + i * 19.9, bent(24 + i * 19.9, y)]), near = way.find(([x]) => x > 1040)[1], left = way.find(([x]) => x > 900)[1], end = left > 745 && left < 840 ? 890 : near > 850 ? 0 : near > 760 ? 890 : near < 600 ? 946 : near < 700 ? 1026 : 1062; for (const part of end ? [way.filter(([x]) => x < end), way.filter(([x]) => x > (end === 890 ? 1374 : 1200))] : [way]) ink(L(part), 4) } })
+  r('S', Q(-10, 556, 1520, 960)); within(Q(-10, 566, 1520, 950), () => { let y = 592; for (let d = 26; y < 1620; y += d, d *= 1.05) { const way = Array.from({ length: 294 }, (_, i) => [24 + i * 4.975, bent(24 + i * 4.975, y)]), wide = y => y < 592 ? 186 : y < 634 ? 98 : y < 696 ? 126 : y < 816 ? 70 : 0, free = ([x, y]) => Math.abs(x - 1140) >= wide(y) && Math.hypot(x - 1130, (y - 850) / .42) > 268, parts = [[]]; for (const p of way) free(p) ? parts.at(-1).push(p) : parts.at(-1).length && parts.push([]); for (const part of parts) if (part.length > 6) ink(L(part.filter((_, i) => i % 4 === 0 || i === part.length - 1)), 4) } })
   // and in rings round every island
   const isle = (x, y, a, rings, step) => { for (let i = rings; i >= 0; i--) r(i % 2 ? 'S' : 'Y', B(Array.from({ length: 12 }, (_, k) => { const e = a + i * step, u = 1 + .03 * Math.sin(k * 1.9); return [x + e * u * cos(k * 30), y + e * .42 * u * sin(k * 30)] })), 5) }
   isle(440, 960, 236, 4, 38); isle(1130, 850, 150, 2, 34); isle(1040, 1310, 190, 3, 42)
   const moss = (x, y, w, h) => { const sh = LOBES([K(x - w, y + h * .4), [x - w * .8, y - h * .5], [x - w * .5, y - h * .9], [x - w * .1, y - h * .3], [x + w * .4, y - h * .5], [x + w * .7, y - h * 1], K(x + w, y + h * .4), [x + w * .4, y + h * .8], [x - w * .4, y + h * .8]], 44, 9); r('G', sh); for (const u of [-.6, -.15, .3, .7]) ink([...L([[x + w * u - 8, y + h * .3], [x + w * u - 12, y + h * .1]]), ...L([[x + w * u + 4, y + h * .34], [x + w * u + 6, y + h * .12]])], 4) }
   bold(() => {
     // the tall group
-    { const sh = B('300,930! 296,790 330,650 402,560! 470,548 520,610! 560,740 566,940! 440,970'); r('E', sh); within(sh, () => r('M', P('402,560 386,500 560,500 580,590 520,610 448,668'))); ink(sh, 6) } ink(L('448,668 440,880'), 5); ink(L('330,650 448,668'), 5); ink(L('520,610 530,760 500,850'), 4); ink(L('356,740 366,820'), 4)
-    { const sh = B('500,960! 516,850 580,796! 650,826 680,960! 590,990'); r('E', sh); within(sh, () => r('M', P('516,850 480,760 700,760 700,810 650,826 594,872'))); ink(sh, 6) } ink(L('594,872 590,950'), 5)
-    { const sh = B('210,980! 222,890 280,850! 350,876 366,980! 290,1000'); r('E', sh); within(sh, () => r('M', P('222,890 190,820 390,820 390,860 350,876 290,916'))); ink(sh, 6) } ink(L('290,916 288,970'), 5)
+    { const sh = B('300,1010! 296,790 330,650 402,560! 470,548 520,610! 560,740 566,1010! 440,1016'); r('E', sh); within(sh, () => r('M', P('402,560 386,500 560,500 580,590 520,610 448,668'))); ink(sh, 6) } ink(L('448,668 438,1010'), 5); ink(L('330,650 448,668'), 5); ink(L('520,610 530,760 500,850'), 4); ink(L('356,740 366,820'), 4)
+    { const sh = B('500,1010! 516,850 580,796! 650,826 684,1008! 590,1014'); r('E', sh); within(sh, () => r('M', P('516,850 480,760 700,760 700,810 650,826 594,872'))); ink(sh, 6) } ink(L('594,872 590,1010'), 5)
+    { const sh = B('208,1008! 222,890 280,850! 350,876 368,1010! 290,1014'); r('E', sh); within(sh, () => r('M', P('222,890 190,820 390,820 390,860 350,876 290,916'))); ink(sh, 6) } ink(L('290,916 288,1008'), 5)
     moss(450, 1000, 262, 40)
   }, 4)
   bold(() => {
     // the low group in front, with a small pine
-    { const sh = B('910,1310! 916,1200 990,1130! 1100,1120 1170,1200! 1190,1320! 1050,1340'); r('E', sh); within(sh, () => r('M', P('916,1200 880,1090 1110,1080 1102,1120 1066,1190'))); ink(sh, 6) } ink(L('1066,1190 1056,1300'), 5); ink(L('1170,1200 1066,1190'), 5); ink(L('1120,1240 1126,1290'), 4)
+    { const sh = B('910,1310! 916,1200 990,1130! 1100,1120 1170,1200! 1190,1320! 1050,1340'); r('E', sh); within(sh, () => r('M', P('916,1200 880,1090 1110,1080 1102,1120 1066,1190'))); ink(sh, 6) } ink(L('1066,1190 1056,1336'), 5); ink(L('1170,1200 1066,1190'), 5); ink(L('1120,1240 1126,1290'), 4)
     moss(1050, 1350, 190, 34)
   }, 4)
   // the stone lantern on its own island of moss
   bold(() => { at('lantern', 1140, 856, 1.16, 0, () => { r('E', P('-92,0 92,0 74,-36 -74,-36')); r('E', B('-34,-36! -28,-90 -34,-150! 34,-150! 28,-90 34,-36!')); r('E', P('-84,-186 84,-186 62,-150 -62,-150')); r('S', Q(-60, -280, 120, 94)); r('Y', RR(-34, -266, 68, 68, 14)); ink(L('0,-264 0,-200'), 5); ink(L('-32,-232 32,-232'), 5); r('E', B('-140,-272! -112,-280 -66,-316 -30,-364! 30,-364! 66,-316 112,-280 140,-272! 128,-242! 70,-278 0,-284 -70,-278 -128,-242!')); for (const s of [-1, 1]) ink(O([[s * 14, -352], [s * 40, -312], [s * 74, -288]]), 4); r('E', B('0,-426! 30,-400 26,-372 18,-364! -18,-364! -26,-372 -30,-400')) }); moss(1064, 878, 74, 26) }, 4)
   // a maple bough above
   const MAPLE = '0,34! -34,52 -78,46! -58,22 -104,-10! -58,-20 -62,-60! -30,-44 0,-108! 30,-44 62,-60! 58,-20 104,-10! 58,22 78,46! 34,52'
-  const maple = (x, y, q, a, c, tail = 70) => at('maple', x, y, q / 100, a, () => { r(c, B(MAPLE)); ink(L([[0, tail], [0, -56]]), 5); ink(L('0,30 -52,0'), 4); ink(L('0,30 52,0'), 4) })
-  const leaves = [[712, 128, 92, 206, 'R', 762, 52], [850, 158, 92, 172, 'O', 846, 62], [970, 210, 112, 200, 'R', 984, 170], [1104, 140, 88, 164, 'O', 1108, 44], [1256, 156, 104, 176, 'R', 1252, 58], [1392, 310, 122, 190, 'O', 1391, 246], [1470, 176, 104, 168, 'R', 1466, 62]]
+  const maple = (x, y, q, a, c, tail = 70) => at('maple', x, y, q / 100, a, () => { r(c, B(MAPLE)); ink(L([[0, tail], [0, 16]]), 5); short(B(MAPLE), () => { ink(L('0,16 0,-58'), 5); ink(L('0,20 -80,-12'), 4); ink(L('0,20 80,-12'), 4) }, 20) })
+  const leaves = [[712, 128, 92, 206, 'R', 762, 52], [850, 158, 92, 172, 'O', 846, 62], [970, 210, 112, 200, 'R', 990, 84], [1104, 140, 88, 164, 'O', 1108, 44], [1256, 156, 104, 176, 'R', 1252, 58], [1392, 310, 122, 190, 'O', 1391, 246], [1470, 176, 104, 168, 'R', 1466, 62]]
   bold(() => { for (const [x, y, q, a, , u, v] of leaves) { const p = [x - q * .3 * sin(a), y + q * .3 * cos(a)]; ink(O([[u, v], [mix(u, p[0], .5) + 5, mix(v, p[1], .5)], p]), 9) }
-    r('B', UNION(T('1540,60 1320,70 1120,40 920,70 740,50', [40, 32, 26, 19, 11]), T('1210,60 1100,130 980,170', [22, 17, 10]), T('1400,70 1420,170 1390,250', [22, 17, 10])))
+    r('B', UNION(T('1540,60 1320,70 1120,40 920,70 740,50', [40, 32, 26, 19, 11]), T('1400,70 1420,170 1390,250', [22, 17, 10])))
     for (const [x, y, q, a, c] of leaves) maple(x, y, q, a, c, 30) }, 4)
   bold(() => { for (const [x, y, q, a, c] of [[190, 1330, 74, 40, 'R'], [1396, 1066, 64, -50, 'O'], [620, 1420, 72, 150, 'R']]) maple(x, y, q, a, c) }, 3)
 }),
@@ -765,8 +768,8 @@ scene('lilybridge', 'Lily Pond Footbridge', () => {
   // the bridge: one bow for the deck, one for each rail
   const cam = camera(-60, 420, -520, 6, 0, 1500, 750, -426), Lh = 178, bow = (u, h = 78) => h * (1 - u * u), X = u => u * Lh, z0 = 0, z1 = 84
   const strip = (c, z, a, b, n = 16, from = -1, to = 1) => { const p = (k, d) => { const u = mix(from, to, k / n); return cam(X(u), bow(u) + d, z) }; r(c, [...O(Array.from({ length: n + 1 }, (_, i) => p(i, b))), ['L', ...p(n, a)], ...O(Array.from({ length: n + 1 }, (_, i) => p(n - i, a))).slice(1), ['Z']]) }
-  const posts = (c, z, list) => { for (const u of list) { const w = 8, h = z ? 74 : 80; box(cam, X(u) - w, bow(u) - 2, z - 5, X(u) + w, bow(u) + h, z + 5, c, c); const [x, y] = cam(X(u), bow(u) + h, z); r('Y', E(x, y - 12, w * 3.4, w * 3)) } }
-  const side = z => { if (z) at('farpost', 0, 0, 1, 0, () => posts('R', z, [-.97, .95])); posts('R', z, z ? [-.62, -.02, .6] : [-.92, -.31, .31, .92]); strip('R', z - 5, z ? 52 : 54, z ? 67 : 68) }
+  const posts = (c, z, list) => { for (const u of list) { const w = 8, h = z ? 74 : 80; box(cam, X(u) - w, bow(u) - 2, z - 5, X(u) + w, bow(u) + h, z - 4.9, c, c); const [x, y] = cam(X(u), bow(u) + h, z); r('Y', E(x, y - 12, w * 3.4, w * 3)) } }
+  const side = z => { if (z) at('farpost', 0, 0, 1, 0, () => posts('R', z, [-.84, .84])); posts('R', z, z ? [-.62, -.02, .6] : [-.92, -.31, .31, .92]); strip('R', z - 5, z ? 52 : 54, z ? 67 : 68) }
   bold(() => side(z1), 4)
     const seen = u => cam(X(u), bow(u), z1)[1] < cam(X(u), bow(u), z0)[1] - 14, us = Array.from({ length: 81 }, (_, i) => -1 + i / 40).filter((u) => Math.abs(u) < .925 && seen(u)), a = us[0], b = us.at(-1), lane = (z) => Array.from({ length: 13 }, (_, i) => { const u = mix(a, b, i / 12); return cam(X(u), bow(u), z) }); r('S', [...O(lane(z1)), ['L', ...lane(z0).at(-1)], ...O(lane(z0).reverse()).slice(1), ['Z']]); for (let i = 1; i < 12; i++) { const u = mix(a, b, i / 12); ink(L([cam(X(u), bow(u), z0), cam(X(u), bow(u), z1)]), 5) }
   bold(() => {
@@ -775,17 +778,19 @@ scene('lilybridge', 'Lily Pond Footbridge', () => {
   }, 4)
   // stones and grass bed the ends of the bridge into the banks
   bold(() => { for (const f of [-1, 1]) { const [x, y] = cam(f * Lh, 0, z0); for (const [u, v, q] of [[-70, 8, 44], [70, 12, 44], [0, 24, 56]]) r(u ? 'E' : 'S', B([K(x + u - q, y + v + 26), [x + u - q * .8, y + v - 14], [x + u - q * .1, y + v - 32], [x + u + q * .8, y + v - 16], K(x + u + q, y + v + 26), [x + u, y + v + 34]])) } }, 3)
-  for (const [x, y, w] of [[560, 850, 70], [760, 830, 90], [960, 856, 70], [660, 900, 80], [880, 910, 90], [740, 960, 60], [430, 950, 60], [1100, 960, 60], [900, 1010, 70]]) ripple(x, y, w, 4)
+  for (const [x, y, w] of [[600, 800, 70], [1010, 816, 80], [500, 890, 60], [1000, 1000, 60], [560, 1010, 60]]) ripple(x, y, w, 4)
   // pads lie flat on the water, lotus above them
-  const pad = (x, y, q, t, c = 'G') => at('pad', x, y, [1, .36], 0, () => { r(c, SEC(0, 0, 0, q, t + 16, t + 344)); each(8, i => { const a = t + 16 + (i + 1) * 328 / 9; ink(L([at2(q * .16, a), at2(q * .8, a)]), 4) }) })
+  const pad = (x, y, q, t, c = 'G', name = 'pad') => at(name, x, y, [1, .36], 0, () => { r(c, SEC(0, 0, 0, q, t + 16, t + 344)); const n = q < 130 ? 3 : 8; each(n, i => { const a = t + 16 + (i + 1) * 328 / (n + 1); ink(L([at2(q * (n < 8 ? .4 : .16), a), at2(q * (n < 8 ? .7 : .8), a)]), 4) }) })
   const lotus = (x, y, q, c = 'R', c2 = 'S') => { for (const [a, l, w, k] of [[-118, .96, .4, 1], [-62, .96, .4, 1], [-90, 1.04, .44, 0], [-150, .98, .38, 0], [-30, .98, .38, 0], [-134, .86, .42, 1], [-46, .86, .42, 1], [-172, .8, .32, 1], [-8, .8, .32, 1], [-112, .66, .42, 0], [-68, .66, .42, 0]]) { if (q < 160 && a === -112) skip(c2); else r(k ? c : c2, LEAF(x, y, a, q * l, q * w * (q < 160 ? 1.35 : 1.15), 0)) ; if (q > 180) ink(L([[x + q * l * .62 * cos(a), y + q * l * .62 * sin(a)], [x + q * l * .84 * cos(a), y + q * l * .84 * sin(a)]]), 4) } }
+  at('farpads', 0, 0, 1, 0, () => bold(() => { pad(690, 880, 96, 150, 'M', 'farpad'); pad(880, 926, 120, 20, 'G', 'farpad'); lotus(880, 930, 104); pad(1120, 912, 84, 210, 'M', 'farpad'); pad(480, 960, 84, 100, 'M', 'farpad') }, 3))
   bold(() => { pad(330, 1062, 160, 40); pad(1180, 1052, 160, 130); pad(760, 1090, 130, 60, 'M'); pad(560, 1190, 160, 200); pad(1010, 1200, 170, -30, 'M'); pad(320, 1290, 170, 30, 'M'); pad(1210, 1330, 160, 150); pad(760, 1370, 230, 290) }, 3)
   bold(() => { lotus(306, 1066, 138); lotus(1190, 1056, 138); lotus(1000, 1196, 140); lotus(700, 1366, 200); stem('500,1180 494,1110 500,1060', 9); at('bud', 500, 1064, 1, 6, () => { r('R', B('0,-110! 38,-60 34,-10 0,8 -34,-10 -38,-60')); ink(O('0,-104 10,-50 0,2'), 4) }) }, 4)
   // reeds and iris in the corners
+  const reeds = [[24, 24, 1000], [128, 136, 1090], [1376, 1366, 1080], [1478, 1476, 980]]; for (const [x, u, v] of reeds) stem([[x, 1530], [mix(x, u, .4), mix(1530, v, .5)], [u, v]], 10)
   bold(() => { spears('G', 'M', 60, 1530, [[-104, 430, -.06], [-74, 470, .06], [-92, 600, .02]], 56); spears('G', 'M', 1440, 1530, [[-106, 470, -.06], [-76, 430, .06], [-88, 620, -.02]], 56)
-    for (const [x, u, v] of [[24, 24, 1000], [128, 136, 1090], [1376, 1366, 1080], [1478, 1476, 980]]) { stem([[x, 1530], [mix(x, u, .4), mix(1530, v, .5)], [u, v]], 10); r('B', RR(u - 22, v - 150, 44, 160, 22)); ink(L([[u, v - 150], [u, v - 194]]), 7) } }, 3)
+    for (const [, u, v] of reeds) { r('B', RR(u - 22, v - 150, 44, 160, 22)); ink(L([[u, v - 150], [u, v - 194]]), 7) } }, 3)
   // willow branches hang in from above
-  bold(() => { for (const [x, l, s, n] of [[40, 560, -20, 6], [150, 420, 16, 5], [265, 300, -12, 4], [370, 190, 12, 3]]) leafy('G', `${x + 30},-20 ${x + s},${l * .5} ${x},${l}`, n * 2, 118, 40, { turn: 34, less: .15, wide: 6, from: .12 }) }, 2)
+  bold(() => at('willow', 0, 0, 1, 0, () => { for (const [x, l, s, n] of [[70, 600, -16, 9], [208, 460, 12, 7], [334, 268, -8, 4]]) leafy('G', `${x + 20},-20 ${x + s},${l * .5} ${x},${l - 60}`, n, 118, 52, { turn: 36, less: 0, wide: 8, from: .1, to: .9 }) }), 2)
 }),
 scene('gardenshed', 'Ivy Shed', () => {
   bg('K'); pen(4, () => { cloud(230, 170, .8, 'S', 0); r('Y', E(1270, 180, 96)); crown('M', '-60,900 -60,540 80,440 230,500 320,900', 96, 26, 3, 38); crown('M', '1100,900 1180,560 1330,460 1480,500 1570,900', 96, 26, 3, 38) })
@@ -793,8 +798,8 @@ scene('gardenshed', 'Ivy Shed', () => {
   land('G', '-10,870 700,850 1510,880', 1510, 5)
   const cam = camera(-150, 128, -390, 21, -6, 2420, 520, 745), W = 150, Z = 130, H = 104, R0 = 178, m = W / 2
   bold(() => {
-    face('O', cam, [[0, 0, 0], [0, 0, Z], [0, H, Z], [0, H, 0]]); for (const z of [22, 108]) line3(cam, [[0, 0, z], [0, H, z]], 4); for (const [z, a, b] of [[44, 4, 22], [66, 4, 22], [88, 4, 22]]) line3(cam, [[0, a, z], [0, b, z]], 4)
-    face('S', cam, [[-.1, 40, 34], [-.1, 40, 98], [-.1, 88, 98], [-.1, 88, 34]]); face('K', cam, [[-.2, 45, 40], [-.2, 45, 92], [-.2, 83, 92], [-.2, 83, 40]]); line3(cam, [[0, 45, 66], [0, 83, 66]], 7); line3(cam, [[0, 64, 40], [0, 64, 92]], 7); box(cam, -12, 20, 28, 0, 38, 104, 'B', 'B', 'G'); { const [a, b] = cam(-6, 38, 36), [u, v] = cam(-6, 38, 96); for (const t of [.04, .5, .96]) bloom(mix(a, u, t), mix(b, v, t) - 22 - 26 * (t === .5), 46, t === .5 ? 'Y' : 'P', 'O', { n: 5, lines: 0 }) }
+    face('O', cam, [[0, 0, 0], [0, 0, Z], [0, H, Z], [0, H, 0]]); for (const z of [22, 108]) line3(cam, [[0, 5, z], [0, H - 14, z]], 4); for (const [z, a, b] of [[44, 4, 22], [66, 4, 22], [88, 4, 22]]) line3(cam, [[0, a, z], [0, b, z]], 4)
+    face('S', cam, [[-.1, 40, 34], [-.1, 40, 98], [-.1, 88, 98], [-.1, 88, 34]]); face('K', cam, [[-.2, 45, 40], [-.2, 45, 92], [-.2, 83, 92], [-.2, 83, 40]]); line3(cam, [[0, 45, 66], [0, 83, 66]], 7); line3(cam, [[0, 64, 40], [0, 64, 92]], 7); box(cam, -12, 20, 28, 0, 38, 104, 'B', 'B', 'G'); { const [a, b] = cam(-6, 38, 36), [u, v] = cam(-6, 38, 96); for (const t of [.04, .5, .96]) bloom(mix(a, u, t), mix(b, v, t) - 26 - 40 * (t === .5), 58, t === .5 ? 'Y' : 'P', t === .5 ? 'O' : 'Y', { n: 5, lines: 0, heart: .35, v: .6, seeds: false }) }
     face('O', cam, [[0, 0, 0], [W, 0, 0], [W, H, 0], [m, R0 - 8, 0], [0, H, 0]]); for (const [x, a, b] of [[10, 6, 44], [10, 66, 100], [110, 6, 96], [130, 6, 90], [30, 104, 122], [50, 102, 140], [100, 102, 140]]) line3(cam, [[x, a, 0], [x, b, 0]], 4)
     face('S', cam, [[20, 0, -1], [80, 0, -1], [80, 94, -1], [20, 94, -1]]); face('U', cam, [[25, 0, -1], [75, 0, -1], [75, 89, -1], [25, 89, -1]]); line3(cam, [[41.6, 0, -1], [41.6, 89, -1]], 5); line3(cam, [[58.3, 0, -1], [58.3, 89, -1]], 5); for (const y of [14, 66]) face('K', cam, [[25, y, -2], [75, y, -2], [75, y + 9, -2], [25, y + 9, -2]]); r('Y', E(...cam(68, 46, -3), 20, 21))
     r('S', B(RING(cam, m, 128, -1, 17, 'z'))); r('K', B(RING(cam, m, 128, -1, 11.5, 'z'))); line3(cam, [[m, 117, -1], [m, 139, -1]], 5); line3(cam, [[m - 11, 128, -1], [m + 11, 128, -1]], 5)
@@ -815,11 +820,11 @@ const mass = [c(104, 2), c(122, -7), c(144, -8), c(166, -2), c(164, 24), c(156, 
   }, 4)
   bold(() => trail([c(112, 60), c(98, 68), c(91, 84), c(86, 102)], 4, 84, 'G', 'M', .24, 9), 3)
   // the robin sings on the ridge
-  bold(() => robin(748, 246, .8, -1, { turn: 6 }), 4)
+  bold(() => robin(752, 270, .9, -1, { turn: -11, c: 'U', sit: true, beak: 1.3 }), 4)
   // a bed on the right of the path
   bold(() => { r('B', LOBES([K(960, 1530), [990, 1410], [1110, 1340], [1300, 1310], [1540, 1290], K(1560, 1530)], 90, 12)) }, 4)
   const flower = (x, y, u, v, q, c, n = 7) => { stem([[x, y], [mix(x, u, .4) + 6, mix(y, v, .5)], [u, v]], 10); lf('G', mix(x, u, .3) + 3, mix(y, v, .3), -148, q * 1.3, q * .62, { b: .1 }); lf('G', mix(x, u, .2) + 3, mix(y, v, .2), -30, q * 1.3, q * .62, { b: -.1 }); bloom(u, v, q, c, c === 'P' ? 'Y' : 'O', { n, v: .64, heart: .32, lines: 0 }) }
-bold(() => { for (const [x, h, l] of [[1110, 250, -16], [1190, 300, 6]]) { for (const [a, k] of [[-150, 100], [-30, 100], [-112, 120], [-68, 120]]) lf('G', x, 1446, a, k, 46, { plain: true }); spike(x, 1440, h, 'U', 'P', l, 4, 1.05) }; flower(1276, 1450, 1266, 1220, 88, 'Y'); flower(1440, 1400, 1430, 1120, 92, 'P'); flower(1430, 1600, 1420, 1430, 84, 'S') }, 4)
+bold(() => { for (const [x, h, l] of [[1088, 292, -14], [1196, 340, 6]]) { for (const [a, k] of [[-150, 100], [-30, 100], [-112, 120], [-68, 120]]) lf('G', x, 1446, a, k, 46, { plain: true }); spike(x, 1440, h, 'U', 'P', l, 4, 1.05) }; flower(1276, 1450, 1266, 1220, 88, 'Y'); flower(1440, 1400, 1430, 1120, 92, 'P'); flower(1430, 1600, 1420, 1430, 84, 'S') }, 4)
   // pots on the left of the path
   bold(() => {
     const y0 = clay(170, 1400, 260, 200, 'O', 'O', { k: .2 }); hoop(170, 1312, 102, .2); for (const [u, v] of [[98, 1050], [180, 980], [280, 1060]]) stem([[170, y0 + 4], [mix(170, u, .4), mix(y0, v, .5)], [u, v]], 9); for (const [a, l] of [[-172, 170], [-8, 170], [-134, 180], [-46, 180], [-90, 130]]) lf('G', 170, y0 + 6, a, l, 88, { veins: 0 }); bloom(96, 1056, 80, 'P', 'Y', { n: 7, v: .64, heart: .32, lines: 0 }); bloom(276, 1070, 84, 'Y', 'O', { n: 7, v: .64, heart: .32, lines: 0 }); bloom(182, 962, 90, 'O', 'Y', { n: 7, v: .64, heart: .32, lines: 0 }) }, 4)
@@ -841,9 +846,9 @@ scene('beehives', 'Beehives in Clover', () => {
       for (let k = 0; k < 5; k++) { const y0 = y + k * h / 5, y1 = y0 + h / 5; if (k) line3(g, k % 2 ? [[-w, y0, -d], [-w, y0, -d + 6]] : [[-w, y0, -d], [-w + 5, y0, -d]], 4) }
       // a grip cut into the front and the side, round at its ends
       if (i || n < 3) { const y0 = y + h * (i ? .5 : .62); at('grip', 0, 0, 1, 0, () => r('B', B([g(-10, y0 + 7, -d), g(10, y0 + 7, -d), g(13, y0 + 3, -d), g(9, y0 - 1, -d), g(-9, y0 - 1, -d), g(-13, y0 + 3, -d)]), 5)) } if (!x || i === n - 1) { const y0 = y + h * .5; at('grip', 0, 0, 1, 0, () => r('B', B([g(-w, y0 + 7, 10), g(-w, y0 + 7, -8), g(-w, y0 + 3, -11), g(-w, y0 - 1, -7), g(-w, y0 - 1, 9), g(-w, y0 + 3, 13)]), 5)) }
-      ink(O([g(w - 21, y + 7, -d), g(w - 13, y + 8.5, -d), g(w - 5, y + 7, -d)]), 4); ink(O([g(-w + 9, y + h - 6, -d), g(-w + 16, y + h - 7.5, -d), g(-w + 23, y + h - 6, -d)]), 4) })
+      ink(O(i ? [g(w - 21, y + 6, -d), g(w - 13, y + 7.5, -d), g(w - 5, y + 6, -d)] : [g(21, y + 15, -d), g(25, y + 16, -d), g(30, y + 15, -d)]), 4); ink(O([g(-26, y + h - 10, -d), g(-22, y + h - 11, -d), g(-17, y + h - 10, -d)]), 4) })
     // the way in: a long slot, and the board the bees land on
-    quad('B', -d - .1, -19, foot + 8, 19, foot + 16); box(g, -24, foot + 1, -d - 17, 24, foot + 5, -d - 1, 'O', 'O', 'O')
+    quad('B', -d - .1, -19, foot + 8, 19, foot + 16); box(g, -24, foot - 3, -d - 17, 24, foot + 5, -d - 1, 'O', 'O', 'O')
     // a flat lid of tin that reaches over the box
     box(g, -w - 4, top - 5, -d - 4, w + 4, top + 7, d + 4, 'P', 'P', 'M'); line3(g, [[-w - 4, top + 3.6, d + 4], [-w - 4, top + 3.6, -d - 4], [w + 4, top + 3.6, -d - 4]], 4) }
   bold(() => { hive(214, ['O', 'S', 'R']); hive(107, ['R', 'Y']); hive(0, ['Y', 'O', 'S'])
@@ -858,18 +863,20 @@ scene('beehives', 'Beehives in Clover', () => {
     r('Y', E(-80, 0, 38, 36)); dot(-92, -6, 9, 11); ink(E(-92, -6, 15, 17), 3); ink(O('-104,18 -94,24 -84,20'), 4); ink(O('-92,-34 -102,-62 -126,-68'), 6); ink(O('-74,-36 -76,-68 -94,-86'), 6) })
   bold(() => { bee(560, 300, 1.42, -1, -10); bee(1010, 250, 1.2, 1, 10) }, 3)
   // clover in front: round heads and leaves in threes
-  const head = (x, y, q, a, n = 9) => at('clover', x, y, q / 100, a, () => { for (const [i, [l, m, c]] of [[106, n, 'P'], [76, n - 2, 'R'], [46, n - 4, 'P']].entries()) { const y0 = 12 + i * 15, a0 = -205 + i * 8, a1 = 25 - i * 8, g = (a1 - a0) / m, p = (d, e) => [d * cos(e), y0 + d * .94 * sin(e)], o = [['M', ...p(l * .86, a0)]]
+  const head = (x, y, q, a, n = 9, kind = 0) => at('clover', x, y, q / 100, a, () => {
+    if (kind === 1) { for (const [l, m, c, t] of [[104, 11, 'P', 0], [74, 8, 'R', 14], [42, 5, 'P', 0]]) { r(c, PETALS(m, l * .84, l, 'round', t)); if (l > 50) each(m, i => { const e = t + (i + .5) * 360 / m; ink(L([at2(l * .84, e), at2(l * .5, e)]), 5) }); else each(m, i => { const e = t + (i + .5) * 360 / m; ink(L([at2(l * .84, e), at2(l * .4, e)]), 5) }) } return }
+    if (kind === 2) { r('R', B('-50,-30! -64,-86 -34,-128! 0,-104 34,-128! 64,-86 50,-30!')); r('P', B('-56,10! -86,-34 -68,-92! -28,-68 0,-118! 28,-68 68,-92! 86,-34 56,10!')); r('G', B('0,58! -52,42 -72,-2 -62,-34! -34,-6 -22,-2 0,-40! 22,-2 34,-6 62,-34! 72,-2 52,42')); return } for (const [i, [l, m, c]] of [[106, n, 'P'], [76, n - 2, 'R'], [46, n - 4, 'P']].entries()) { const y0 = 12 + i * 15, a0 = -205 + i * 8, a1 = 25 - i * 8, g = (a1 - a0) / m, p = (d, e) => [d * cos(e), y0 + d * .94 * sin(e)], o = [['M', ...p(l * .86, a0)]]
     for (let k = 0; k < m; k++) { const e = a0 + k * g; o.push(['C', ...p(l * 1.1, e + g * .04), ...p(l * 1.16, e + g * .36), ...p(l * 1.1, e + g * .5)], ['C', ...p(l * 1.16, e + g * .64), ...p(l * 1.1, e + g * .96), ...p(l * .86, e + g)]) }
     r(c, [...o, ['C', ...p(l * .7, 60), ...p(l * .7, 120), ...p(l * .86, a0)], ['Z']]); for (let k = 1; k < m; k++) ink(L([p(l * .86, a0 + k * g), p(l * .5, a0 + k * g)]), 5) } })
   const three = (x, y, q, a, c) => at('three', x, y, q / 100, a, () => { each(3, i => { const e = -90 + (i - 1) * 104, sh = B([K(0, 0), at2(66, e - 38), at2(98, e - 24), at2(88, e), at2(98, e + 24), at2(66, e + 38)]); r(c, sh); ink(L([at2(24, e), at2(70, e)]), 5) }) })
   bold(() => {
     for (const [x, y, u, v] of [[140, 1520, 120, 1190], [380, 1520, 400, 1300], [690, 1520, 660, 1230], [960, 1520, 990, 1310], [1200, 1520, 1190, 1200], [1410, 1520, 1430, 1290]]) stem([[x, y], [mix(x, u, .4) + 8, mix(y, v, .5)], [u, v]], 9)
-    for (const t of [[250, 1240, 92, -10, 'G'], [540, 1330, 110, -8, 'G'], [830, 1250, 96, 6, 'G'], [1310, 1210, 92, 10, 'G'], [120, 1440, 112, -6, 'M'], [290, 1480, 104, 8, 'G'], [690, 1450, 112, -6, 'M'], [880, 1470, 104, 8, 'G'], [1180, 1440, 116, 4, 'M'], [1470, 1460, 104, 0, 'G']]) three(...t)
-    head(660, 1210, 84, -12, 8); head(1200, 1170, 90, 8, 8); head(110, 1170, 104, -10); head(400, 1280, 124, 6, 10); head(970, 1290, 136, -4, 10); head(1430, 1290, 112, 14)
+    for (const t of [[250, 1240, 92, -10, 'M'], [540, 1330, 110, -8, 'M'], [830, 1250, 96, 6, 'M'], [1310, 1210, 92, 10, 'M'], [120, 1440, 112, -6, 'M'], [290, 1480, 104, 8, 'M'], [690, 1450, 112, -6, 'M'], [880, 1470, 104, 8, 'M'], [1180, 1440, 116, 4, 'M'], [1470, 1460, 104, 0, 'M']]) three(...t)
+    head(660, 1206, 78, -8, 8, 2); head(1200, 1170, 90, 16, 8); head(110, 1170, 96, 0, 9, 1); head(400, 1280, 124, 6, 10); head(970, 1284, 124, 0, 10, 1); head(1430, 1290, 112, -14)
   }, 3)
 }),
 scene('gnomes', 'Gnome Meeting', () => {
-  bg('M'); pen(4, () => { r('Y', E(560, 420, 262)); for (const [x, y, a, b] of [[470, 330, 46, 38], [640, 520, 58, 44], [450, 520, 28, 22], [600, 250, 24, 18]]) ink(E(x, y, a, b), 4); for (const [x, w] of [[70, 60], [300, 40], [1430, 66]]) { r('B', B([K(x - w * 1.4, 1100), [x - w, 940], K(x - w * .8, -20), K(x + w * .8, -20), [x + w, 940], K(x + w * 1.4, 1100)])); ink(O([[x - w * .5, 180], [x - w * .45, 330], [x - w * .56, 470]]), 4); ink(O([[x + w * .3, 260], [x + w * .24, 340], [x + w * .32, 440]]), 4); for (const [u, v, l] of [[-.1, 60, 170], [.5, 40, 150], [-.6, 540, 180], [.1, 640, 190], [.55, 700, 160], [-.35, 860, 120]]) ink(O([[x + w * u, v], [x + w * u + 7, v + l * .5], [x + w * u - 3, v + l]]), 4); ink(B([[x + w * .05, 470], [x + w * .32, 510], [x + w * .05, 556], [x - w * .22, 510]]), 4) } })
+  bg('M'); pen(4, () => { r('Y', E(560, 420, 262)); at('crater', 0, 0, 1, 0, () => { for (const [x, y, a, b] of [[460, 320, 46, 38], [640, 520, 58, 44], [420, 450, 30, 26], [730, 420, 32, 28]]) r('S', E(x, y, a, b)) }); for (const [x, w] of [[70, 60], [300, 40], [1430, 66]]) { r('B', B([K(x - w * 1.4, 1100), [x - w, 940], K(x - w * .8, -20), K(x + w * .8, -20), [x + w, 940], K(x + w * 1.4, 1100)])); ink(O([[x - w * .5, 180], [x - w * .45, 330], [x - w * .56, 470]]), 4); ink(O([[x + w * .3, 260], [x + w * .24, 340], [x + w * .32, 440]]), 4); for (const [u, v, l] of [[-.1, 60, 170], [.5, 40, 150], [-.6, 540, 180], [.1, 640, 190], [.55, 700, 160], [-.35, 860, 120]]) ink(O([[x + w * u, v], [x + w * u + 7, v + l * .5], [x + w * u - 3, v + l]]), 4); ink(O([[x + w * .02, 466], [x + w * .32, 510], [x + w * .02, 556]]), 4); ink(O([[x - w * .1, 484], [x - w * .24, 512], [x - w * .1, 540]]), 4) } })
   land('G', '-10,1050 400,1010 1000,1015 1510,1050', 1510, 5)
   // an owl on a bough takes the chair
   bold(() => { r('B', UNION(B('1130,1100! 1150,900 1156,500 1150,-20! 1236,-20! 1232,500 1240,900 1260,1100!'), T('1200,400 1060,330 860,340 640,300', [40, 28, 20, 11]), T('940,330 860,270 800,240', [18, 13, 8]))); ink(O('1186,60 1192,200 1180,320'), 4); ink(O('1206,460 1200,600 1210,700'), 4); ink(O('1172,440 1166,560 1174,660'), 4); ink(O('1212,120 1206,220 1214,300'), 4); for (const [x, y, a] of [[640, 300, 200], [640, 300, 130], [800, 240, 220], [800, 240, 290], [1090, 330, 80]]) lf('G', x, y, a, 104, 62)
@@ -889,15 +896,15 @@ scene('gnomes', 'Gnome Meeting', () => {
   // the eldest reads the minutes
   bold(() => at('elder', 318, 1010, 1.06, 3, () => {
     r('B', B('-20,330! -140,334 -150,290 -100,262 -14,264!')); r('B', B('14,264! 100,262 150,290 140,334 20,330!')); r('U', B('-150,280! -168,120 -120,-10 0,-40 120,-10 168,120 150,280! 0,300')); r('Y', B('-150,244! 0,268 152,244! 150,282! 0,304 -150,282!'))
-    r('E', B('-104,-64! -150,30 -104,120 -40,170 0,200! 40,170 104,120 150,30 104,-64! 60,-50 0,-40 -60,-50')); strands(['-90,10 -84,70 -56,116', '-40,40 -36,90 -20,124', '40,40 36,90 20,124', '90,10 84,70 56,116']); at('visage', 0, -80, 1, 0, () => visage(0)); r('E', B('0,-48! -30,-60 -80,-40 -108,-60! -80,-16 -30,-14 0,-38! 30,-14 80,-16 108,-60! 80,-40 30,-60'))
+    r('E', B('-114,-114! -138,-50 -124,50 -104,120 -40,170 0,200! 40,170 104,120 124,50 138,-50 114,-114! 60,-90 0,-80 -60,-90')); strands(['-90,10 -84,70 -56,116', '-40,40 -36,90 -20,124', '40,40 36,90 20,124', '90,10 84,70 56,116']); at('visage', 0, -80, 1, 0, () => visage(0)); r('E', B('0,-48! -30,-60 -66,-46 -88,-58! -70,-18 -30,-14 0,-36! 30,-14 70,-18 88,-58! 66,-46 30,-60'))
     r('R', B('-128,-104! -110,-230 -60,-350 10,-430 90,-440! 70,-380 80,-250 128,-104! 0,-140')); r('Y', B('-132,-100! 0,-140 132,-100! 126,-140! 0,-184 -124,-140!')); strands(['30,-400 20,-330 34,-260']); star(-24, -240, 34, 'Y')
     r('O', P('-112,136 0,162 112,136 112,262 0,292 -112,262')); r('S', P('-98,128 0,154 98,128 98,144 0,172 -98,144')); ink(L('0,176 0,290'), 5); 
-    for (const s of [-1, 1]) at('arm', 0, 0, [s, 1], 0, () => { r('U', B('84,-24! 140,-14 188,60 196,130 166,186! 116,176! 124,120 112,70')); ink(O('150,96 136,112 130,132'), 4); mitt(140, 196, 176, 1) }) }), 5)
+    for (const s of [-1, 1]) at('arm', 0, 0, [s, 1], 0, () => { r('U', B('104,-4! 150,2 190,66 196,130 166,186! 116,176! 124,120 112,70')); ink(O('150,96 136,112 130,132'), 4); mitt(140, 196, 176, 1) }) }), 5)
   // his wife has brought the light
   bold(() => at('dame', 1052, 1010, 1.04, 2, () => {
     r('B', B('-20,330! -130,334 -138,290 -90,262 -14,264!')); r('B', B('14,264! 90,262 138,290 130,334 20,330!')); r('U', B('-164,290! -134,120 -104,-10 0,-40 104,-10 134,120 164,290! 0,314')); for (const [x, y] of [[-126, 250], [-122, 200], [128, 250], [122, 196]]) dot(x, y, 8); r('Y', B('-76,60! 0,80 76,60! 104,264! 0,286 -104,264!')); ink(O('-100,238 0,260 100,238'), 4); r('R', B('0,262! -34,232 -24,202 0,216 24,202 34,232'))
     at('visage', 0, -80, 1, 0, () => { visage(6, 4); ink(O('-30,50 0,62 34,48'), 6) })
-    for (const s of [-1, 1]) { const X = x => s * (106 + x); r('O', B([K(X(-22), -84), [X(20), -76], [X(34), -20], [X(30), 50], K(X(22), 100), K(X(-20), 100), [X(-30), 40], [X(-34), -20]])); for (const v of [-46, 0, 46]) { ink(O([[X(-32), v - 14], [X(-10), v + 4], [X(2), v + 22]]), 4); ink(O([[X(32), v - 14], [X(14), v - 2], [X(-4), v + 10]]), 4) } r('O', B([K(X(-20), 118), K(X(22), 118), K(X(30), 172), K(X(1), 158), K(X(-28), 172)])); r('G', RR(Math.min(X(-26), X(28)), 92, 54, 30, 9)) } skip('O'); 
+    for (const c of 'OOGOOG') skip(c); skip('O'); 
     r('G', B('-126,-112! -90,-270 -30,-380 60,-420 130,-352! 90,-360 80,-260 126,-112! 0,-150')); r('R', E(138, -336, 32)); r('Y', B('-130,-108! 0,-150 130,-108! 124,-148! 0,-192 -122,-148!')); strands(['30,-360 14,-300 24,-240'])
     // the near arm holds the lantern up by its ring, the other hand rests on the apron
     // up goes the arm; from the closed fist the lantern hangs by its handle, clear against the sky
@@ -906,10 +913,11 @@ scene('gnomes', 'Gnome Meeting', () => {
       for (const s of [-1, 1]) ink([...O([[s * 4, 30], [s * 34, 66], [s * 44, 100], [s * 40, 146]])], 8)
       skip('E'); r('E', B('-66,176! -46,136 -22,122 22,122 46,136 66,176!')); r('Y', P('-48,172 48,172 42,256 -42,256')); r('O', PET(0, 252, -90, 0, 74, 44, .4)); r('E', RR(-58, 250, 116, 38, 10)) })
     r('U', B('-90,-34! -136,-92 -186,-164 -232,-250! -284,-212! -250,-110 -200,-20 -112,66! -112,14')); ink(O('-190,-34 -168,-50 -158,-72'), 4); ink(O('-214,-150 -200,-134 -180,-130'), 4)
-    r('S', B('-230,-240! -262,-300 -278,-318! -362,-316! -376,-288 -370,-258 -340,-240 -300,-226 -270,-206!'))
+    r('S', B('-230,-240! -256,-296 -266,-316! -280,-334 -296,-318! -309,-336 -324,-320! -337,-334 -350,-316! -374,-318 -382,-292 -372,-258 -340,-240 -300,-226 -270,-206!'))
     at('cuff', -254, -224, 1, -122, () => r('O', RR(-14, -42, 32, 84, 13)))
-    at('hand', -322, -292, 1, 0, () => { r('S', B('-54,-18 -44,-34 -27,-30! -14,-42 0,-36! 14,-42 27,-30! 44,-34 54,-18 54,10 44,26 27,22! 14,32 0,26! -14,32 -27,22! -44,26 -54,10')); for (const x of [-27, 0, 27]) ink(L([[x, x ? -30 : -36], [x, x ? 22 : 26]]), 6) })
-    r('U', B('84,-22! 146,10 176,74 160,130 110,168 44,176! 36,120! 84,104 98,80 86,40!')); ink(O('150,96 124,104 108,96'), 4); r('S', B('46,122! 0,112 -34,122 -40,146 -26,170 10,180 48,174!')); ink(L('-8,140 -36,142'), 4); ink(L('-6,158 -32,160'), 4); r('O', B('74,112! 40,116! 42,180! 76,176!')) }), 5)
+    for (const t of ['-296,-318 -298,-290 -296,-268', '-324,-320 -326,-290 -322,-264', '-350,-316 -352,-292 -346,-268']) ink(O(t), 6)
+    r('U', B('84,-22! 146,10 176,74 160,130 110,168 44,176! 36,120! 84,104 98,80 86,40!')); ink(O('150,96 124,104 108,96'), 4); r('S', B('46,122! 0,112 -34,122 -40,146 -26,170 10,180 48,174!')); ink(L('-8,140 -36,142'), 4); ink(L('-6,158 -32,160'), 4); r('O', B('74,112! 40,116! 42,180! 76,176!'))
+    at('plait', 0, 0, 1, 0, () => {for (const s of [-1, 1]) { const X = x => s * (106 + x); r('O', B([K(X(-22), -84), [X(20), -76], [X(34), -20], [X(30), 50], K(X(22), 100), K(X(-20), 100), [X(-30), 40], [X(-34), -20]])); for (const v of [-46, 0, 46]) { ink(O([[X(-32), v - 14], [X(-10), v + 4], [X(2), v + 22]]), 4); ink(O([[X(32), v - 14], [X(14), v - 2], [X(-4), v + 10]]), 4) } r('O', B([K(X(-20), 118), K(X(22), 118), K(X(30), 172), K(X(1), 158), K(X(-28), 172)])); r('G', RR(Math.min(X(-26), X(28)), 89, 54, 38, 9)) } }) }), 5)
   // the smallest sits on a stone and lifts his cup
   bold(() => at('small', 606, 1216, .92, 0, () => {
     // the log, seen from the side with its cut end, then knees, shins and boots before it
@@ -925,12 +933,12 @@ r('B', B('-86,-120! -108,-70 -74,-22 -24,2 0,10! 24,2 74,-22 108,-70 86,-120! 50
   sward([[250, 1480, 100, 110, 6], [1400, 1400, 110, 140, 6], [1250, 1460, 80, 90, 5]]); grassTicks([[960, 1470, 1.2], [1130, 1450, 1.1]])
 }),
 scene('windowbox', 'Window Box Geraniums', () => {
-  r('O', Q(-10, -10, 1520, 1520)); for (let j = 0; j < 12; j++) { const y = j * 132 + 40; ink(L([[-10, y], [1510, y]]), 4); for (let i = 0; i < 6; i++) { const x = i * 270 + (j % 2 ? 135 : 0) + 100; ink(L([[x, y], [x, y + 132]]), 4) } }
+  r('O', Q(-10, -10, 1520, 1520)); for (let j = 0; j < 12; j++) { const y = j * 132 - 42; ink(L([[-10, y], [1510, y]]), 4); for (let i = 0; i < 6; i++) { const x = i * 270 + (j % 2 ? 135 : 0) + 100; ink(L([[x, y], [x, y + 132]]), 4) } }
   bold(() => {
     // the window: stone lintel, frame, panes with a curtain and a cat behind the glass
     r('S', P('300,60 1200,60 1170,150 330,150')); r('S', P('700,40 800,40 780,150 720,150')); r('S', Q(330, 150, 840, 960)); r('U', Q(366, 186, 768, 900)); const glass = [[400, 220], [760, 220], [400, 600], [760, 600]]; glass.forEach(([x, y]) => { const sh = Q(x, y, 340, 350); r('K', sh); within(sh, () => { for (const s of [-1, 1]) { r('S', B([K(750 + s * 400, 190), K(750 + s * 20, 190), [750 + s * 110, 420], [750 + s * 250, 640], K(750 + s * 290, 760), K(750 + s * 262, 1100), K(750 + s * 400, 1100)])); for (const u of [.3, .62]) ink(O([[750 + s * mix(30, 390, u), 190], [750 + s * mix(150, 390, u), 440], [750 + s * mix(290, 390, u), 760], [750 + s * mix(268, 390, u), 1100]]), 4) } }) })
     // shutters with their slats
-    for (const s of [-1, 1]) { const X = x => 750 + s * x; const q = (a, b, c, d) => P([[X(a), b], [X(c), b], [X(c), d], [X(a), d]]); r('G', q(440, 150, 720, 1110)); for (const [y0, y1] of [[196, 590], [650, 1064]]) { r('M', q(484, y0, 676, y1)); const n = 7; for (let i = 1; i < n; i++) { const y = mix(y0, y1, i / n); ink(L([[X(484), y], [X(676), y]]), 5) } } }
+    for (const s of [-1, 1]) { const X = x => 750 + s * x; const q = (a, b, c, d) => P([[X(a), b], [X(c), b], [X(c), d], [X(a), d]]); r('G', q(420, 150, 700, 1110)); for (const [y0, y1] of [[196, 590], [650, 1064]]) { r('M', q(464, y0, 656, y1)); const n = 7; for (let i = 1; i < n; i++) { const y = mix(y0, y1, i / n); ink(L([[X(464), y], [X(656), y]]), 5) } } }
   }, 4)
   // geraniums: leaves, stems, round heads; box and brackets in front
   bold(() => {
@@ -938,11 +946,11 @@ scene('windowbox', 'Window Box Geraniums', () => {
     const green = t => { skip('G'); ink(O(t), 13) }, leaves = list => { for (const [x, y, q, a, c] of list) leafG(x, y, q, a, c) }
     // the heads: a slim stem parts into short stalks, and each stalk ends in a floret, a side view or a bud
     const umbel = (x0, y0, x, y, q, c, s, up, side, buds) => {
-      const node = [x, y + q * .8]; green([[x0, y0], [mix(x0, x, .35), mix(y0, node[1], .5)], node])
-      const at1 = (a, d) => [x + q * d * cos(a), y + q * d * .86 * sin(a)], stalk = p => ink(O([node, [mix(node[0], p[0], .7), mix(node[1], p[1], .35)], p]), 6)
-      for (const [a, d] of [...up.filter(p => p), ...side, ...buds]) stalk(at1(a, d))
+      const node = [x, y + Math.min(q, 110) * .94]; green([[x0, y0], [mix(x0, x, .35), mix(y0, node[1], .5)], node])
+      const at1 = (a, d) => [x + q * d * cos(a), y + q * d * .86 * sin(a)], stalk = p => ink(O([node, [mix(node[0], p[0], .7), mix(node[1], p[1], .35)], p]), 9)
+      stalk([x, y]); if (q < 90) for (const p of up) if (p) stalk(at1(...p)); for (const [a, d] of side) stalk(at1(a, d + .24)); for (const [a, d] of buds) stalk(at1(a, d))
       for (const [a, d] of buds) { const [u, v] = at1(a, d); r('G', PET(u, v - 22, 90, 0, 60, 42, .6)) }
-      for (const [a, d] of side) { const [u, v] = at1(a, d); at('side', u, v, s / 54, a < 90 && a > -90 ? 58 : -58, () => { r(c, B('0,26! -26,14 -56,-18 -44,-46! -24,-38 -16,-60 16,-60 24,-38 44,-46! 56,-18 26,14')); r('G', B('0,40! -20,30 -22,10! 0,18 22,10! 20,30')) }) }
+      for (const [a, d] of side) { const [u, v] = at1(a, d + .3); at('side', u, v, s / 54, a < 90 && a > -90 ? 58 : -58, () => { r(c, B('0,-72! 32,-40 30,6 0,22 -30,6 -32,-40')); ink(O('0,-72 10,-40 -2,-12'), 4); r('G', B('0,52! -26,42 -38,-14! -12,10 0,-8! 12,10 38,-14! 26,42')) }) }
       for (const [i, p] of up.entries()) { if (!p) { burn('bloom'); continue } const [u, v] = at1(...p); bloom(u, v, s * [1.12, 1.04, 1.18][i % 3], c, 'Y', { n: 5, v: .6, lines: 0, t: p[0], heart: .34, tilt: .94, seeds: false, ring: true }) } }
     green([[640, 1100], [636, 1040], [640, 990]]); green([[920, 1100], [924, 1040], [920, 980]]); leaves([[640, 970, 84, -24, 'M'], [920, 960, 86, -16, 'M']])
     umbel(570, 1080, 520, 610, 128, 'R', 54, [[-168, .84], [-118, .95], [-62, .95], [-12, .84], [-90, .2], 0, 0, 0], [[165, .98], [18, 1]], [[140, 1.12]])
@@ -974,8 +982,8 @@ scene('terracesteps', 'Terrace Steps', () => {
   pen(5, () => { for (const s of [-1, 1]) { const X = x => 750 + s * x; r('M', LOBES([K(X(306), 840), K(X(306), 620), [X(480), 600], [X(640), 616], K(X(810), 600), K(X(810), 840)], 78, 15)) } })
   bold(() => r('G', LOBES([K(424, 840), [420, 640], [440, 400], [540, 214], [750, 130], [960, 214], [1060, 400], [1080, 640], K(1076, 840), K(926, 840), [922, 640], [890, 460], [840, 366], [750, 326], [660, 366], [610, 460], [578, 640], K(574, 840)], 84, 20)), 3)
   // roses crowd over the arch and lie on one another, large ones between small ones
-  bold(() => { for (const [x, y, a] of [[470, 520, 196], [566, 300, 200], [660, 212, 236], [860, 200, -50], [952, 300, -14], [1040, 520, -10], [610, 400, 60], [900, 400, 120], [1010, 640, 100]]) lf('M', x, y, a, 124, 66, { plain: true })
-    for (const [x, y, q, c, n] of [[470, 505, 54, 'P', 5], [520, 408, 74, 'R', 6], [590, 306, 58, 'P', 5], [676, 236, 72, 'R', 6], [778, 208, 60, 'P', 5], [872, 254, 76, 'R', 6], [976, 368, 70, 'P', 5]]) bloom(x, y, q, c, 'Y', { n, v: .6, ring: true, lines: 0, heart: .3, t: x }) }, 2)
+  bold(() => { for (const [x, y, a] of [[500, 420, 188], [580, 290, 214], [690, 220, 246], [830, 220, -58], [926, 290, -28], [1000, 420, -4]]) lf('M', x, y, a, 126, 66); skip('M', 3)
+    for (const [x, y, q, c, n] of [[520, 414, 50, 'P', 5], [588, 304, 56, 'R', 9], [690, 236, 48, 'P', 5], [810, 236, 56, 'R', 9], [912, 304, 48, 'P', 5], [980, 414, 56, 'R', 9]]) bloom(x, y, q, c, 'Y', { n, v: n > 5 ? .74 : .6, kind: n > 5 ? 'point' : 'round', ring: true, lines: 0, heart: .36, t: x, seeds: false }); burn('bloom') }, 2)
   r('S', Q(-10, 843, 1520, 107)); r('G', Q(-10, 1225, 1520, 185))
   const hw = 340, n = 4, RIS = [86, 76, 67, 59], TRD = [62, 55, 49, 43], step = []; { let y = 1340; for (let i = 0; i < n; i++) { step.push([hw, y, RIS[i], TRD[i]]); y -= RIS[i] + TRD[i] } step.push([hw, y]) } const yt = step[n][1], wt = 232, run = y => mix(hw, wt, (1340 - y) / (1340 - yt))
   bold(() => {
@@ -1008,19 +1016,19 @@ scene('terracesteps', 'Terrace Steps', () => {
     garden(276, 744, 80, 'R', 'P', 0, 8); for (const [u, a] of [[204, -10], [348, 12]]) bloom(u, 836, 70, 'S', 'Y', { n: 5, v: .62, kind: 'notch', ring: true, lines: 0, heart: .34, a, tilt: .94, seeds: false }); lf('G', 276, 858, 90, 104, 60, { veins: 0 })
     urn(1214, 'Y', 'R'); for (const [a, l, w] of [[-150, 190, 78], [-30, 190, 78], [-120, 200, 78], [-60, 200, 78]]) lf(a % 4 ? 'M' : 'G', 1214, y + 6, a, l, w, { veins: 0 })
     for (const [d, h, t] of [[-50, 260, -26], [44, 330, 14]]) spike(1214 + d * .6, y, h, 'P', 'S', t, 4, .9)
-    leafy('M', [[1122, 896], [1094, 950], [1106, 1024]], 3, 84, 58, { from: .24, to: .8, less: .2, turn: 56 }); 
-    for (const [u, v, q, c] of [[-74, 806, 72, 'S'], [74, 802, 72, 'S'], [0, 862, 78, 'R']]) bloom(1214 + u, v, q, c, 'Y', { n: 6, v: .62, heart: .34, ring: true, lines: 0, tilt: .94, seeds: false }); burn('bloom', 2)
+    leafy('M', [[1150, 900], [1096, 940], [1100, 1026]], 3, 84, 58, { from: .4, to: .84, less: .2, turn: 56 }); at('urnleaf', 0, 0, 1, 0, () => { for (const [x, a, l, w] of [[1166, 158, 106, 58], [1262, 22, 106, 58], [1176, 108, 116, 60], [1252, 72, 116, 60]]) lf('G', x, 886, a, l, w) }); 
+    for (const [u, v, q, c] of [[-74, 810, 72, 'S'], [74, 806, 72, 'S'], [0, 862, 78, 'R']]) bloom(1214 + u, v, q, c, 'Y', { n: c === 'S' ? 10 : 6, v: c === 'S' ? .76 : .62, heart: .34, ring: true, lines: 0, tilt: .94, seeds: false }); burn('bloom', 2)
   }, 5)
   // and low plants at their feet
   bold(() => { for (const [a, l, w] of [[-104, 210, 84], [-66, 200, 84], [-140, 200, 88], [-34, 190, 88], [-168, 170, 80], [-86, 150, 84]]) lf(a % 4 ? 'G' : 'M', 1400, 1526, a, l, w, { veins: 0 }); for (const [x, y, q] of [[1450, 1300, 44]]) { stem([[1400, 1500], [mix(1400, x, .7), mix(1500, y, .4)], [x, y]], 8); bloom(x, y, q + 12, 'S', 'Y', { n: 6, v: .62, heart: .34, ring: true, lines: 0 }) }
-    for (const [x, y, q, c] of [[70, 1370, 72, 'Y'], [190, 1440, 80, 'P']]) { stem([[x, 1530], [x, y]], 9); lf('G', x, 1500, -150, 120, 60); lf('G', x, 1500, -30, 120, 60); bloom(x, y, q, c, 'O', { n: 6, v: .62, heart: .34, ring: true, lines: 0 }) } }, 4)
+    for (const [x, y, q, c] of [[70, 1370, 72, 'Y'], [190, 1440, 80, 'P']]) { stem([[x, 1530], [x, y]], 9); lf('G', x, 1500, -150, 120, 60); lf('G', x, 1500, -30, 120, 60); bloom(x, y, q, c, 'O', { n: c === 'Y' ? 10 : 6, v: c === 'Y' ? .76 : .62, heart: .34, ring: true, lines: 0 }) } }, 4)
 }),
 scene('herbspiral', 'Herb Spiral', () => {
   bg('K'); pen(4, () => { r('Y', E(990, 116, 74)); crown('M', '-60,420 -60,190 80,110 260,140 400,220 460,420', 92, 24, 2, 38); crown('M', '1040,420 1100,210 1240,120 1400,110 1570,190 1570,420', 92, 24, 2, 38) })
   pen(5, () => { for (const y of [310, 380]) r('S', Q(-10, y, 1520, 20)); each(19, i => { const x = 8 + i * 82; r(i % 2 ? 'S' : 'Y', P([[x, 470], [x, 286], [x + 25, 254], [x + 50, 286], [x + 50, 470]])) }) }); land('G', '-10,450 400,436 1000,436 1510,450', 1510, 5)
   // One wall, reckoned as one ribbon: a is the way it has gone in degrees (90 is the front, 180 the left, 270 the back).
   // It rises out of the lawn at the front on the right and winds up to the middle; the bed is a ramp of earth beside it.
-  const A = 40, Z = 880, cx = 745, cy = 960, k = .52, W = 68, rad = a => 800 - 286 * (a - A) / 360, up = a => 196 * (a - A) / 360, low = a => a < A + 360 ? 0 : up(a - 360)
+  const A = 40, Z = 880, cx = 745, cy = 960, k = .52, W = 68, rad = a => 800 - 286 * (a - A) / 360, up = a => 42 + 166 * (a - A) / 360, low = a => a < A + 306 ? 0 : a < A + 360 ? 42 * (1 - cos((a - A - 306) * 180 / 54)) / 2 : up(a - 360)
   const on = (a, h, d = 0) => [cx + (rad(a) + d) * cos(a), cy + (rad(a) + d) * k * sin(a) - h], edge = (a, b, h, d = 0) => { const n = Math.max(4, Math.round(Math.abs(b - a) / 9)); return Array.from({ length: n + 1 }, (_, i) => { const u = mix(a, b, i / n); return on(u, h(u), d) }) }
   const ring = (c, ...ways) => r(c, [...O(ways[0]), ...ways.slice(1).flatMap(w => O(w).map(([o, ...v]) => [o === 'M' ? 'L' : o, ...v])), ['Z']])
   const earth = (a, b) => { const e = Math.min(b, Z - 360); ring('B', edge(a, b, up, -W / 2), ...b > Z - 360 ? [[[cx, cy - up(b)], [cx, cy - up(b) + 1]]] : [], ...a < e ? [edge(e, a, up, 0).map((p, i, l) => { const u = mix(e, a, i / (l.length - 1)); return on(u + 360, up(u)) })] : []) }
@@ -1038,19 +1046,22 @@ scene('herbspiral', 'Herb Spiral', () => {
   const parsley = (x, y, q, t = 0) => fan([[-150, 1.25], [-30, 1.25], [-90, 1.4]], ([a, l], i) => tomleafA(i % 2 ? 'G' : 'M', x + .08 * q * cos(a), y + .08 * q * sin(a), a + t, q * l))
   const chives = (x, y, q) => { for (const [u, v] of [[-.86, 1.6], [.84, 1.7], [-.02, 2.2]]) ink(O([[x, y - q * .2], [x + u * q * .4, y - v * q * .6], [x + u * q, y - v * q]]), 9); fan([[-150, 1.3, -.14], [-30, 1.3, .14], [-116, 1.35, -.06], [-64, 1.35, .06]], ([a, l, b], i) => lf(i % 2 ? 'G' : 'M', x + (a + 90) * .4, y, a, l * q, q * .36, { plain: true, b })); for (const [u, v, s] of [[-.86, 1.6, .46], [.84, 1.7, .48], [-.02, 2.2, .5]]) puff(x + u * q, y - v * q, Math.min(60, q * s), 'P') }
   const thyme = (x, y, w, h, list) => { r('M', LOBES([[x - w / 2, y], [x - w * .36, y - h * .7], [x, y - h], [x + w * .36, y - h * .74], [x + w / 2, y], [x + w * .34, y + h * .5], [x, y + h * .34], [x - w * .3, y + h * .6]], 40, 11)); for (const [u, v] of list) at('t', x + u * w, y + v * h, 1, u * 200, () => { r('P', PETALS(5, 24, 37)) }) }
+  // nasturtium: round leaves on their stalks, the rays drawn from the middle, and one open flower
+  const cress = (x, y, q) => { const round = (c, u, v, s, t) => { const o = [x + u * q, y + v * q]; r(c, LOBES(Array.from({ length: 10 }, (_, i) => [o[0] + s * q * cos(i * 36), o[1] + s * q * .8 * sin(i * 36)]), 34, 5)); for (let i = 0; i < 6; i++) ink(L([[o[0] + s * q * .48 * cos(t + i * 60), o[1] + s * q * .38 * sin(t + i * 60)], [o[0] + s * q * .74 * cos(t + i * 60), o[1] + s * q * .6 * sin(t + i * 60)]]), 4) }
+    round('M', -1.5, -.1, .72, 10); at('t', 0, 0, 1, 0, () => round('G', 1.5, -.2, .76, 0)); at('t', 0, 0, 1, 0, () => round('M', .62, .32, .74, 40)); at('t', 0, 0, 1, 0, () => round('G', -.6, .26, .78, 20)); at('cressflower', x + q * .04, y - q * .74, q * .0095, 0, () => { r('Y', PETALS(5, 56, 100, 'round', -90)); each(5, i => ink(L([at2(36, i * 72 - 54), at2(56, i * 72 - 54)]), 5)); r('P', E(0, 0, 34)) }) }
   const lavend = (x, y, q) => { for (const a of [-160, -20, -128, -52]) lf('G', x, y, a, q * 1, q * .34, { plain: true }); for (const [u, h, l] of [[-.7, 2.8, -.66], [.72, 2.6, .66], [0, 3.4, 0]]) spike(x + u * q * .5, y, h * q, 'L', 'P', l * q, 4, q / 92) }
-  const rosemary = (x, y, q) => fan([[-134, 1.7, .08], [-46, 1.7, -.08], [-90, 2.1, 0]], ([a, l, b]) => { const n = l > 2 ? 8 : 5, one = s => Array.from({ length: n }, (_, i) => { const u = .04 + .88 * i / n, w = q * (l > 2 ? .46 * (1 - .7 * i / n) : .56 * (1 - .8 * i / n)); return [K(...rib(x, y, a, q * l, b, u, s * w * .4)), rib(x, y, a, q * l, b, u + .5 / n, s * w * .8), K(...rib(x, y, a, q * l, b, u + 1.25 / n, s * w * 1.1))] }).flat(); r(a === -90 ? 'G' : 'M', B([...one(1), K(...rib(x, y, a, q * l, b, 1.14)), ...one(-1).reverse()])); ink(soft(rib(x, y, a, q * l, b, .05), rib(x, y, a, q * l, b, .5), rib(x, y, a, q * l, b, .92)), 5) })
-  const cham = (x, y, q) => { for (const [a, l] of [[-164, .95], [-16, .95], [-130, .8], [-50, .8]]) lf(a % 4 ? 'M' : 'G', x, y, a, q * l, q * .42, { plain: true }); for (const [u, v, s] of [[-.82, 1.05, .5], [.8, 1.15, .52], [0, 1.6, .56], [.02, .72, .5]]) { ink(L([[x, y], [x + u * q, y - v * q]]), 8); bloom(x + u * q, y - v * q, q * s, 'S', 'Y', { n: 7, v: .64, heart: .36, lines: 0, tilt: .9, ring: true, seeds: false }) } }
+  const rosemary = (x, y, q) => fan([[-134, 1.7, .08], [-46, 1.7, -.08], [-90, 2.1, 0]], ([a, l, b]) => { const n = l > 2 ? 8 : 5, one = s => Array.from({ length: n }, (_, i) => { const u = .04 + .88 * i / n, w = q * (l > 2 ? .46 * (1 - .7 * i / n) : .6 * (1 - .92 * i / n)); return [K(...rib(x, y, a, q * l, b, u, s * w * .4)), rib(x, y, a, q * l, b, u + .5 / n, s * w * .8), K(...rib(x, y, a, q * l, b, u + 1.25 / n, s * w * 1.1))] }).flat(); r(a === -90 ? 'G' : 'M', B([...one(1), K(...rib(x, y, a, q * l, b, l > 2 ? 1.14 : 1.24)), ...one(-1).reverse()])); ink(soft(rib(x, y, a, q * l, b, .05), rib(x, y, a, q * l, b, .5), rib(x, y, a, q * l, b, .92)), 5) })
+  const cham = (x, y, q) => { for (const [a, l] of [[-168, 1.15], [-12, 1.15]]) lf('G', x, y - 12, a, q * l, q * .5, { b: a < -90 ? .16 : -.16 }); skip('G', 2); for (const [u, v, s] of [[-.82, 1.05, .5], [.8, 1.15, .52], [0, 1.6, .56], [.02, .72, .5]]) { ink(L([[x, y], [x + u * q, y - v * q]]), 8); bloom(x + u * q, y - v * q, q * s, 'S', 'Y', { n: 7, v: .64, heart: .36, lines: 0, tilt: .9, ring: true, seeds: false }) } }
   for (const [a, d] of [[104, -120], [72, -150], [138, -150], [176, -84], [420, -120], [474, -110], [486, -150], [530, -120], [370, -70]]) { const [x, y] = on(a, up(a), d); ink(O([[x - 24, y + 4], [x - 8, y - 8], [x + 10, y - 7], [x + 24, y + 4]]), 4) }
-  const p = (a, d) => on(a, up(a), d), plants = [
-    [rosemary, p(242, -130), 136], [cham, p(318, -60), 124], [basil, p(353, -106), 118],
-    [chives, p(194, -130), 112], [basil, p(156, -120), 122], [thyme, p(124, -78), 220, 78, [[-.28, -.2], [.02, -.5], [.28, -.24]]], [thyme, p(86, -78), 260, 80, [[-.3, -.2], [-.04, -.5], [.26, -.24]]], [sage, p(61, -100), 120],
-    [chives, p(392, -112), 100], [thyme, p(446, -66), 200, 70, [[-.24, -.3], [.18, -.36]]], [sage, p(510, -84), 110],
-    [lavend, [cx, cy - up(Z) + 14], 112]].sort((a, b) => a[1][1] - b[1][1])
+  const p = (a, d) => Object.assign(on(a, up(a), d), { was: on(a, 196 * (a - A) / 360, d === -44 ? -60 : d)[1] - (d === -44 ? 2 : 0) }), plants = [
+    [rosemary, p(242, -130), 136], [cham, p(314, -44), 126], [basil, p(353, -106), 118],
+    [chives, p(194, -130), 112], [basil, p(156, -120), 122], [thyme, p(124, -78), 220, 78, [[-.28, -.2], [.02, -.5], [.28, -.24]]], [cress, p(88, -84), 84], [sage, p(61, -100), 120],
+    [chives, p(396, -112), 102], [thyme, p(446, -66), 200, 70, [[-.24, -.3], [.18, -.36]]], [sage, p(510, -84), 110],
+    [lavend, [cx, cy - up(Z) + 14], 112]].sort((a, b) => (a[1].was ?? cy - 457 + 14) - (b[1].was ?? cy - 457 + 14))
   // what grows behind is drawn lighter than what stands in front, and only low mats grow before the wall, which stays in sight all the way up
   for (const [g, [x, y], ...v] of plants) y > 860 ? bold(() => g(x, y, ...v), 2) : g(x, y, ...v)
   // the corners in front: marigolds on the left, the gardener's sign on the right
-  bold(() => { for (const [x, u, v, q, c] of [[110, 112, 1320, 82, 'Y'], [250, 254, 1424, 82, 'P']]) { stem([[x, 1530], [mix(x, u, .4) + 5, 1440], [u, v]], 10); for (const a of [-152, -28]) lf('G', x, 1500, a, 130, 56, { plain: true }); bloom(u, v, q, c, c === 'Y' ? 'B' : 'Y', { n: 8, v: .68, heart: .32, lines: 0 }) } }, 4)
+  bold(() => { for (const [x, u, v, q, c] of [[110, 112, 1320, 82, 'Y'], [250, 254, 1420, 96, 'L']]) { stem([[x, 1530], [mix(x, u, .4) + 5, 1440], [u, v]], 10); for (const a of [-152, -28]) lf('G', x, 1500, a, 130, 56, { plain: true }); bloom(u, v, q, c, c === 'Y' ? 'B' : 'Y', c === 'Y' ? { n: 9, v: .72, heart: .36, lines: 0 } : { n: 5, v: .4, kind: 'point', heart: .3, lines: 0, seeds: false }) } }, 4)
   bold(() => at('mark', 1366, 1504, 1.1, 4, () => { r('B', P('-15,-90 15,-90 15,30 0,48 -15,30')); r('S', RR(-110, -206, 220, 124, 18)); lf('G', 0, -112, -146, 88, 54, { plain: true }); lf('M', 0, -112, -34, 88, 54, { plain: true }); lf('G', 0, -106, -90, 86, 48, { plain: true }) }), 4)
   grassTicks([[420, 1450, 1.2], [720, 1460, 1.2], [1040, 1440, 1.2], [1200, 1470, 1.1], [60, 560], [1440, 580], [1440, 1160, 1.1], [40, 1160, 1]])
 }),
@@ -1105,6 +1116,7 @@ scene('sundial', 'Sundial in the Borders', () => {
   pen(5, () => { const top = '-40,1200 -40,430 160,410 340,430 520,412 720,430 900,412 1100,432 1300,412 1540,430 1540,1200'; r('G', LOBES([K(-40, 1540), K(-40, 440), [200, 424], [500, 436], [800, 424], [1100, 438], K(1540, 424), K(1540, 1540)], 84, 14)); for (const [x, y] of [[90, 520], [330, 500], [1190, 500], [1430, 530], [560, 470], [960, 474], [60, 700], [1450, 740]]) bows(x, y, 38, 3) })
   r('S', B('-20,1520! 100,1270 420,1130 750,1100 1080,1130 1400,1270 1520,1520!')); within(B('-20,1520! 100,1270 420,1130 750,1100 1080,1130 1400,1270 1520,1520!'), () => { ink(E(750, 1400, 480, 160), 4); ink(E(750, 1440, 700, 260), 4); { const spoke = (a, x0, y0, p, q, x1, y1, u, v) => ink(L([[x0 + p * cos(a), y0 + q * sin(a)], [x1 + u * cos(a), y1 + v * sin(a)]]), 4)
     each(8, i => spoke(194 + i * 21.7, 750, 1346, 200, 48, 750, 1400, 480, 160)); each(12, i => spoke(186 + i * 15.3, 750, 1400, 480, 160, 750, 1440, 700, 260)); each(6, i => spoke(206 + i * 25.6, 750, 1440, 700, 260, 750, 1440, 900, 420)) } })
+  at('beds', 0, 0, 1, 0, () => { for (const t of ['960,1540! 990,1440 1080,1350 1220,1290 1390,1250 1560,1230! 1560,1540!', '570,1540! 540,1430 440,1350 300,1290 120,1240 -60,1220! -60,1540!']) r('G', B(t)) })
   // borders behind and beside the pedestal
   bold(() => {
     foxbell(110, 1130, 800, 'P', 'S', 20, 6, 1.2, .3); foxbell(274, 1130, 640, 'L', 'S', -24, 5, 1.1, .3); for (const [x, y, u, v, q] of [[1410, 1420, 1424, 480, 112], [1290, 1420, 1246, 640, 96]]) { stem([[x, y], [mix(x, u, .4), mix(y, v, .5)], [u, v]], 11) } lf('G', 1414, 830, -150, 150, 92); lf('G', 1420, 700, -20, 140, 84); lf('G', 1270, 860, -150, 140, 84); bloom(1424, 480, 122, 'Y', 'O', { n: 10, kind: 'point', heart: .36, v: .74, lines: 0 }); bloom(1246, 640, 108, 'Y', 'O', { n: 9, kind: 'point', heart: .36, v: .74, lines: 0 })
@@ -1129,16 +1141,16 @@ scene('sundial', 'Sundial in the Borders', () => {
     bold(() => { r('E', P([a, top, [top[0] - 20, top[1] - 22], [a[0] - 22, a[1] - 16]])); r('O', P([a, top, b])) }, 5); ink(L([[mix(a[0], b[0], .34), mix(a[1], b[1], .34) - 22], [b[0] - 26, b[1] - 24], [b[0] - 26, b[1] - 170], [mix(a[0], b[0], .34), mix(a[1], b[1], .34) - 22]]), 5) }
   // the front of the bed
   bold(() => {
-    for (const [x, y, a, l] of [[150, 1400, -150, 220], [330, 1420, -30, 230], [1350, 1400, -30, 220], [1170, 1420, -150, 230], [220, 1300, -80, 230], [1290, 1300, -100, 230], [60, 1330, -100, 200], [1450, 1330, -80, 200]]) lf('G', x, y, a, l, 108, { teeth: 7 })
+    for (const [x, y, a, l] of [[150, 1400, -150, 220], [330, 1420, -30, 230], [1350, 1400, -30, 220], [1170, 1420, -110, 100], [220, 1300, -80, 230], [1300, 1310, -92, 150], [60, 1330, -100, 200], [1450, 1330, -80, 200]]) lf('G', x, y, a, l, 108, { teeth: 7 })
     garden(150, 1230, 116, 'R', 'P', 0, -12); garden(396, 1304, 118, 'Y', 'S', 0, 10); siderose(1404, 1216, 96, 'Y', 'S', 12); garden(1160, 1300, 84, 'P', 'S', 0, -12); garden(196, 1424, 126, 'P', 'R', 0, 6); garden(1290, 1410, 126, 'R', 'P', 0, -4)
     for (const [x, h, l] of [[40, 300, -20], [90, 240, 20], [520, 240, 24], [-300, 210, 0], [1460, 260, 20], [1040, 190, -10]]) spike(x, 1520, h, 'L', 'P', l, 3, 1.05)
   }, 3)
 }),
 scene('lanternpath', 'Lantern-lit Garden', () => {
-  bg('U'); pen(5, () => { r('Y', E(800, 330, 112)); ink(E(770, 300, 20, 16), 4); ink(E(836, 360, 28, 22), 4); ink(E(824, 280, 12, 10), 4) }); for (const [x, y, k] of [[620, 260, 1], [960, 210, 1], [940, 470, .9], [1440, 300, 1]]) ink([...L([[x - 20 * k, y], [x + 20 * k, y]]), ...L([[x, y - 26 * k], [x, y + 26 * k]])], 5)
+  bg('U'); pen(5, () => { r('Y', E(800, 330, 112)); at('crater', 0, 0, 1, 0, () => { for (const [x, y, a, b] of [[764, 378, 36, 28], [772, 272, 23, 20], [854, 318, 27, 24]]) r('S', E(x, y, a, b)) }) }); for (const [x, y, k] of [[620, 260, 1], [960, 210, 1], [940, 470, .9], [1440, 300, 1]]) ink([...L([[x - 20 * k, y], [x + 20 * k, y]]), ...L([[x, y - 26 * k], [x, y + 26 * k]])], 5)
   // the garden wall with its round gate
   pen(4, () => { crown('G', '-60,900 -60,640 120,560 340,600 520,560 700,620 860,580 1060,620 1240,540 1420,580 1570,560 1570,900', 100, 27, 7, 38) })
-  pen(5, () => { r('S', Q(-10, 720, 1520, 260)); r('B', Q(-10, 676, 1520, 48)); each(22, i => ink(O([[i * 72 - 20, 678], [i * 72 - 10, 704], [i * 72 - 14, 722]]), 4)); r('E', E(800, 800, 236)); r('U', E(800, 800, 184)); within(E(800, 800, 184), () => { r('L', LOBES('560,1000 590,800 700,720 800,770 890,700 1010,800 1040,1000', 74, 17)); r('G', Q(560, 890, 480, 130)); r('S', P('770,890 830,890 900,1000 700,1000')); r('B', Q(876, 780, 42, 130)); r('P', LOBES(Array.from({ length: 8 }, (_, i) => [896 + 58 * cos(i * 45), 756 + 52 * sin(i * 45)]), 42, 10)) }); ink(E(800, 800, 184), 6); each(16, i => ink(L([[800 + 184 * cos(i * 22.5 + 11), 800 + 184 * sin(i * 22.5 + 11)], [800 + 236 * cos(i * 22.5 + 11), 800 + 236 * sin(i * 22.5 + 11)]]), 4)) })
+  pen(5, () => { r('S', Q(-10, 720, 1520, 260)); r('B', Q(-10, 676, 1520, 48)); each(22, i => ink(O([[i * 72 - 20, 678], [i * 72 - 10, 704], [i * 72 - 14, 722]]), 4)); r('E', E(800, 800, 236)); r('U', E(800, 800, 184)); within(E(800, 800, 184), () => { r('L', LOBES('560,1000 590,800 700,720 800,770 890,700 1010,800 1040,1000', 74, 17)); r('G', Q(560, 890, 480, 130)); r('S', P('770,890 830,890 900,1000 700,1000')); r('B', UNION(B('884,770! 886,840 880,884 858,920! 940,920! 916,884 910,840 912,770!'), T('898,872 928,838 950,790', [11, 10, 9], 0, 1, false))); r('P', LOBES(Array.from({ length: 8 }, (_, i) => [896 + 58 * cos(i * 45), 756 + 52 * sin(i * 45)]), 42, 10)) }); ink(E(800, 800, 184), 6); each(16, i => ink(L([[800 + 184 * cos(i * 22.5 + 11), 800 + 184 * sin(i * 22.5 + 11)], [800 + 236 * cos(i * 22.5 + 11), 800 + 236 * sin(i * 22.5 + 11)]]), 4)) })
   land('G', '-10,975 400,960 1000,960 1510,975', 1510, 5)
   // shrubs along the foot of the wall
   pen(6, () => { crown('M', '330,1000 320,900 390,836 480,850 560,900 590,1000', 66, 16, 2, 30); crown('L', '440,1020 440,950 510,910 590,920 640,1020', 56, 14, 1, 26); crown('L', '960,1020 980,930 1050,890 1130,910 1170,1020', 60, 15, 2, 28); crown('M', '1110,1020 1110,900 1190,830 1290,850 1360,920 1370,1020', 68, 17, 2, 30) })
@@ -1148,7 +1160,7 @@ scene('lanternpath', 'Lantern-lit Garden', () => {
   const paper = (x, top, y, w, h, c, c2, kind) => { ink(L([[x, top], [x, y - h - 30]]), 8); bold(() => { r('B', RR(x - w * .4, y - h - 42, w * .8, 48, 14)); const sh = kind === 2 ? RR(x - w, y - h, 2 * w, 2 * h, w * .24) : B([K(x - w * .38, y - h), [x - w * .86, y - h * .62], [x - w, y], [x - w * .86, y + h * .62], K(x - w * .38, y + h), K(x + w * .38, y + h), [x + w * .86, y + h * .62], [x + w, y], [x + w * .86, y - h * .62], K(x + w * .38, y - h)]); r(c, sh)
     const across = (v, bow = .1) => O([[x - w * 1.1, y + h * v], [x, y + h * (v + bow)], [x + w * 1.1, y + h * v]])
     within(sh, () => {
-      if (kind === 0) { r(c2, [...across(-.42), ['L', x + w * 1.1, y + h * .34], ...O([[x + w * 1.1, y + h * .34], [x, y + h * .44], [x - w * 1.1, y + h * .34]]).slice(1), ['Z']]); for (const v of [-.86, -.64, .56, .76]) ink(across(v), 5); for (const u of [-.62, 0, .62]) { const cx = x + w * u, cy = y + h * (.02 - .06 * Math.abs(u)); lf('G', cx - 10, cy + 6, 128, w * .46, w * .2, { plain: true }); lf('G', cx + 10, cy + 6, 52, w * .46, w * .2, { plain: true }); bloom(cx, cy, w * (u ? .23 : .27), 'L', 'P', { n: 5, v: .6, heart: .34, lines: 0, ring: true, seeds: false }) } }
+      if (kind === 0) { r(c2, [...across(-.42), ['L', x + w * 1.1, y + h * .34], ...O([[x + w * 1.1, y + h * .34], [x, y + h * .44], [x - w * 1.1, y + h * .34]]).slice(1), ['Z']]); for (const v of [-.86, -.64, .56, .76]) ink(across(v), 5); for (const u of [-.62, 0, .62]) { const cx = x + w * u, cy = y + h * (.02 - .06 * Math.abs(u)); lf('G', cx - 10, cy + 6, 128, w * .46, w * .2, { plain: true }); lf('G', cx + 10, cy + 6, 52, w * .46, w * .2, { plain: true }); bloom(cx, cy, w * (u ? .26 : .28), 'L', 'P', { n: 5, v: .62, heart: u ? .4 : .36, lines: 0, ring: true, seeds: false }) } }
       if (kind === 1) { for (const [i, u] of [-.62, 0, .62].entries()) { const g = .19; r(c2, B([K(x + w * .38 * (u - g), y - h), [x + w * (u - g), y], K(x + w * .38 * (u - g), y + h), K(x + w * .38 * (u + g), y + h), [x + w * (u + g), y], K(x + w * .38 * (u + g), y - h)])) } if (w > 140) for (const v of [-.42, .42]) ink(across(v), 4) }
       if (kind === 2) { r(c2, Q(x - w, y - h, 2 * w, h * .3)); r(c2, Q(x - w, y + h * .7, 2 * w, h * .3)); for (const [d, a, l] of [[.5, -150, .8], [.5, -40, .8], [.1, -140, .8], [.1, -30, .8], [-.25, -100, .5]]) lf('G', x, y + h * d, a, w * l, w * .3, { plain: true }); ink(L([[x, y + h * .68], [x, y - h * .3]]), 6) }
     }); ink(sh, 6)
@@ -1156,13 +1168,13 @@ scene('lanternpath', 'Lantern-lit Garden', () => {
   paper(520, 90, 330, 112, 130, 'L', 'S', 2); paper(1080, 90, 370, 112, 120, 'P', 'Y', 1)
   paper(270, 100, 470, 210, 190, 'P', 'Y', 0); paper(1300, 100, 580, 164, 164, 'L', 'P', 1)
   bold(() => { r('B', UNION(T('-60,130 260,86 560,100 860,60 1160,90 1560,40', [58, 46, 40, 36, 28, 16], 0, 1, false), T('640,90 760,150 900,170', [26, 18, 9]), T('240,80 160,20 100,-40', [36, 30, 26]), T('1130,80 1240,20 1330,-30', [24, 20, 16]))); for (const t of ['-10,120 120,96 220,88', '360,96 480,104 580,92', '800,74 940,66 1060,80']) ink(O(t), 4)
-    for (const [x, y, a, l] of [[900, 170, 20, 130], [820, 164, 100, 120], [700, 60, -60, 120], [410, 66, -110, 120], [420, 72, -40, 110], [980, 54, -70, 110], [1420, 66, 50, 130], [1480, 50, -30, 120], [80, 130, 110, 130], [30, 150, 160, 120], [1210, 96, 120, 100]]) lf('G', x, y, a, l, 74, { veins: 0 }) }, 4)
+    for (const [x, y, a, l] of [[900, 170, 20, 130], [752, 148, 164, 104], [700, 60, -60, 120], [410, 66, -110, 120], [420, 72, -40, 110], [980, 54, -70, 110], [1420, 66, 50, 130], [1480, 50, -30, 120], [80, 130, 110, 130], [30, 150, 160, 120], [1210, 96, 120, 100]]) lf('G', x, y, a, l, 74, { veins: 0 }) }, 4)
   // lamps on posts beside the way
   const lamp = (x, y, k, w = 20 / Math.min(1, k)) => at('lamp', x, y, k, 0, () => { r('E', Q(-w, -272, 2 * w, 262)); r('S', P([[-w * 1.9, -34], [w * 1.9, -34], [w * 2.3, 6], [-w * 2.3, 6]])); if (k > 1) r('E', P('-54,-244 54,-244 44,-280 -44,-280')); r('Y', P('-38,-274 38,-274 56,-384 -56,-384')); if (k > 1) { ink(L('-12,-274 -18,-384'), 5); ink(L('12,-274 18,-384'), 5) } else ink(L('0,-300 0,-360'), 5); r('E', B('0,-470! 14,-442 84,-384! -84,-384! -14,-442')) })
   bold(() => { lamp(1060, 1220, .96); }, 3); bold(() => lamp(430, 1330, 1.1), 4); sward([[350, 1346, 50, 74, 4, -.1], [508, 1344, 46, 64, 4, .1], [990, 1232, 40, 60, 4, -.1], [1130, 1232, 40, 56, 4, .1]], 6)
   // the beds: hydrangeas on the left, irises on the right
-  bold(() => { crown('G', '-60,1530 -60,1200 60,1130 200,1150 300,1240 320,1380 300,1530', 84, 22, 0); for (const [x, y, a] of [[60, 1420, -150], [130, 1290, -100]]) lf('G', x, y, a, 170, 100, { teeth: 7, veins: 0 }); puff(80, 1240, 108, 'L', { f: .34 }); puff(246, 1330, 104, 'S', { turn: 20, f: .35 }); puff(80, 1430, 112, 'P', { turn: 10, f: .34 }); }, 4)
-  const iris = (x, y, q, c, c2, a = 0) => at('iris', x, y, q / 100, a, () => { r(c, B('0,0! -40,-30 -52,-90 -10,-124! 14,-80 8,-30')); r(c, B('0,0! 40,-30 56,-88 16,-128! -12,-84 -8,-30')); r(c2, B('0,-4! -50,-20 -106,4 -100,70 -60,84 -34,40!')); r(c2, B('0,-4! 50,-20 106,4 100,70 60,84 34,40!')); r(c2, B('0,-4! -40,30 -42,92 0,112 42,92 40,30!')); r('Y', PET(0, 2, 90, 0, 62, 26)); ink(L('-40,8 -76,36'), 4); ink(L('40,8 76,36'), 4) })
+  bold(() => { crown('G', '-60,1530 -60,1200 60,1130 200,1150 300,1240 320,1380 300,1530', 84, 22, 0); for (const [x, y, a] of [[60, 1420, -150], [130, 1290, -100]]) lf('G', x, y, a, 170, 100, { teeth: 7, veins: 0 }); puff(80, 1240, 108, 'L', { f: .31, out: .737, eye: false }); puff(246, 1330, 104, 'S', { turn: 20, f: .31, out: .737, eye: false }); puff(80, 1430, 112, 'P', { turn: 10, f: .31, out: .737, eye: false }); }, 4)
+  const iris = (x, y, q, c, c2, a = 0) => at('iris', x, y, q / 100, a, () => { r(c, B('0,0! -40,-30 -52,-90 -10,-124! 14,-80 8,-30')); r(c, B('0,0! 40,-30 56,-88 16,-128! -12,-84 -8,-30')); r(c2, B('0,-4! -50,-20 -106,4 -100,70 -60,84 -34,40!')); r(c2, B('0,-4! 50,-20 106,4 100,70 60,84 34,40!')); r(c2, B('0,-4! -40,30 -42,92 0,112 42,92 40,30!')); r('Y', PET(0, 0, 90, 0, 76, 46)); ink(L('-40,8 -76,36'), 4); ink(L('40,8 76,36'), 4) })
   bold(() => { const list = [[1240, 1520, 1190, 1240, 92, -8], [1370, 1520, 1376, 1130, 100, 4], [1460, 1520, 1470, 1330, 84, 8]]; for (const [x, y, u, v] of list) stem([[x, y], [mix(x, u, .4), mix(y, v, .5)], [u, v]], 10)
     spears('M', 'M', 1300, 1530, [[-140, 280, -.14], [-46, 270, .14], [-116, 330, -.08], [-66, 330, .1], [-92, 350, .03]], 62); spears('M', 'M', 1470, 1530, [[-124, 270, -.12], [-104, 300, -.06], [-80, 280, .06]], 60); for (const [, , u, v, q, a] of list) iris(u, v, q, 'L', 'P', a) }, 4)
 }),
@@ -1194,12 +1206,14 @@ scene('succulents', 'Tray of Succulents', () => {
   // what lies between the plants: pebbles close together, and low cushions of sedum in the corners
   within(inner, () => {
     const peb = (c, x, y, q, a) => at('pebble', x, y, q / 50, a, () => { r(c, B('-52,4 -36,-32 6,-42 46,-24 52,10 28,36 -20,38')); ink(O('-26,-10 -8,-22 14,-22'), 4) })
-    for (const [i, [x, y]] of scatter(inner, 170, 98, 20).entries()) peb('SOE'[i % 3], x, y, 47 + i % 3 * 4, i * 50)
+    for (const [i, [x, y]] of scatter(inner, 170, 98, 20).entries()) if ([[420, 424], [1082, 1100]].some(([u, v]) => Math.hypot(u - x, v - y) < 274)) burn('pebble'); else peb('SOE'[i % 3], x, y, 47 + i % 3 * 4, i * 50)
+    for (const [c, x, y, a] of [['E', 858, 1262, 20]]) at('pebx', x, y, .84, a, () => r(c, B('-52,4 -36,-32 6,-42 46,-24 52,10 28,36 -20,38')))
     const cushion = (c, t, n) => { const sh = LOBES(t, 44, 13); r(c, sh); for (const [x, y] of scatter(sh, n, 58, 30)) { ink(PETALS(5, 9, 19, 'round', x), 4) } }
-    cushion('M', '130,130 330,130 320,190 220,240 200,330 130,340', 5); cushion('M', '1370,1370 1170,1370 1210,1310 1290,1270 1310,1160 1370,1150', 5); cushion('G', '1200,130 1370,130 1370,330 1310,300 1270,220', 5); cushion('G', '130,1370 130,1210 210,1230 270,1290 350,1370', 5)
+    const sedum = list => { for (const [x, y] of list) at('sedum', x, y, 1, 0, () => r('P', PETALS(5, 18, 29, 'round', x), 5)) }
+    cushion('M', '130,130 330,130 320,190 220,240 200,330 130,340', 0); sedum([[188, 190]]); cushion('M', '1370,1370 1170,1370 1210,1310 1290,1270 1310,1160 1370,1150', 0); sedum([[1314, 1312], [1316, 1232]]); cushion('G', '1200,130 1370,130 1370,330 1310,300 1270,220', 0); sedum([[1312, 200]]); cushion('G', '130,1370 130,1210 210,1230 270,1290 350,1370', 0); sedum([[186, 1314], [262, 1320]])
   })
   // leaves set in the golden spiral, the outer ones first; shape(length, width) gives one leaf along +x
-  const spiral = (x, y, q, n, c, c2, shape, { in0 = .2, w = 1, mark, turn = 0 } = {}) => bold(() => at('rosette', x, y, q / 100, turn, () => { r(c, E(0, 0, 62)); for (let i = n - 1; i >= 0; i--) { const u = i / (n - 1), l = 100 * (in0 + (1 - in0) * u ** .8); at('leaf', 0, 0, 1, i * 137.5, () => { r(i % 3 === 1 ? c2 : c, shape(l, l * w)); if (mark) mark(l, l * w) }) } r(c2, E(0, 0, 100 * in0 * (in0 < .25 ? .95 : .62))); if (q > 100) ink(O('-6,-4 2,-9 8,0 0,7'), 4) }), 3)
+  const spiral = (x, y, q, n, c, c2, shape, { in0 = .2, w = 1, mark, turn = 0, heart = in0 * (in0 < .25 ? .95 : .62) } = {}) => bold(() => at('rosette', x, y, q / 100, turn, () => { r(c, E(0, 0, 62)); for (let i = n - 1; i >= 0; i--) { const u = i / (n - 1), l = 100 * (in0 + (1 - in0) * u ** .8); at('leaf', 0, 0, 1, i * 137.5, () => { r(i % 3 === 1 ? c2 : c, shape(l, l * w)); if (mark) mark(l, l * w) }) } r(c2, E(0, 0, 100 * heart)); if (q > 100) ink(O('-6,-4 2,-9 8,0 0,7'), 4) }), 3)
   const spoon = (l, w) => B([K(l * .1, -w * .24), [l * .5, -w * .46], [l * .8, -w * .5], [l * .94, -w * .26], K(l * 1.05, 0), [l * .94, w * .26], [l * .8, w * .5], [l * .5, w * .46], K(l * .1, w * .24)])
   const dart = (l, w) => B([K(l * .08, -w * .3), [l * .4, -w * .5], [l * .72, -w * .34], K(l * 1.06, 0), [l * .72, w * .34], [l * .4, w * .5], K(l * .08, w * .3)])
   const round = (l, w) => B([K(0, -w * .4), [l * .5, -w * .48], [l * .86, -w * .42], [l, 0], [l * .86, w * .42], [l * .5, w * .48], K(0, w * .4)])
@@ -1219,6 +1233,6 @@ scene('succulents', 'Tray of Succulents', () => {
     leafy('M', [[752, 1300], [790, 1372], [870, 1404], [990, 1400]], 3, 96, 62, { from: .3, to: .84, turn: 56, both: true, less: .2, wide: 13, c2: 'G' })
     leafy('G', [[736, 1130], [738, 1220], [748, 1310], [690, 1384], [600, 1406], [500, 1398]], 5, 100, 66, { from: .2, to: .88, turn: 56, both: true, less: .2, wide: 13, c2: 'M' })
   }, 3)
-  spiral(736, 1130, 84, 7, 'Y', 'O', round, { w: 1, in0: .5 })
+  spiral(736, 1128, 100, 5, 'Y', 'O', round, { w: 1.12, in0: .84, heart: .32 })
 }),
 ]
