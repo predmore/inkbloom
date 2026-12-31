@@ -168,8 +168,10 @@ def find_open(drawing):
     for region in drawing["regions"]:
         x, y, _ = region["labels"][0]
         spot = int(places[int(y * scale), int(x * scale)])
-        if spot == 0 or spot in owner:
-            found.append(f"{region['id']} at {round(x)},{round(y)} runs into {owner.get(spot)}")
+        if spot == 0:
+            found.append(f"{region['id']} has its number on a line at {round(x)},{round(y)}")
+        elif spot in owner:
+            found.append(f"{region['id']} at {round(x)},{round(y)} runs into {owner[spot]}")
         owner[spot] = region["id"]
     distance = ndimage.distance_transform_edt(np.pad(white, 1))[1:-1, 1:-1]
     widths = ndimage.maximum(distance, places, range(1, count + 1))
