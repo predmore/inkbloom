@@ -40,6 +40,8 @@ MIN_JOINED_RADIUS = 6  # units
 MIN_LOBE_RADIUS = 30  # units: what counts as a wide part
 MAX_NECK = 0.34  # the opening, compared with the narrower of the two parts
 MAX_NECK_RADIUS = 16  # units
+CHECK = 1500  # pixels along a side of the page to find open lines; the app shows it about as large
+MAX_SLIVER_RADIUS = 15.5  # units; the tests allow 16.5, but every size of the picture differs a little
 
 
 def paint_flat(drawing, colors, size, smooth=False):
@@ -159,11 +161,11 @@ def find_necks(owner, regions):
 
 def find_open(drawing):
     """Enclosed white places of the blank page that hold the numbers of two areas, or of none."""
-    image = render.picture(drawing["id"], VIEW)
-    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(VIEW, VIEW, 4)
+    image = render.picture(drawing["id"], CHECK)
+    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(CHECK, CHECK, 4)
     white = pixels[..., 0] > 128
     places, count = ndimage.label(white)
-    scale = VIEW / render.PAGE
+    scale = CHECK / render.PAGE
     found, owner = [], {}
     for region in drawing["regions"]:
         x, y, _ = region["labels"][0]
@@ -176,7 +178,7 @@ def find_open(drawing):
     distance = ndimage.distance_transform_edt(np.pad(white, 1))[1:-1, 1:-1]
     widths = ndimage.maximum(distance, places, range(1, count + 1))
     for spot in range(1, count + 1):
-        if spot not in owner and widths[spot - 1] > 16.5 * scale:
+        if spot not in owner and widths[spot - 1] > MAX_SLIVER_RADIUS * scale:
             y, x = np.argwhere(places == spot)[0]
             found.append(f"no area at {round(x / scale)},{round(y / scale)}")
     return found
