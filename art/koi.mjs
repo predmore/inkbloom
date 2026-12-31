@@ -5,7 +5,7 @@ import { named, put, bloom } from './scenic.mjs'
 // A koi seen from above, along a bent spine from nose to tail. put(t, shape): x runs along and y across the body from the point t.
 const W = [60, 92, 110, 115, 110, 97, 78, 58, 42, 34]
 const width = t => { const f = Math.min(W.length - 1.0001, Math.max(0, t) * (W.length - 1)), i = Math.floor(f), u = f - i, g = j => W[Math.max(0, Math.min(W.length - 1, j))]; return .5 * (2 * g(i) + (g(i + 1) - g(i - 1)) * u + (2 * g(i - 1) - 5 * g(i) + 4 * g(i + 1) - g(i + 2)) * u * u + (3 * g(i) - g(i - 1) - 3 * g(i + 1) + g(i + 2)) * u ** 3) }
-const koi = (name, spine, k, side, [body, patch, fin, face], spots) => at(name, 0, 0, 1, 0, () => {
+const koi = (name, spine, k, side, [body, patch, fin, face, crown = patch], spots) => at(name, 0, 0, 1, 0, () => {
   const local = (t, a, b) => { const { p, t: q } = along(spine, t); return [p[0] + q[0] * a * k - q[1] * b * k, p[1] + q[1] * a * k + q[0] * b * k] }
   const on = (t, sh, m = 1) => sh.map(([o, ...v]) => [o, ...Array.from({ length: v.length / 2 }, (_, i) => local(t, v[2 * i], v[2 * i + 1] * m)).flat()])
   const edge = (from, to, m, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = from + (to - from) * i / n; return local(t, 0, m * width(t)) })
@@ -20,7 +20,7 @@ const koi = (name, spine, k, side, [body, patch, fin, face], spots) => at(name, 
   for (const m of [1, -1]) { for (const q of ['24,116 70,168 128,216', '46,112 104,160 158,196', '68,108 124,140 166,162']) ink(on(.27, O(q), m), 5); if (m < 0) for (const q of ['20,86 44,108 74,122', '40,80 64,96 88,108']) ink(on(.62, O(q), m), 4) }
   for (const q of ['26,-20 100,-68 180,-118 266,-128', '34,-8 100,-38 164,-66', '34,10 100,38 170,64', '26,22 100,66 180,98 272,106']) ink(on(1, O(q)), 5)
   // Scales in even rows that run on under the contour; the patches of color lie over them, with a few scales of their own
-  const len = spine.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - spine[i][0], p[1] - spine[i][1]), 0) / k, scale = (t, b) => on(t, O([[-4, b - 19], [10, b - 14], [19, b], [10, b + 14], [-4, b + 19]]))
+  const len = spine.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - spine[i][0], p[1] - spine[i][1]), 0) / k, scale = (t, b) => on(t, O([[2, b - 13], [11, b - 9], [16, b], [11, b + 9], [2, b + 13]]))
   within(whole, () => {
     for (let j = 0; ; j++) { const t = .235 + j * 24 / len; if (t > .985) break; for (let i = -4; i <= 4; i++) ink(scale(t, (i + (j % 2 ? .5 : 0)) * 38), 3) }
     for (const [t, sh, marks] of spots) { r(patch, on(t, B(sh)), 6); for (const [a, b] of marks) ink(on(t, O([[a - 8, b - 34], [a + 8, b - 28], [a + 15, b - 16], [a + 6, b - 2], [a + 8, b + 4], [a + 15, b + 16], [a + 8, b + 28], [a - 8, b + 34]])), 3) }
@@ -29,8 +29,8 @@ const koi = (name, spine, k, side, [body, patch, fin, face], spots) => at(name, 
   // Head: a smooth crown, a gill cover on each side, eyes, nostrils and four barbels
   const head = s.join(s.curve([local(0, -62, 0), local(0, -50, 34), ...edge(.02, .2, 1, 4), local(.2, 26, 74), local(.2, 34, 36), local(.2, 26, 0), local(.2, 34, -36), local(.2, 26, -74), ...edge(.2, .02, -1, 4), local(0, -50, -34)], true))
   within(whole, () => r(face, head)); within(whole, () => { for (const m of [1, -1]) r(fin, on(.1, B('-8,150! -10,96 -2,58 30,40 70,46 104,66 116,100! 116,150!'), m)) }); ink(whole, 6)
-  r(patch, on(.06, B('-44,0 -10,-20 44,-22 84,0 44,22 -10,20')), 6)
-  for (const m of [1, -1]) { ink(on(.03, E(6, 53, 15), m), 5); dot(...local(.03, 3, 54 * m), 7); ink(on(0, E(-34, 16, 4)), 3, true); ink(on(0, E(-34, -16, 4)), 3, true); ink(on(0, O('-46,36 -70,54 -82,86 -106,98'), m), 7); ink(on(0, O('-56,18 -86,22 -104,42'), m), 6); ink(on(.1, O('30,64 58,66 80,84'), m), 4) }
+  r(crown, on(.06, B('-44,0 -10,-20 44,-22 84,0 44,22 -10,20')), 6)
+  for (const m of [1, -1]) { dot(...local(.03, 4, 54 * m), 11); ink(on(0, E(-34, 16, 4)), 3, true); ink(on(0, E(-34, -16, 4)), 3, true); ink(on(0, O('-46,36 -68,52 -78,78 -98,88'), m), 7); ink(on(0, O('-56,18 -86,22 -104,42'), m), 6); ink(on(.1, O('30,64 58,66 80,84'), m), 4) }
   ink(on(0, O('-50,-15 -43,0 -50,15')), 5)
   // The back fin, folded to one side
   const rib = [.33, .4, .47, .54, .61, .68, .74], hi = [0, 30, 42, 44, 38, 24, 0]
@@ -59,9 +59,9 @@ const lotus = (x, y, k, c, c2) => at('lotus', x, y, k, 0, () => {
 export default named(scene('koi', 'Koi Pond', () => {
   bg('K', 4)
   at('ripple', 0, 0, 1, 0, () => pen(4, () => { r('U', E(545, 540, 452, 430)); r('K', E(550, 540, 390, 336)); r('U', E(1000, 1080, 440, 458)); r('K', E(1000, 1080, 346, 346)) }))
-  koi('koi-a', [[262, 776], [366, 582], [560, 450], [765, 446], [905, 552]], 1.06, -1, ['S', 'O', 'Y', 'S'], [[.4, '-86,-140! -40,-60 20,-20 70,-40 90,-140!', [[-6, -70], [34, -66]]], [.44, '-60,160! -50,70 0,40 60,54 110,160!', [[20, 84]]], [.84, '-60,-90! -76,-30 -56,20 -70,90! 40,90! 56,20 30,-20 44,-90!', [[-10, -14], [-34, 20]]]])
+  koi('koi-a', [[262, 776], [366, 582], [560, 450], [765, 446], [905, 552]], 1.06, -1, ['S', 'O', 'Y', 'O', 'R'], [[.4, '-86,-140! -40,-60 20,-20 70,-40 90,-140!', [[-6, -70], [34, -66]]], [.44, '-60,160! -50,70 0,40 60,54 110,160!', [[20, 84]]], [.84, '-60,-90! -76,-30 -56,20 -70,90! 40,90! 56,20 30,-20 44,-90!', [[-10, -14], [-34, 20]]]])
   koi('koi-b', [[1292, 868], [1206, 1074], [1010, 1186], [800, 1168], [650, 1056]], 1.06, 1, ['S', 'R', 'O', 'Y'], [[.36, '-70,-160! -70,-70 -10,-34 50,-60 70,-160!', [[0, -78]]], [.52, '-90,160! -70,70 -10,30 60,30 100,160!', [[-10, 70], [40, 66]]], [.82, '-50,-90! -40,-20 -64,30 -40,90! 50,90! 34,30 60,-20 40,-90!', [[-4, -10], [20, 24]]]])
-  pad(1262, 262, 280, 40, 'G', [[1120, 470, 27], [1250, 505, 24]]); pad(900, 96, 142, 76, 'M'); pad(222, 1232, 262, 128, 'G'); pad(556, 1392, 142, -120, 'M'); pad(112, 176, 176, 100, 'M'); pad(1444, 1450, 170, 130, 'G'); pad(1440, 676, 136, 170, 'M')
+  pad(1262, 262, 280, 40, 'G', [[1120, 470, 27], [1250, 505, 24]]); pad(900, 96, 142, 76, 'M'); pad(222, 1232, 262, 128, 'G'); pad(556, 1392, 142, -120, 'M'); pad(112, 176, 176, 100, 'M'); pad(1444, 1450, 170, 130, 'G'); pad(1462, 640, 128, 170, 'M')
   lotus(1240, 290, 1.03, 'P', 'R'); bold(() => { bloom(204, 1234, 1.98, { n: 12, c: 'P', c2: 'R', heart: 'R', tip: 'point', core: 24, wide: 1.15 }); bloom(204, 1234, 1.24, { n: 8, c: 'P', c2: 'R', heart: 'Y', turn: 10, tip: 'point', core: 28, veins: 0, wide: 1.05 }) }, 4)
   for (const [x, y, k] of [[66, 860, .8], [670, 60, .8], [1130, 1480, .7], [1000, 880, .9], [40, 480, .5], [820, 1000, .8]]) ink([...put(O('-60,0 -30,-14 0,0 30,12 60,-2'), x, y, 0, k), ...put(O('-16,26 10,18 36,30'), x, y, 0, k)], 4)
 }), { 'a-1': 'water' })
