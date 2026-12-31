@@ -758,20 +758,24 @@ scene('bubbles', 'Soap Bubbles', () => {
   const window4 = (q, c, turn = 0, R = [.5, .655, .685, .86]) => { const g = 1.6; for (const [a0, a1] of [[-160, -135 - g], [-135 + g, -110]]) for (const [r0, r1] of [R.slice(0, 2), R.slice(2)]) r(c, SEC(0, 0, r0 * q, r1 * q, a0 + turn, a1 + turn)) }
   const bubble = (x, y, q, c, f) => at('bubble', x, y, 1, 0, () => { bold(() => r(c, E(0, 0, q)), q > 150 ? 6 : 3); if (f) { f(q); ink(E(0, 0, q), 7) } })
   // Smaller ones are clear in the middle, so that the sky shows through. The colors of the film lie as crescents along the rim, away from
-  // the light; all rounds touch where the light falls in. There the window shines, and at the far side a small light answers it.
-  const inner = (q, k, c) => r(c, E(-q * k, -q * k, q * (1 - k * Math.SQRT2))), shine = (q, k) => { const z = -q * k, w = q * (1 - k * Math.SQRT2); for (const [a, b] of [[192, 220], [230, 258]]) ink(ARC(z, z, w * .74, a, b), q > 80 ? 8 : 6) }
-  const film2 = (x, y, q, cs) => bubble(x, y, q, cs[0], () => { const n = cs.length, k = n > 3 ? [.09, .17, .25] : n > 2 ? [.12, .22] : [.16]
-    k.forEach((v, i) => inner(q, v, cs[i + 1])); if (q > 150) { const z = -q * k.at(-1), w = q * (1 - k.at(-1) * Math.SQRT2); for (const [a, b] of [[186, 222], [228, 264]]) r('S', SEC(z, z, w * .5, w * .8, a, b)) } else shine(q, k.at(-1)); ink(ARC(0, 0, q * .85, 26, 62), 5) })
+  // the light; each ends in a clean point at the clear round, one after the other. There the window shines, and at the far side a small light answers it.
+  const lens = (q, u, l, c) => r(c, E(-q * (u - l) / 2 * Math.SQRT1_2, -q * (u - l) / 2 * Math.SQRT1_2, q * (u + l) / 2)), shine = (q, k) => { const z = -q * k, w = q * (1 - k * Math.SQRT2); for (const [a, b] of [[192, 220], [230, 258]]) ink(ARC(z, z, w * .74, a, b), q > 80 ? 8 : 6) }
+  // [how far a round reaches towards the light, how far away from it], as shares of the radius
+  const lenses = { 2: [[1, .548]], 3: [[.86, .7], [1, .4]], 4: [[.9, .78], [.76, .56], [1, .33]] }
+  const film2 = (x, y, q, cs) => bubble(x, y, q, cs[0], () => { const l = lenses[cs.length], k = (1 - l.at(-1)[1]) / 2 * Math.SQRT1_2
+    l.forEach(([u, v], i) => lens(q, u, v, cs[i + 1])); if (q > 150) { const z = -q * k, w = q * (1 - k * Math.SQRT2); for (const [a, b] of [[186, 222], [228, 264]]) r('S', SEC(z, z, w * .5, w * .8, a, b)) } else shine(q, k); ink(ARC(0, 0, q * .85, 26, 62), 5) })
   const tiny = (x, y, q, c) => bubble(x, y, q, c, () => { ink(ARC(0, 0, q * .58, 195, 255), 6); if (q > 34) ink(ARC(0, 0, q * .62, 30, 60), 4) })
-  // The largest one holds the whole garden, bent like the inside of a spoon.
-  bubble(934, 548, 384, 'M', q => { r('Y', E(q * .08, q * .13, q * .79)); r('K', E(q * .1, q * .16, q * .68)); within(E(q * .1, q * .16, q * .68), () => at('garden', 3, 14, .92, 0, () => {
-      r('S', E(112, -134, 30)); ring(10, (_, a) => ink(L([pol(112, -134, 39, a), pol(112, -134, 52, a)]), 5)); r('L', B('-400,60! -230,-30 -90,40 40,-20 200,30 420,-30! 420,400! -400,400!')); r('G', B('-400,130! -200,60 0,96 190,60 420,120! 420,500! -400,500!'))
-      bold(() => { r('S', Q(-52, -34, 150, 124)); r('R', P('-78,-30 23,-120 124,-30')) }, 2); r('O', ARCH(4, 24, 42, 66)); at('panes', 0, 0, 1, 0, () => { for (const x of [-43, 53]) r('Y', Q(x, -16, 36, 40), 5) })
-      r('S', B('4,90! 46,90! 60,140 44,200 66,280 130,420! -70,420! -34,300 -30,210 2,140')); r('O', B('190,132! 210,112 216,80 208,20! 252,20! 244,80 250,112 270,132! 246,126 230,134 212,126')); r('G', B(span(30, i => { const u = (i / 3 * 36 - 90) * Math.PI / 180, z = i % 3 ? 1.08 : .92; return [230 + 60 * z * Math.cos(u), -22 + 54 * z * Math.sin(u), ...(i % 3 ? [] : [1])] }).map(p => Object.assign(p.slice(0, 2), { corner: p.length > 2 })))); ink(O('196,-22 206,-38 222,-34'), 5); ink(O('230,2 246,-10 262,-2'), 5)
-      // On each side of the path one large flower, whole and clear of the edge, so that the meadow is not cut.
-      const stem = (x, y, l) => { ink(L([[x, y], [x, y + l]]), 6); for (const f of [1, -1]) r('M', TF(LF(l * .8, l * .56), x, y + l, 1, f * 46)) }
-      const daisy = (x, y, k) => { stem(x, y, 92 * k); r('S', TF(B(span(16, i => pol(0, 0, i % 2 ? 37 : 46, i * 22.5 - 90))), x, y, k)); dot(x, y, 9) }, tulip = (x, y, k) => { stem(x, y, 92 * k); r('R', TF(SY('0,-62! 18,-34 42,-66! 50,0 32,34 0,40!'), x, y, k)) }
-      tulip(-124, 152, .91); daisy(140, 152, 1.04) })); ink(E(q * .1, q * .16, q * .68), 6); window4(q, 'S', 0, [.705, .795, .825, .915]) })
+  // The largest one holds the whole garden, bent like the inside of a spoon: house and tree stand on the round of the meadow,
+  // each upright to it, and the flowers nearest to us grow in from the rim.
+  bubble(934, 548, 384, 'M', q => { r('Y', E(q * .08, q * .13, q * .79)); const view = E(0, 0, q * .68); at('meadow', q * .1, q * .16, 1, 0, () => { r('K', view); within(view, () => {
+      r('Y', E(70, -172, 28)); ring(10, (_, a) => ink(L([pol(70, -172, 38, a), pol(70, -172, 52, a)]), 5))
+      r('L', B('-300,120! -300,-6 -200,-30 -120,4 -20,-40 90,-22 190,-62 300,0! 300,300! -300,300!')); r('G', E(0, 430, 410))
+      r('S', B('-128,36! -90,28! -48,84 -18,130 28,190 86,290! -44,290! -42,206 -66,146 -98,90'))
+      at('home', -88, 32, 1, -12, () => { bold(() => { r('S', Q(-58, -92, 116, 96)); r('R', P('-82,-90 0,-164 82,-90')) }, 2); r('O', ARCH(-44, -60, 38, 64)); at('pane', 0, 0, 1, 0, () => r('Y', Q(10, -66, 36, 36), 5)); dot(0, -118, 8) })
+      at('oak', 92, 34, 1, 12, () => bold(() => { r('O', B('-40,12! -24,-6 -21,-40 -24,-84! 24,-84! 21,-40 24,-6 40,12! 0,6')); r('G', B(span(30, i => { const z = i % 3 ? 1.1 : .94; return Object.assign(pol(0, -116, 54 * z, i * 12 - 90), { corner: !(i % 3) }) }))) }, 2)); 
+      // [angle on the rim, how far in the blossom stands, size, sort]
+      for (const [a, d, k, sort] of [[138, 194, .74, 't'], [61, 190, .72, 't'], [27, 184, .88, 'd']]) { const p = pol(0, 0, d, a), f = pol(0, 0, 246, a); ink(L([p, pol(0, 0, 268, a)]), 7); for (const s of k > .8 ? [1, -1] : [a > 90 ? -1 : 1]) r('M', TF(LF(66, 52), ...f, 1, a - 90 + s * 48)); r(sort === 't' ? 'R' : 'S', TF(sort === 't' ? SY('0,-62! 18,-34 42,-66! 50,0 32,34 0,40!') : B(span(16, i => pol(0, 0, i % 2 ? 37 : 46, i * 22.5 - 90))), ...p, k, a - 90)); if (sort === 'd') dot(...p, 7) }
+    }); ink(view, 6) }); window4(q, 'S', 0, [.705, .795, .825, .915]) })
   film2(1204, 1034, 196, 'OLPK')
   // The stream: it rises from the ring of the wand in one long bend, every bubble larger than the one before and half over its edge,
   // up to the great one.
@@ -798,7 +802,7 @@ scene('doodlehills', 'Doodle Hills', () => {
   const puff = (x, y, k, f) => at('cloud', x, y, [k * f, k], 0, () => { r('S', B('-196,54 -244,34 -258,-8 -222,-46 -166,-40 -140,-92 -76,-126 -4,-116 44,-72 98,-94 152,-74 172,-30 218,-28 250,6 238,42 196,54 90,50 0,54 -100,50')); ink(O(coil(-60, -40, 50, 8, 180, 620, 20)), 5); ink(O(coil(110, -26, 36, 8, -20, -420, 18)), 5) }); puff(330, 210, 1.1, 1); puff(744, 122, .7, -1)
   // A hill: its outline, the pattern cut to it, the outline once more.
   const hill = (c, t, f) => { const sh = B(t); bold(() => r(c, sh), 3); within(sh, f); ink(sh, 8) }
-  const house = (x, y, k, c, c2) => at('house', x, y, k, 0, () => { bold(() => { r('O', Q(26, -164, 26, 70)); r(c, Q(-62, -96, 124, 96)); r(c2, P('-84,-90 0,-172 84,-90')) }, 3); r('O', ARCH(-18, -58, 36, 58), 5); at('pane', 0, 0, 1, 0, () => { for (const f of [-1, 1]) r('K', Q(f * 40 - 13, -66, 26, 30), 5) }); dot(0, -122, 9) })
+  const house = (x, y, k, c, c2, d = 0) => at('house', x, y, k, 0, () => { bold(() => { r('O', Q(26, -164, 26, 70)); r(c, Q(-62, -96, 124, 96)); r(c2, P('-84,-90 0,-172 84,-90')) }, 3); r('O', ARCH(-18 + d, -58, 36, 58), 5); at('pane', 0, 0, 1, 0, () => { for (const f of [-1, 1]) r('K', Q(f * 40 - 13 - d / 2, -66, 26, 30), 5) }); dot(0, -122, 9) })
   // Trees stand on their hills with spreading roots; the trunk forks and its boughs run up into the crown.
   const trunk = h => B(`-36,14! -17,-14 -13,${-h * .5} -15,${-h}! 15,${-h}! 13,${-h * .5} 17,-14 36,14! 12,6 0,12 -12,6`), bough = (...l) => ink(l.map(q => O(q)).flat(), 7)
   const lobes = (n, R0, q, y, f = 0) => softsA(iso(deep([[0, y, R0], ...span(n, i => [...pol(0, y, R0, i * 360 / n + f), q])]), 0, -200, y - 200, 200, y + 200, 6)[0], 9, 0)
@@ -808,8 +812,8 @@ scene('doodlehills', 'Doodle Hills', () => {
   const three = (x, y, k) => at('tree', x, y, k, 0, () => { bold(() => { r('B', B('-36,14! -17,-14 -14,-62 -30,-94 -78,-138! -58,-160! -14,-122 -13,-216! 13,-216! 14,-122 58,-160! 78,-138! 30,-94 14,-62 17,-14 36,14! 12,6 0,12 -12,6')); r('G', lobes(7, 42, 24, -250)); at('l', -76, 0, 1, 0, () => r('G', lobes(7, 36, 20, -172))); at('l', 76, 0, 1, 0, () => r('G', lobes(7, 36, 20, -172))) }, 3); ink(ARC(0, -256, 28, 190, 320), 5); ink(ARC(-80, -176, 24, 190, 320), 5); ink(ARC(80, -176, 24, 220, 350), 5) })
   hill('L', '100,1300! 160,960 380,640 560,550 720,520 900,540 1080,620 1300,1000 1340,1300! 100,1300!', () => { each(9, i => r(i % 2 ? 'L' : 'P', SEC(720, 1300, 0, 900, 205 + i * 14.5, 219.5 + i * 14.5))); each(9, i => { const a = 212.2 + i * 14.5; each(4, j => (i < 6 || j === 1) && i !== 4 && !(i === 3 && j < 2) && dot(...pol(720, 1300, 720 - j * 60, a), 10 - j)) }) })
   // The path comes over the green hill, climbs this one and ends at the doors.
-  within(B('100,1300! 160,960 380,640 560,550 720,520 900,540 1080,620 1300,1000 1340,1300! 100,1300!'), () => { const main = way('684,880 712,800 720,710 708,630 716,540'), side = way('716,712 668,696 612,678 576,642 566,588'); r('S', RIB(side, u => -18 - 8 * u, u => 18 + 8 * u, 0, 1, 24)); r('S', RIB(main, u => -30 - 4 * u, u => 30 + 4 * u, 0, 1, 30)) })
-  house(566, 612, 1.44, 'S', 'R'); house(716, 556, 1.9, 'Y', 'L'); leafy(958, 594, .92)
+  within(B('100,1300! 160,960 380,640 560,550 720,520 900,540 1080,620 1300,1000 1340,1300! 100,1300!'), () => { const main = way('684,880 712,800 720,710 708,630 716,540'), side = way('716,712 668,696 612,678 558,642 548,588'); r('S', RIB(side, u => -18 - 8 * u, u => 18 + 8 * u, 0, 1, 24)); r('S', RIB(main, u => -30 - 4 * u, u => 30 + 4 * u, 0, 1, 30)) })
+  house(546, 612, 1.36, 'S', 'R', 4); house(716, 556, 1.9, 'Y', 'L'); leafy(958, 594, .92)
   hill('Y', '-20,650! 100,600 260,600 440,700 560,860 640,1300! -20,1300!', () => { each(4, i => { r(i % 2 ? 'O' : 'S', E(180, 1130, 480 - i * 92, 480 - i * 92)) }); ring(60, (i, a) => a > 190 && a < 300 && ink(O([pol(180, 1130, 494, a), pol(180, 1130, 524, a + 1.5)]), 5)); each(20, i => dot(...pol(180, 1130, 342, 187 + i * 7), 9)); each(18, i => ink(ARC(...pol(180, 1130, 412, 190 + i * 10), 22, 100 + i * 10, 280 + i * 10), 5)) })
   curl(126, 612, 1.06); fir2(312, 628, 1.08)
   // The red hill wears rows of large scales, each row over the one below it.
@@ -822,11 +826,11 @@ scene('doodlehills', 'Doodle Hills', () => {
     const mx = 716, my = 1850, R = [1040, 910, 760, 620, 480]; each(4, i => r(i % 2 ? 'Y' : 'G', E(mx, my, R[i])))
     each(40, i => { const a = 238 + i * 1.62; if (a > 258 && a < 281) ink([L([pol(mx, my, 936, a), pol(mx, my, 972, a - .5)]), L([pol(mx, my, 936, a), pol(mx, my, 972, a + .7)])].flat(), 4) })
     each(2, i => { const a = [254, 282][i], [x, y] = pol(mx, my, 836, a); for (const [k, h] of [[-5.4, 9], [5.4, 9], [-7.6, 6], [7.6, 6]]) if (i || Math.abs(k) < 7) dot(...pol(mx, my, 836, a + k), h); shareAt(x, y, 5, () => r('P', TF(RP(54, 60), 0, 0)), i * 20, 200); r('O', E(x, y, 20)) })
-    each(5, i => { const a = [246, 254, 277, 285, 293][i], p = pol(mx, my, 690, a); at('lotus', ...p, 1, a + 90, () => { r('P', B('0,-46! 14,-22 44,-36! 40,8 0,24 -40,8 -44,-36! -14,-22')); ink(L('0,-22 0,2'), 5) }) }); each(24, i => { const [x, y] = pol(mx, my, 550, 236 + i * 3); if (x > 470 && x < 985 && Math.abs(x - 722) > 124) dot(x, y, 9) })
+    each(5, i => { const a = [228, 249.6, 277, 285, 293][i], p = pol(mx, my, 690, a); at('lotus', ...p, 1, a + 90, () => { r('P', B('0,-46! 14,-22 44,-36! 40,8 0,24 -40,8 -44,-36! -14,-22')); ink(L('0,-22 0,2'), 5) }) }); each(24, i => { const [x, y] = pol(mx, my, 550, 236 + i * 3); if (x > 470 && x < 985 && Math.abs(x - 722) > 124) dot(x, y, 9) })
     // The path comes from behind the crest, a little aside and wider than it is on the far hill; every stone in it is large.
     const path = way('756,826 752,900 706,984 640,1080 640,1200 720,1310 742,1420 690,1560'), wide = u => 42 + 78 * u ** 1.2; r('S', RIB(path, u => -wide(u), wide, 0, 1, 60)); at('stone', 0, 0, 1, 0, () => each(8, i => { const u = .16 + .8 * (i / 7) ** .95, w = wide(u), two = i > 3; each(two ? 2 : 1, k => { const p = path.off(u + (two ? k * .035 : 0), two ? (k - .5) * w * .9 : (i % 2 - .5) * w * .5); r('O', E(...p, w * (two ? .34 : .44), w * (two ? .25 : .33), path.at(u).a + 90 + (i * 37 + k * 50) % 30 - 15)) }) })) })
   hill('L', '-20,1130! 120,1060 260,1100 380,1230 440,1520! -20,1520!', () => each(7, i => { const v = way([[-40, 1190 + i * 62], [60, 1150 + i * 62], [170, 1200 + i * 62], [290, 1160 + i * 62], [460, 1230 + i * 62]]); i % 2 ? stitch(v, 34, 16, 0, 7) : r(i % 4 ? 'P' : 'K', RIB(v, -20, 20)) }))
-  hill('P', '960,1520! 1030,1320 1160,1190 1330,1140 1520,1170! 1520,1520!', () => { const v = way(span(13, (_, t) => pol(1330, 1700, 512, 206 + t * 120)), true); ink(OFF(v, u => 9 * Math.sin(u * Math.PI * 22), 0.35, 1, 90), 5); each(3, i => { const x = 1150 + i * 140, y = [1424, 1346, 1372][i]; ink([['M', x, 1520], ['L', x, y]], 8); r('G', TF(LF(120, 78), x, y + 110, 1, -48)); r('G', TF(LF(120, 78), x, y + 110, 1, 48)); r(i % 2 ? 'O' : 'R', TF(SY('0,-70! 20,-40 52,-84! 60,0 34,44 0,50!'), x, y)) }) })
+  hill('P', '960,1520! 1030,1320 1160,1190 1330,1140 1520,1170! 1520,1520!', () => { const v = way(span(13, (_, t) => pol(1330, 1700, 512, 206 + t * 120)), true); ink(OFF(v, u => 9 * Math.sin(u * Math.PI * 22), 0.35, 1, 90), 5); each(3, i => { const x = 1128 + i * 146, y = [1424, 1330, 1400][i]; ink([['M', x, 1520], ['L', x, y]], 8); r('G', TF(LF(108, 74), x, y + 104, 1, -36)); r('G', TF(LF(108, 74), x, y + 104, 1, 36)); r(i % 2 ? 'O' : 'R', TF(SY('0,-70! 20,-40 52,-84! 60,0 34,44 0,50!'), x, y)) }) })
 }),
 scene('contours', 'Contour Map', () => {
   // The border: a scale in two colors all the way round.
