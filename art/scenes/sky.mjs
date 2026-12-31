@@ -326,8 +326,8 @@ scene('moonlanding', 'Footsteps on the Moon', () => {
   pen(5, () => r('L', B(Array.from({ length: 12 }, (_, i) => p(2.2 * Math.cos(i * Math.PI / 6) + .1, 0, 1.9 * Math.sin(i * Math.PI / 6) + 1.6)))))
   // the lander: octagon below, cabin above, four legs with dished feet
   const oct = [[-2.1, -1], [-2.1, 1], [-1, 2.1], [1, 2.1], [2.1, 1], [2.1, -1], [1, -2.1], [-1, -2.1]], y0 = 1.55, y1 = 3.05
-  const pad = (a, b, q = 4.4) => { const [x, y] = p(a * q, q < 4 ? 2 : .2, b * q); at('pad', x, y, q < 4 ? .5 : 1, 0, () => bold(() => { r('S', B('-84,-8! -68,30 0,48 68,30 84,-8!')); r('E', E(0, -8, 84, 20)) }, 5)) }
-  const leg = ([a, b], q = 4.4) => { const far = q < 4, foot = [a * q, far ? 2 : .3, b * q]; pad(a, b, q); bold(() => { r('R', bar([a * 2.05, y1 - .1, b * 2.05], foot, .3)) }, 4); const [x, y] = p(...foot); bold(() => r('O', E(x, y - 2, 24, 17)), 3) }
+  const pad = (a, b, q = 4.4) => { const [x, y] = p(a * q, q < 4 ? 2 : .2, b * q); at('pad', x, y, q < 4 ? .5 : 1, 0, () => bold(() => { r('S', B('-80,0! -80,28 -56,47 0,56 56,47 80,28 80,0!')); r('Y', E(0, 0, 80, 24)) }, 5)) }
+  const leg = ([a, b], q = 4.4) => { const far = q < 4, foot = [a * q, far ? 2 : .3, b * q]; pad(a, b, q); bold(() => { r('R', bar([a * 2.05, y1 - .1, b * 2.05], foot, .3)) }, 4); const [x, y] = p(...foot); bold(() => r('O', E(x, y + 4, 32, 16)), 3) }
   pen(5, () => { leg([0, -1], 1.5); leg([1, 0], 4.8) })
   { const [x, y] = p(0, 1.1, 0); bold(() => r('R', B([[x - 44, y - 60], [x - 60, y], [x - 104, y + 50], [x, y + 74], [x + 104, y + 50], [x + 60, y], [x + 44, y - 60]].map((q, i) => i === 2 || i === 4 ? cor(q) : q))), 4); ink(O([[x - 72, y + 16], [x, y + 30], [x + 72, y + 16]]), 5) }
   bold(() => solid(oct, y0, y1, 'OYOK'), 6)
@@ -342,7 +342,8 @@ scene('moonlanding', 'Footsteps on the Moon', () => {
   const at3 = (...t) => t.map(v => p(...v)), seam = (w, ...t) => ink(L(at3(...t)), w), Z = 1.65
   for (const f of [1, -1]) { const w = P([[f * .3, 5.3, Z], [f * 1.16, 5.2, Z], [f * .34, 4.38, Z]].map(v => p(...v))); r('K', w, 9) }
   seam(5, [-1.5, 4.05, Z], [-.5, 4.05, Z]); seam(5, [1.5, 4.05, Z], [.5, 4.05, Z]); seam(5, [-1.5, 4.3, .4], [-1.5, 4.3, -1.05]); seam(5, [-1.5, 4.9, .4], [-1.5, 3.7, .4])
-  r('Y', poly([[-.46, 4.12, Z], [.46, 4.12, Z], [.46, 3.1, Z], [-.46, 3.1, Z]])); { const [x, y] = p(.26, 3.74, Z); ink(E(x, y, 9), 5) }
+  // a square hatch with round corners, two hinges and a bar to pull it by
+  r('Y', P([[.4, 3.98, 0], [-.4, 3.98, 90], [-.4, 3.46, 180], [.4, 3.46, 270]].flatMap(([u, v, a]) => Array.from({ length: 6 }, (_, i) => { const t = (a + i * 18) * Math.PI / 180; return p(u + .18 * Math.cos(t), v + .18 * Math.sin(t), Z) }))), 7); seam(11, [.34, 3.9, Z], [.34, 3.56, Z]); for (const y of [3.94, 3.54]) seam(9, [-.66, y, Z], [-.42, y, Z])
   // foil on the lower stage, in folds
   for (const [a, b, n] of [[[-1, 2.1], [1, 2.1], 5], [[-2.1, 1], [-1, 2.1], 3]]) { const q = (u, y) => [a[0] + (b[0] - a[0]) * u, y, a[1] + (b[1] - a[1]) * u]; seam(5, q(0, 2.4), q(1, 2.4)); seam(4, ...Array.from({ length: n + 1 }, (_, i) => q(i / n, i % 2 ? 2.4 : 1.55))) }
   seam(5, [1, 2.4, 2.1], [2.1, 2.4, 1])
@@ -356,9 +357,8 @@ scene('moonlanding', 'Footsteps on the Moon', () => {
   bold(() => solid([[-1.3, 1.65], [-1.3, 2.5], [1.3, 2.5], [1.3, 1.65]], 2.9, 3.36, 'EEK'), 4)
   // two rails with the steps between them
   const step = (x, u) => [x, 2.94 - 1.99 * u, 2.52 + 1.54 * u]
-  bold(() => { r('E', poly([step(-.3, 0), step(.3, 0), step(.3, .97), step(-.3, .97)])); at('rail', 0, 0, 1, 0, () => { for (const s of [-1, 1]) r('S', poly([step(s * .3, 0), step(s * .6, 0), step(s * .6, 1), step(s * .3, 1)])) }) }, 4); each(5, i => seam(9, step(-.3, (i + 1) / 6), step(.3, (i + 1) / 6)))
-  // two windows with round heads beside the hatch
-  at('port', 0, 0, 1, 0, () => bold(() => { for (const x of [-.88, .88]) r('K', B([[-.23, 3.5], [-.23, 3.7], [-.13, 3.88], [0, 3.93], [.13, 3.88], [.23, 3.7], [.23, 3.5]].map(([u, y], i) => i % 6 ? p(x + u, y, Z) : cor(p(x + u, y, Z))))) }, 2))
+  bold(() => { r('E', E(-900, -900, 20)); at('behind', 0, 0, 1, 0, () => { r('O', poly([step(-.3, 0), step(.3, 0), step(.3, .62), step(-.3, .62)])); r('E', poly([step(-.3, .62), step(.3, .62), step(.3, .98), step(-.3, .98)])) }); at('rail', 0, 0, 1, 0, () => { for (const s of [-1, 1]) r('S', poly([step(s * .3, 0), step(s * .6, 0), step(s * .6, 1), step(s * .3, 1)])) }) }, 4); // one rung lies on the lower edge of the body: above it the body is seen between the rungs, below it the ground
+  for (const u of [.21, .42, .62, .81]) seam(9, step(-.3, u), step(.3, u))
   // the flag, and the first steps
   ink(L('1246,474 1246,1130'), 11); ink(L('1246,484 1458,476'), 7); dot(1246, 466, 13); const flag = B('1250,486! 1310,480 1370,488 1456,478! 1450,560 1460,652! 1380,676 1316,648 1258,664!'); bold(() => r('R', flag), 5); r('Y', STARS(1352, 574, 58, 6)); ink(O('1290,500 1284,560 1292,630'), 4); ink(O('1424,506 1418,570 1426,640'), 4)
   bold(() => r('S', B('1186,1140! 1206,1112 1250,1100 1300,1112 1322,1140! 1250,1152')), 3)

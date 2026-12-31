@@ -344,7 +344,7 @@ scene('glassautumn', 'Falling Maple', () => {
   const three = [[0, 0, 0], [...spot(150, 190, 0), 12], ...lobe(116, 430, 112), [...spot(88, 230, 0), -32], ...lobe(58, 640, 170), [...spot(29, 290, 0), -32], ...lobe(0, 800, 200).slice(0, 5)]
   const turn = l => l.slice(0, -1).reverse().map((p, i) => [p[0], p[1], l[l.length - 1 - i][2]])
   // a leaf: its left and right side can be narrower (sx), and it bends sideways by b. A lead runs to every point and to every hollow,
-  // so each lobe has two halves in turning colors; a smaller leaf of light lies in the middle, and the fine veins end inside
+  // so each lobe has two halves in turning colors; a smaller leaf of light lies in the middle
   const maple = (x, y, k, a, [c1, c2, c3], stalk, v3, [sl, sr], b) => at('ahorn', x, y, k, a, () => bold(() => {
     const half = v3 ? three : five, to = f => ([u, v]) => [u * f * (f > 0 ? sr : sl) + b * (v / 800) ** 2, v], tip = [0, -800]
     const way = (l, f) => l.slice(1).map((p, i) => { const [c, d] = to(f)(l[i]), [e, h] = to(f)(p), s = p[2] * f * (l === half ? 1 : -1), n = Math.hypot(e - c, h - d); return `Q${(c + e) / 2 + (h - d) / n * -s} ${(d + h) / 2 + (e - c) / n * s} ${e} ${h}` }).join(' ')
@@ -369,18 +369,20 @@ scene('glassautumn', 'Falling Maple', () => {
       // in the big leaf the leads cut it in halves, in the small ones it lies over them in one piece
       const light = () => at('heart', 0, 0, 1, 0, () => r(c3, D(run.join(' ') + 'Z'), IN)); if (!v3) light()
       for (const f of [1, -1]) rays.forEach(q => ink(L([[0, 0], to(f)(q)]), IN)); ink(O(rib), IN); if (v3) light()
-      short(sh, () => { for (const f of [1, -1]) for (const [a, l, w] of v3 ? [[0, 800, 200], [58, 640, 170]] : [[0, 800, 190], [62, 660, 160]]) for (const g of a ? [1, -1] : [1]) ink(L([to(f)(spot(a, l * .66, 0)), to(f)(spot(a, l * .79, g * w * .5))]), 6) }, 24) })
+    })
   }, 5))
   maple(1190, 392, .44, 5, ['G', 'Y', 'O'], '0,-20 -8,60 6,130 40,200', 1, [1, .96], -40)
   maple(300, 428, .43, -33, ['Y', 'O', 'R'], '0,-20 10,90 0,190 -50,280', 1, [.95, 1.03], 40)
-  maple(1300, 1412, .45, 20, ['O', 'R', 'Y'], '0,-20 10,80 0,160 -60,330', 1, [1, .9], -60)
-  // winged keys: one pair hangs from a twig that reaches under the big leaf, one is falling; round seeds at the joint, thin veined wings
-  const key = (c, seed) => { const w = D('M56 -22 L246 -52 C330 -64 388 -32 376 14 C360 66 270 92 196 66 C140 46 100 28 58 24Z'); r(c, w, IN); short(w, () => { for (const t of ['92,-2 160,4 206,46', '136,-18 220,-6 272,50', '196,-32 290,-18 330,28']) lead(t, 6) }, 14); seed() }
-  bold(() => at('twig', 0, 0, 1, 0, () => r('B', T('-60,1138 120,1172 330,1180 480,1168 580,1158', [22, 20, 19, 18, 17], 0, 1, false), IN)), 4)
-  ink(O('322,1196 338,1224 340,1270'), 11)
-  at('samara', 340, 1280, .68, 0, () => bold(() => { for (const [f, c] of [[-1, 'Y'], [1, 'O']]) at('seed', 0, 0, [f, 1], 0, () => at('wing', 0, 0, 1, 34, () => key(c, () => r('G', E(36, 0, 42, 36), IN)))) }, 5))
-  const acorn = (f, c) => at('acorn', 896 + f * 11, 1308, [f * .52, .52], 0, () => at('key', 0, 0, 1, 52, () => bold(() => key(c, () => r('G', E(36, 0, 44, 38), IN)), 5)))
-  acorn(1, 'O'); acorn(-1, 'Y')
+  maple(1310, 1418, .45, 20, ['O', 'R', 'Y'], '0,-20 10,80 0,160 -60,330', 1, [1, .9], -60)
+  // a branch comes in from the left, runs on behind the big leaf and its stalk and ends in a bud. Two pairs of winged keys hang from it:
+  // round seeds at the joint, and wings that a lead divides into the thick upper edge and the thin lower part
+  const cor = p => Object.assign(p, { corner: true })
+  const key = (c, c2, seed) => { const w = D('M56 -22 L246 -52 C330 -64 388 -32 376 14 C360 66 270 92 196 66 C140 46 100 28 58 24Z'); r(c, w, IN); within(w, () => at('blade', 0, 0, 1, 0, () => r(c2, B([cor([20, 6]), [140, 0], [260, 4], cor([420, 20]), cor([420, 140]), cor([20, 140])]), IN))); ink(w, IN); seed() }
+  bold(() => at('twig', 0, 0, 1, 0, () => r('B', T('-60,1138 120,1172 330,1180 480,1170 600,1162 720,1172 850,1202 960,1236', [22, 20, 19, 18, 18, 17, 16, 14], 0, 1, true), IN)), 4)
+  ink(O('322,1196 338,1224 340,1270'), 11); ink(O('884,1226 892,1254 888,1304'), 11)
+  at('samara', 340, 1280, .68, 0, () => bold(() => { for (const [f, c, c2] of [[-1, 'Y', 'O'], [1, 'O', 'R']]) at('seed', 0, 0, [f, 1], 0, () => at('wing', 0, 0, 1, 34, () => key(c, c2, () => r('G', E(36, 0, 42, 36), IN)))) }, 5))
+  const acorn = (f, c, c2) => at('acorn', 888 + f * 4, 1318, [f * .54, .54], -5 * f, () => at('key', 0, 0, 1, 34, () => bold(() => key(c, c2, () => r('G', E(36, 0, 44, 38), IN)), 5)))
+  acorn(1, 'R', 'Y'); acorn(-1, 'O', 'R')
   maple(770, 1010, 1.06, -12, ['R', 'O', 'Y'], '0,-20 0,100 -16,190 -40,262', 0, [1, 1], 20)
 }),
 scene('glasspeaks', 'Alpine Triptych', () => {
