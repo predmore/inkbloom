@@ -12,13 +12,14 @@ for (const category of CATEGORIES) {
 }
 
 function buildAndWrite(id) {
-  const { art, dropped, slivers } = buildDrawing(drawings.get(id))
+  const { art, dropped, missed, slivers } = buildDrawing(drawings.get(id))
   fs.writeFileSync(repoFile(`${OUT}/art/${id}.ini`), toFile(art))
   const boxes = [...art.regions, ...art.inks].map((item) => item.box)
   const pixels = boxes.reduce((sum, [, , width, height]) => sum + width * height, 0)
   return {
     areas: art.regions.length,
     dropped,
+    missed,
     slivers,
     bitmapPages: pixels / PAGE / PAGE, // how many times the page all bitmaps together would cover
     smallestRadius: Math.min(...art.regions.map((region) => region.labels[0][2]))
