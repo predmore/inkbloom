@@ -43,9 +43,6 @@ const lap = (x, y, w, h = w * .12) => [['M', x - w, y], ['C', x - w * .6, y - h,
 const ripples = (sh, y0, y1, q0 = 24, q1 = 90, w = 4, n = 60) => { const p = lines(sh)[0], got = [], o = []; for (let i = 0; i < n * 8 && got.length < n; i++) { const t = rnd() ** .8, y = y0 + (y1 - y0) * t, a = (q0 + (q1 - q0) * t) * rnd(.6, 1.1), x = rnd(-10, 1510); if (![-1.2, 0, 1.2].every(k => holds(p, x + k * a, y) && holds(p, x, y + k * a * .25)) || got.some(q => Math.abs(q[0] - x) < (q[2] + a) * 1.05 && Math.abs(q[1] - y) < (q[2] + a) * .22)) continue; got.push([x, y, a]); o.push(lap(x, y, a)) } inks(w, o) }
 const cracks = (w, ...t) => inks(w, t.map(q => L(rough(q, 7, 40))))
 // ---- growing things
-const PINE = (x, y, h, k = .2, n = 7) => { const s = f => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, d = h / n, Y = y - h + h * t, W = h * k * t ** .8 * rnd(.8, 1.12), I = h * k * (i / n) ** .8 * .42; return [[x + f * (I + (W - I) * .4), Y - d * .62], [x + f * (I + (W - I) * .75), Y - d * .26], [x + f * W, Y + d * .02], [x + f * W * .74, Y - d * .1], [x + f * W * .64, Y + d * .1], [x + f * W * .5, Y - d * .06], [x + f * W * (i === n - 1 ? .2 : .4), Y + (i === n - 1 ? d * .08 : -d * .14)]] }).flat(); return P([[x, y - h], ...s(1), ...s(-1).reverse()]) }
-const pineMarks = (x, y, h, k = .2, n = 7, w = 4) => { const o = [], d = h / n; for (let i = 1; i < n; i++) { const t = (i + 1) / n, W = h * k * t ** .8, Y = y - h + h * t; for (let j = -2; j <= 2; j++) if (rnd() < .8) { const a = x + W * .24 * j + rnd(-.05, .05) * W; o.push([['M', a, Y - d * rnd(.62, .8)], ['C', a + j * W * .03, Y - d * .5, a + j * W * .06, Y - d * .4, a + j * W * .08, Y - d * rnd(.2, .34)]]) } } inks(w, o) }
-const pine = (c, x, y, h, k = .2, n = 7, w = 5, trunk = 'B') => { if (trunk) r(trunk, Q(x - h * .032, y - h * .06, h * .064, h * .12), w); r(c, PINE(x, y - h * .03, h, k, n), w); pineMarks(x, y - h * .03, h, k, n, max(3.5, w - 1)) }
 // A feathered leaf along the points: leaflets of their own on both sides of the rib, shorter and flatter towards the tip.
 const LEAFLETS = (t, n = 9, w = 50, a0 = 68, a1 = 26, fat = 1.2) => { const f = pp(t), len = walk(O(f), 20, 0).length * 20, d = len / n, out = [STEM(f, [w * .07, w * .05, 1.5])]; for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const u = (i + (s > 0 ? .3 : .55)) / n * .97, { p, t: v } = along(f, u), a = Math.atan2(v[1], v[0]) * 180 / PI, l = w * (min(1, .6 + u * 2) * (1 - u) ** .6 + .16) * rnd(.93, 1.07); out.push(PET(p[0], p[1], a + s * (a0 + (a1 - a0) * u), 0, l, min(d * fat, l * .62), .46)) } const e = along(f, .97), a = Math.atan2(e.t[1], e.t[0]) * 180 / PI; out.push(PET(e.p[0], e.p[1], a, 0, w * .42, min(d, w * .24), .4)); return out }
 const RIB = t => O(Array.from({ length: 7 }, (_, i) => along(pp(t), i * .155).p))
@@ -67,7 +64,7 @@ const mount = (x, y, w, h, c, c2, snow = 'S', { left = 1, k = 5, cap = .36, lean
 // An old spruce, lopsided: every storey has its own reach on either side, a second row of tips half way up, and boughs that hang in round lobes. b: [height above the foot, reach left, reach right, depth], from below upwards.
 const oldFir = (x, y, b, cs = ['G', 'M'], w = 7) => at('oldfir', x, y, 1, 0, () => b.forEach(([v, l, q, d], i) => { const top = i === b.length - 1, n = l + q > 330 ? 5 : l + q > 220 ? 4 : 3, side = (s, W) => [[s * W * .16, -v - d * 1.1], [s * W * .4, -v - d * .78], corner([s * W * .72, -v - d * .52]), corner([s * W * .56, -v - d * .54]), [s * W * .76, -v - d * .26]]
   const X = Array.from({ length: n + 1 }, (_, j) => q - (l + q) * j / n), low = X.slice(1).flatMap((u, j) => { const m = (u + X[j]) / 2, z = d * .13 * (1 - abs2(m / max(l, q))); return [[m + 6, -v + d * .2 + z], ...(j < n - 1 ? [corner([u, -v - d * .06 + z])] : [])] })
-  r(cs[i % cs.length], B([corner([0, -v - d * (top ? 2.3 : 1.7)]), ...side(1, q), corner([q, -v]), ...low, corner([-l, -v]), ...side(-1, l).reverse()]), w)
+  r(cs[i % cs.length], B([corner([0, -v - d * (top ? 1.85 : 1.7)]), ...side(1, q), corner([q, -v]), ...low, corner([-l, -v]), ...side(-1, l).reverse()]), w)
   inks(4, X.slice(1, -1).map(u => O([[u * .62, -v - d * .52], [u * .78, -v - d * .36], [u * .88, -v - d * .22]]))) }))
 const abs2 = v => v * v
 // Cracks in rock: each starts on the nearest edge of a layer, runs into the layer and forks once; it ends inside. at: [x, y, direction, length, side of the fork].
@@ -137,8 +134,6 @@ const big = (c, c2, x, y, a, l, w, bend = 0, { fat = .4, veins = 5, k = 5, edge 
   if (c2) { r(c2, B([corner(p[0]), ...p.slice(1, -1), corner(p.at(-1)), ...flank(p, w, -1, fat).slice(1, -1).reverse()]), k); ink(s, k) } else ink(O(p.slice(0, -1)), k)
   const o = []; for (const z of [1, -1]) { const f = flank(p, w, z, fat); for (let i = 1; i <= veins; i++) { const u = (i - .35) / (veins + .7), q = along(p, u).p, e = along(f, min(.97, u + .1 + turn)).p; const g = gap / (hypot(e[0] - q[0], e[1] - q[1]) || 1), m = max(.45, (g + end) / 2); if (g + .2 < end) o.push(O([[q[0] + (e[0] - q[0]) * g, q[1] + (e[1] - q[1]) * g], [q[0] + (e[0] - q[0]) * m + (e[1] - q[1]) * .05 * z, q[1] + (e[1] - q[1]) * m - (e[0] - q[0]) * .05 * z], [q[0] + (e[0] - q[0]) * end, q[1] + (e[1] - q[1]) * end]])) } } inks(4, o)
 }
-// Whole leaves on a twig: one area each, with a midrib and side veins that stay clear of the outline and of each other's leaf.
-const sprayW = (t, list, w = 9, k = 5) => { ink(O(t), w); list.forEach(([u, a, l, q, b = 0, c = 'G']) => { const { p } = along(pp(t), u), s = SPINE(p[0], p[1], a, l, b), v = along(s, .5).p, z = along(s, .3).p; bold(() => r(c, LF(p[0], p[1], a, l, q, b), k), 2); inks(4, [O(s.slice(2, 8)), ...[[z, .19], [v, .16]].flatMap(([o, m]) => [-1, 1].map(f => L([o, pol(...o, l * m, a + b * .5 + f * 42)])))]) }) }
 // Rock in planes: one outline, faces cut to it, cracks; pts are taken roughened.
 const crag = (c, t, planes = [], lines = [], { amp = 8, step = 44, w = 6, k = 5, l = 4, b = 0 } = {}) => { const s = P(rough(t, amp, step, true)); b ? bold(() => r(c, s, w), b) : r(c, s, w); within(s, () => { planes.forEach(([q, z]) => r(q, P(rough(z, amp * .7, step, true)), k)); inks(l, lines.map(z => L(rough(z, amp * .5, step * .8)))) }); ink(s, w); return s }
 // A rowing boat from the side and a little above.
@@ -168,13 +163,6 @@ const knollB = (c, x, y, w, h, w5 = 5) => { const t = walk(O([[x - w, y], [x - w
 const ovalB = (c, x, y, a, l, w, b) => { const p = SPINE(x, y, a, l, b, 8), g = [.08, .2, .36, .46, .5, .47, .36, .2], side = z => g.map((v, i) => { const A = p[i], Z = p[i + 1], h = hypot(Z[0] - A[0], Z[1] - A[1]); return [A[0] - (Z[1] - A[1]) / h * v * w * z, A[1] + (Z[0] - A[0]) / h * v * w * z] }).slice(1); r(c, B([corner(p[0]), ...side(1), p[8], ...side(-1).reverse()]), 5); ink(O(p.slice(1, 6)), 4) }
 const twigsB = (at, k, X = 0, Y = 0, f = 1, z = 1) => at.filter(q => !q[7]).map(([x, y, u, v]) => STEM([[u, v], [(u + x) / 2 + (y - v) * .08, (v + y) / 2 - (x - u) * .08], [x, y]].map(([a, b]) => [(a - X) / f / z, (b - Y) / z]), [k * 1.7, k * 1.25, k * .8]))
 const whorlsB = (cs, q, at) => { at.forEach(([x, y, , , a, n = 5, s = 200, off], i) => (off ? gone : f => f())(() => Array.from({ length: n }, (_, j) => [a + (j - (n - 1) / 2) * s / (n - 1) + rnd(-9, 9), Math.abs(j - (n - 1) / 2)]).sort((p, o) => i % 2 ? o[1] - p[1] : p[1] - o[1]).forEach(([g, z], j) => ovalB(cs[(i + j) % cs.length], x + rnd(-5, 5), y + rnd(-5, 5), g, q * rnd(.86, 1.14) * (1 - z * .06), q * rnd(.46, .54), rnd(-22, 22))))) }
-// A redwood's bough: the branch runs through it from trunk to tip, needles swept forward on both sides, longer where they hang.
-const drapeB = (cs, t, w, d) => { const f = pp(t), N = 8, at1 = (u, z) => { const { p, t: v } = along(f, u), h = hypot(v[0], v[1]) * Math.sign(v[0]); return [p[0] - v[1] / h * z, p[1] + v[0] / h * z] }, prof = u => sin(PI * (.2 + .8 * u)) ** .7, s = Math.sign(f.at(-1)[0] - f[0][0])
-  const edge = (k, step, h) => { const w = walk(O(Array.from({ length: N + 1 }, (_, i) => at1(i / N, k * d * prof(i / N)))), step, .16); return [w[0], hem(w, h * s, 2, 1.0 * Math.sign(h) )] }
-  const [a, up] = edge(-.24, 48, 30), [b, dn] = edge(.5, 54, -58), pts0 = [[b[0], b[1]], ...dn.map(q => q.slice(-2))], back = dn.map((q, i) => ['C', q[3], q[4], q[1], q[2], ...pts0[i]]).reverse()
-  bold(() => r(cs[0], [['M', a[0], a[1]], ...up, ['L', ...pts0.at(-1)], ...back, ['Z']], 5), 2)
-  const q = (u, z) => { const p = at1(u, 0), e = at1(min(1, u + .1), z); return O([[p[0], p[1] + Math.sign(z) * 14], [(p[0] + e[0]) / 2 + s * 3, (p[1] + e[1]) / 2 + z * .1], e]) }; inks(4, [.16, .28, .4, .52, .64, .76].flatMap((u, i) => [q(u, d * prof(u) * [.62, .5, .7][i % 3]), ...(i % 2 ? [q(u, -d * .32 * prof(u))] : [])]))
-  bold(() => solid(cs[1], 4, STEM(f, w)), 1) }
 // An ear of wheat on its stalk: the stalk bends in one sweep from the ground into the ear, the grains sit in two rows along the same bend.
 const wheatB = (c, c2, foot, x, y, a, bend, n, k, awn = 1) => { const u = [cos(a * PI / 180), sin(a * PI / 180)], h = 1560 - y, P0 = [foot, 1560], P1 = [foot + (x - foot) * .06, 1560 - h * .5], P2 = [x - u[0] * h * .34, y - u[1] * h * .34]
   const L0 = n * 42 * k, sp = SPINE(x, y, a, L0, bend, 12); at('halm', 0, 0, 1, 0, () => bold(() => r('G', STEM([0, .3, .6, .85, 1].map(t => { const q = 1 - t; return [0, 1].map(i => q ** 3 * P0[i] + 3 * q * q * t * P1[i] + 3 * q * t * t * P2[i] + t ** 3 * [x, y][i]) }), [17, 16, 15, 14, 13]), 5), 2)); ink(O(sp.slice(0, 11)), 8)
@@ -182,11 +170,6 @@ const wheatB = (c, c2, foot, x, y, a, bend, n, k, awn = 1) => { const u = [cos(a
   if (awn) inks(4, [-20, -8, 4, 17].map((z, i) => { const o = g[max(0, n - 1 - (i % 3))][0], q = (105 + (i * 37 % 40)) * k; return O([o, pol(...o, q * .4, ta + z * .8), pol(...o, q * .7, ta + z * 1.1)]) }))
   bold(() => { r(c, LF(tip[0] - u[0] * 24 * k, tip[1] - u[1] * 24 * k, ta, 70 * k, 42 * k, 0, .5), 5); for (let j = n - 1; j >= 0; j--) for (const s of [-1, 1]) { const [p, d, q] = g[j], o = pol(...p, 5 * k, d + 90 * s); r((j + (s > 0)) % 2 ? c : c2, LF(...o, d + s * 34, q, q * .64, s * -26, .5), 5) } }, 3) }
 // ---- landscapesA: closed fronds, wind ripples, mist
-// A fern leaf: every leaflet is drawn for itself, closed, side by side along the midrib, longest in the lower third, dwindling to the tip.
-const fernSA = (c, c2, t, n, w, { a0 = 80, a1 = 50, b = 2, rib = 8, fat = .92 } = {}) => { const f = pp(t), len = walk(O(f), 20, 0).length * 20, o = []; let s = 0; const g = Array.from({ length: n }, (_, i) => 1 - .28 * i / n), all = g.reduce((a, q) => a + q, 0) / .84
-  g.forEach((q, i) => { const u = (s + q * .5) / all, d = len * q / all; s += q; for (const z of [-1, 1]) { const { p, t: v } = along(f, min(.97, u + (z > 0 ? .012 : 0))), l = w * min(1, .76 + u * 1.4) * (1 - u * .62); o.push([p, deg3(v) + z * (a0 + (a1 - a0) * u), l, d * fat, z * -18]) } })
-  const e = along(f, .82), tip = LF(e.p[0], e.p[1], deg3(e.t), len * .2, max(40, w * .3), 0, .42)
-  bold(() => { r(c, tip, 5); o.toReversed().forEach(([p, a, l, q, z], i) => r(i % 4 < 2 ? c2 : c, LF(p[0], p[1], a, l, q, z, .5), 5)) }, b); ink(O(Array.from({ length: 9 }, (_, i) => along(f, i * .108).p)), rib) }
 // Ripples the wind has drawn into sand: broken lines that follow the edge `t` downhill, wider apart the nearer they are.
 const windSA = (t, n, d, dx = 0, w = 4) => { const p = pp(t); for (let j = 1; j <= n; j++) { const h = d * j * (1 + j * .14), at1 = u => { const q = along(p, u).p; return [q[0] + dx * j, q[1] + h + 5 * sin(u * 17 + j * 1.9)] }; let u = rnd(-.02, .1); while (u < .94) { const e = min(1, u + rnd(.24, .44)); inks(w, [O(Array.from({ length: 7 }, (_, i) => at1(max(0, u + (e - u) * i / 6))))]); u = e + rnd(.04, .1) } } }
 // A small maple leaf for the rim of a crown or the ground: outline and midrib, two side veins when there is room.
@@ -195,19 +178,9 @@ const mapleSA = (c, x, y, q, a, flat = 1, k = 2) => at('maple', x, y, [1, flat],
 const massSA = (list, step = 46, h = 24) => list.forEach(([c, x, y, a, b]) => { r(c, PUFF(E(x, y, a, b), step, h, 1, .5), 6); fill(E(x, y, a * .8, b * .74), h * 3.4, 4, (u, v, i) => { const q = h * rnd(1.3, 1.7), g = (u - x) / a * -.3; return EDGE([[u - q, v + q * (.3 + g)], [u, v], [u + q, v + q * (.3 - g)]], q * .7, h * .62, 1, .3) }, h * 1.2) })
 // Leaves that grow out of the edge of a mass, drawn before it: [color, angle on the ellipse, size].
 const rimSA = (x, y, a, b, list) => list.forEach(([c, g, q]) => { const p = [x + (a - 4) * cos(g * PI / 180), y + (b - 4) * sin(g * PI / 180)]; mapleSA(c, p[0], p[1], q, g, 1, 0) })
-// A cushion of lavender: a dome with a soft bristling edge, `q` its half width. edge: only the visible upper line of it.
-const cushSA = (x, y, q, edge) => { const m0 = q < 20 ? 3 : q < 34 ? 4 : q < 54 ? 5 : 6, t = Array.from({ length: m0 + 1 }, (_, i) => { const g = (184 + 172 * i / m0) * PI / 180 , f = 1 + .05 * sin(i * 2.3 + x + y); return [x + q * f * cos(g), y + q * .86 * f * sin(g), -sin(g), cos(g)] }), e = [['M', t[0][0], t[0][1]], ...t.slice(1).flatMap((b, i) => { const p = t[i], m = [(p[0] + b[0]) / 2 - x, (p[1] + b[1]) / 2 - y], s = [x + m[0] * 1.26, y + m[1] * 1.28]; return [['C', p[0] + (p[0] - x) * .12, p[1] + (p[1] - y) * .16, s[0] - (b[0] - p[0]) * .2, s[1] - (b[1] - p[1]) * .2, ...s], ['C', s[0] + (b[0] - p[0]) * .2, s[1] + (b[1] - p[1]) * .2, b[0] + (b[0] - x) * .12, b[1] + (b[1] - y) * .16, b[0], b[1]]] })]
-  return edge ? e : [...e, ['C', x + q * .6, y + q * .24, x - q * .6, y + q * .24, t[0][0], t[0][1]], ['Z']] }
-// A head of lavender: whorls of plump buds up a stem, the lowest loose and small, the widest below the middle, one bud at the tip.
-const budSA = (x, y, a, l, w) => PET(x, y, a, 0, l, w, .58)
-const spikeSA = (x, y, k, a, foot, n, c = 'L', c2 = 'P') => { const b0 = pol(x, y, 70 * k, a + 90); ink(O([pol(x, y, 60 * k, a - 90), [x, y], b0, [foot + (b0[0] - foot) * .36, b0[1] + (1540 - b0[1]) * .5], [foot, 1560]]), 9)
-  at('spike', x, y, k, a, () => { const S = [.66, .86, 1, 1, .96, .9, .84, .78, .72, .68], V = i => i ? -10 - i * 37 : 34, sz = i => S[min(9, round(i * 9 / n))]
-    {
-      for (let i = n - 1; i >= 0; i--) { const q = 66 * sz(i), v = V(i); solid(i % 2 ? c2 : c, 5, ...[-26, 26].map(g => budSA(g * .1, v, g - 90, q * 1.04, q * .48)), ...[-54, 54].map(g => budSA(g * .06, v, g - 90, q * .98, q * .52)), budSA(0, v + 7, -90, q * .84, q * .56), ...(i === n - 1 ? [budSA(0, v - 12, -90, 58, 36)] : [])); inks(4, [L([[0, v - q * .3], [0, v - q * .56]])]) } }
-  }) }
 // ---- landscapesB, second pass: a conifer's bough. The branch flares out of the trunk and arches down; twigs hang from it
 // side by side, each fringed with needles that point to its tip. t: the branch from the trunk to its tip; l: length of the longest twig.
-const twig_sB = (x, y, a, l, w, b, step = 31, h = 21) => { const p = SPINE(x, y, a, l, b, 9), u = walk(O(flank(p, w, -1, .4)), step, .1), v = walk(O(flank(p, w, 1, .4).reverse()), step, .1); return [['M', u[0][0], u[0][1]], ...hem(u, h, 2, .8), ['L', v[0][0], v[0][1]], ...hem(v, h, 2, -.8), ['Z']] }
+const twig_sB = (x, y, a, l, w, b, step = 31, h = 21) => { const p = SPINE(x, y, a, l, b, 9), u = walk(O(flank(p, w, -1, .4)), step, .1), v = walk(O(flank(p, w, 1, .4).reverse()), step, .1); const [e, f] = [p.at(-2), p.at(-1)], z = hypot(f[0] - e[0], f[1] - e[1]), tip = [f[0] + (f[0] - e[0]) / z * h * .7, f[1] + (f[1] - e[1]) / z * h * .7]; return [['M', u[0][0], u[0][1]], ...hem(u.slice(0, -1), h, 2, .8), ['L', ...tip], ['L', v[1][0], v[1][1]], ...hem(v.slice(1), h, 2, -.8), ['Z']] }
 const bough_sB = (cs, bark, t, w, l, n = 5) => { const f = pp(t), s = Math.sign(f.at(-1)[0] - f[0][0]), a = u => 90 - s * (10 + 44 * u), len = u => l * (.7 + .42 * sin(PI * (.12 + u * .8))) * (1 - .3 * u), at1 = u => along(f, u).p
   const row = (c, us, k) => { const L0 = us.map(u => [...at1(u), a(u) + rnd(-3, 3), len(u) * k * rnd(.96, 1.05), s * -12]); const M0 = L0.map(([x, y, g, q, b]) => SPINE(x, y, g, q * .62, b * .62, 9).at(-1)), I = L0.map(([x, y]) => [x, y]); solid(c, 5, ...L0.map(([x, y, g, q, b]) => twig_sB(x, y, g, q, l * .33, b)), P([...I, ...M0.toReversed()])); inks(4, L0.map(([x, y, g, q, b]) => O(SPINE(x, y, g, q * .8, b * .8, 9).slice(1)))) }
   const U = Array.from({ length: n }, (_, i) => (i + .75) / (n + .1)); row(cs[1], U.slice(0, -1).map((u, i) => (u + U[i + 1]) / 2), 1.16); row(cs[0], [...U.slice(0, -1), 1], .74)
@@ -232,11 +205,6 @@ const gone = draw => within(Q(-9000, -9000, 2, 2), draw)
 const but = ([[x, y, w, h], ...more], draw) => within([...Q(-99, -99, 1700, y + 99), ...Q(-99, y + h, 1700, 1700), ...Q(-99, y, x + 99, h), ...Q(x + w, y, 1700, h)], more.length ? () => but(more, draw) : draw)
 // Blades of grass that rise from below the page, given one by one: [x, height, bend, width, color].
 const reeds = list => at('reeds', 0, 0, 1, 0, () => list.forEach(([x, H, b, W, c]) => { bold(() => r(c, BLADE(x, 1550, H, b, W), 5), 2); ink(O([[x + b * .05, 1550 - H * .26], [x + b * .17, 1550 - H * .48], [x + b * .38, 1550 - H * .7]]), 4) }))
-// A redwood's bough as two areas: the branch, and one spray of fringed twigs that hang from it side by side.
-const boughC = (c, bark, t, w, l, n) => { const f = pp(t), s = Math.sign(f.at(-1)[0] - f[0][0]), U = Array.from({ length: n }, (_, i) => (i + .35) / n), L0 = [...U.map(u => [...along(f, u).p, 90 - s * (6 + 40 * u), l * (.74 + .4 * sin(PI * (.1 + u * .8))) * (1 - .3 * u), s * -14]), [...f.at(-1), 90 - s * 62, l * .5, s * 8]]
-  const mid = L0.map(([x, y, g, q, b]) => SPINE(x, y, g, q * .5, b * .5, 9).at(-1))
-  bold(() => solid(c, 5, ...L0.map(([x, y, g, q, b]) => twig_sB(x, y, g, q, l * .42, b, 36, 20)), P([...L0.map(q => [q[0], q[1]]), ...mid.toReversed()])), 1); inks(4, L0.map(([x, y, g, q, b]) => O(SPINE(x, y, g, q * .78, b * .78, 9).slice(2))))
-  bold(() => solid(bark, 5, STEM(f, w)), 1) }
 export default [
 scene('alpine', 'Alpine Meadow', () => {
   bg('K'); pen(4, () => swell('S', [[1060, 180, 60, 44], [1130, 140, 74, 60], [1220, 160, 70, 54], [1300, 184, 60, 40], [1110, 206, 90, 26], [1230, 208, 100, 28]], 4))
@@ -283,67 +251,55 @@ scene('alpine', 'Alpine Meadow', () => {
   trumpetC(1112, 1370, .84, -20, .56, 10); budC(1428, 1350, .84, 12); trumpetC(1290, 1250, 1.02, 3, .54)
   blade('G', 1180, 130, -50); blade('M', 1330, 110, 40); blade('G', 1450, 130, 30)
 }),
-scene('waterfall', 'Hidden Waterfall', () => {
-  bg('K'); pen(5, () => { r('Y', HILL('-20,230 300,190 620,230 900,200 1200,220 1520,190', 74, 60, 0), 5); ['500,240 570,206 640,236', '900,226 950,196 1030,222'].forEach(t => EDGE(t, 46, 24, 0)) })
-  // firs that stand behind the rim: the cliff hides their feet
-  pine('M', 330, 420, 320, .24, 5, 5, null); pine('G', 170, 420, 350, .27, 6, 5, null); pine('M', 40, 420, 300, .25, 5, 5, null); pine('G', 1444, 420, 292, .25, 5, 5, null)
-  // back wall, with the bed of the brook cut into its edge
-  const step2 = { step: 58, amp: 9 }
-  crag('E', [[380, 330], [470, 300], [560, 290], [900, 290], [1010, 292], [1130, 320], [1190, 700], [1200, 1130], [400, 1130], [370, 700]], [['E', [[380, 330], [470, 300], [560, 290], [580, 420], [540, 560], [560, 720], [520, 1100], [360, 1100]]]], [], step2)
-  // ---- the upper fall: one sheet from lip to ledge, parted into long strands
-  const col = (c, L0, R0, w = 5) => r(c, B([corner(L0[0]), ...L0.slice(1, -1), corner(L0.at(-1)), corner(R0.at(-1)), ...R0.slice(1, -1).reverse(), corner(R0[0])]), w)
-  // the brook comes out of the wood, fills the gap between the boulders and bends over the rim in one sweep: the same strands lie flat above and fall below
-  const X = [[618, 600, 588, 580], [676, 664, 650, 640], [722, 716, 708, 700], [790, 790, 790, 792], [838, 844, 850, 856], [896, 908, 920, 926], [940, 958, 972, 984]], Y = [330, 440, 580, 760]
-  const edge = X.map((q, i) => [[780 + (q[0] - 780) * .74, 250 + [4, 0, -3, 2, 4, 0, 2][i]], [780 + (q[0] - 780) * .84, 274], [780 + (q[0] - 780) * .95, 296], ...q.map((x, j) => [x, Y[j] + (j > 2 ? [10, -16, 0, 12, -8, 6, -6][i] : 0)])])
-  X.slice(1).forEach((_, i) => col(['K', 'S', 'M', 'S', 'K', 'S'][i], edge[i], edge[i + 1]))
-  inks(4, ['640,372 628,450 614,560', '652,470 644,560 636,650', '698,330 694,440 684,540', '690,600 684,660 680,700', '750,304 746,410 738,520', '768,400 768,500 766,620', '812,310 816,420 818,540', '826,600 828,660 830,690', '864,334 872,440 878,520', '886,480 894,580 898,660', '912,376 926,450 936,530', '950,520 956,600 962,680'].map(t => O(t)))
-  inks(4, ['690,268 706,262 722,268', '800,272 820,265 842,271', '748,282 762,277 776,282', '880,276 892,271 904,276'].map(t => O(t)))
-  // boulders on both sides hold the brook where it bends over
-  crag('E', [[392, 336], [430, 268], [510, 222], [580, 226], [634, 262], [640, 330], [606, 420], [610, 520], [582, 620], [590, 790], [430, 790], [420, 600], [370, 450]], [['B', [[420, 290], [530, 266], [600, 284], [670, 290], [660, 180], [420, 180]]]], [[[530, 320], [516, 420], [530, 500]], [[500, 560], [510, 640], [494, 690]], [[560, 440], [552, 520]]], { b: 2, step: 50 })
-  crag('E', [[920, 316], [920, 264], [972, 212], [1050, 206], [1110, 262], [1142, 334], [1150, 460], [1140, 600], [1120, 790], [966, 790], [962, 620], [950, 520], [954, 420]], [['B', [[890, 290], [980, 262], [1050, 276], [1150, 280], [1120, 180], [890, 180]]]], [[[1040, 320], [1050, 420], [1034, 500]], [[1050, 560], [1062, 640], [1050, 690]], [[1000, 420], [1006, 510]]], { b: 2, step: 50 })
-  // the step of rock on which the upper fall lands
-  at('step', 0, 0, 1, 0, () => crag('B', [[424, 740], [480, 712], [560, 704], [650, 684], [860, 688], [1000, 704], [1080, 712], [1140, 742], [1150, 800], [1120, 836], [1060, 822], [1000, 850], [900, 830], [700, 840], [560, 828], [520, 850], [450, 824], [410, 800]], [], [], { b: 2, step: 40, amp: 7 }))
-  // ---- the ledge: boulders part the water, it slips between them and fans out below
-  const chute = (c, L0, R0) => col(c, pp(L0), pp(R0))
-  chute('K', '560,730 486,764 436,826 438,960 444,1130', '640,730 616,800 590,900 572,1000 566,1130'); chute('S', '640,730 616,800 590,900 572,1000 566,1130', '700,740 672,800 652,900 640,1000 636,1130')
-  chute('M', '730,730 722,800 716,900 712,1000 710,1130', '792,730 792,800 794,900 796,1000 798,1130'); chute('S', '792,730 792,800 794,900 796,1000 798,1130', '856,730 864,800 872,900 878,1000 882,1130')
-  chute('K', '856,730 864,800 872,900 878,1000 882,1130', '900,740 916,800 938,900 950,1000 956,1130'); chute('S', '900,740 916,800 938,900 950,1000 956,1130', '950,730 976,800 1002,900 1018,1000 1026,1130'); chute('K', '950,730 976,800 1002,900 1018,1000 1026,1130', '1004,730 1044,790 1086,900 1104,1000 1112,1130')
-  inks(4, ['560,800 528,890 506,980', '590,840 560,930 548,1010', '640,830 622,910 610,990', '752,800 748,890 746,960', '770,900 768,970 768,1030', '826,810 832,890 836,970', '852,920 856,980 858,1040', '940,800 962,880 976,960', '986,880 1000,950 1006,1010', '1010,800 1046,890 1066,980'].map(t => O(t)))
-  // rocks stand out of the fall; the water goes round them and closes again below
-  const jut = (t, top, l) => crag('L', t, [['E', top]], l, { b: 2, step: 40, amp: 4, w: 5 })
-  jut([[612, 800], [622, 734], [676, 704], [736, 716], [762, 770], [756, 850], [776, 940], [770, 1030], [784, 1110], [600, 1110], [612, 1010], [600, 920], [620, 860]], [[590, 790], [650, 766], [706, 780], [790, 762], [790, 660], [590, 660]], [[[706, 780], [694, 860], [712, 960], [700, 1060]], [[650, 800], [656, 880]], [[740, 860], [736, 930]], [[640, 950], [650, 1030]]])
-  jut([[926, 1090], [936, 970], [972, 910], [1034, 900], [1070, 950], [1090, 1090]], [[910, 980], [980, 960], [1030, 972], [1100, 950], [1100, 870], [910, 870]], [[[1030, 972], [1022, 1040]]])
-  // the water bursts on the step
-  at('burst', 0, 0, 1, 0, () => swell('M', [[546, 742, 30, 22], [590, 728, 38, 30], [636, 744, 30, 22], [768, 730, 34, 30], [822, 716, 34, 30], [880, 732, 36, 30], [936, 720, 34, 28], [984, 736, 30, 24]], 5))
-  // ---- walls of the gorge: folded faces with ledges, the nearer over the farther
-  crag('E', [[-30, 270], [90, 250], [180, 280], [260, 270], [330, 310], [400, 320], [420, 400], [380, 470], [430, 540], [470, 560], [460, 660], [410, 740], [440, 830], [480, 870], [460, 980], [420, 1120], [-30, 1120]], [['L', [[330, 290], [310, 390], [270, 480], [320, 590], [290, 720], [330, 850], [300, 1130], [560, 1130], [560, 280]]], ['B', [[-30, 440], [120, 460], [260, 480], [380, 470], [440, 540], [300, 570], [130, 550], [-30, 520]]], ['B', [[-30, 760], [160, 740], [290, 730], [420, 740], [450, 830], [300, 850], [130, 830], [-30, 850]]]], [[[60, 320], [80, 420]], [[190, 320], [176, 430]], [[90, 560], [110, 650], [80, 740]], [[220, 570], [240, 650], [210, 730]], [[360, 590], [370, 660], [340, 730]], [[70, 860], [90, 960], [60, 1060]], [[210, 860], [190, 970], [220, 1060]], [[380, 870], [390, 960], [360, 1040]], [[380, 340], [370, 420]]], { b: 4, ...step2 })
-  crag('E', [[1530, 250], [1400, 270], [1300, 250], [1210, 290], [1130, 310], [1110, 400], [1140, 490], [1100, 550], [1110, 650], [1140, 730], [1110, 800], [1130, 900], [1150, 1000], [1140, 1120], [1530, 1120]], [['L', [[1210, 270], [1230, 390], [1200, 500], [1240, 620], [1220, 760], [1260, 900], [1230, 1130], [1000, 1130], [1000, 240]]], ['B', [[1090, 550], [1200, 510], [1340, 530], [1530, 490], [1530, 580], [1350, 610], [1230, 600], [1080, 630]]], ['B', [[1100, 800], [1230, 780], [1370, 800], [1530, 770], [1530, 860], [1380, 890], [1250, 870], [1110, 890]]]], [[[1330, 290], [1310, 390], [1340, 490]], [[1440, 280], [1450, 380]], [[1160, 350], [1166, 440]], [[1290, 630], [1310, 710], [1280, 780]], [[1420, 620], [1400, 700], [1430, 760]], [[1170, 650], [1176, 730]], [[1330, 910], [1310, 1000], [1340, 1070]], [[1450, 900], [1440, 1000]], [[1190, 900], [1200, 1010]]], { b: 4, ...step2 })
+scene('waterfall', 'Hidden Waterfall', () => at('v2', 0, 0, 1, 0, () => {
+  bg('K'); pen(4, () => r('L', land0('-20,240 180,170 400,220 620,150 820,196 1040,140 1280,200 1520,150', 700)))
+  // the wood, and the brook that comes out of it over a meadow to the rim
+  r('G', HILL('-20,300 300,262 620,276 900,276 1200,262 1520,300', 78, 40, 0), 5)
+  r('M', land0('360,350 560,306 760,288 960,306 1120,360', 700), 5)
+  r('U', B('744,290! 782,290! 806,306 782,326 800,346 860,372 890,440! 620,440! 650,376 716,350 728,328 712,308'), 5); inks(4, ['748,306 762,318 752,332', '728,366 760,356 800,364', '700,392 760,382 820,392'].map(t => O(t)))
+  // ---- the upper fall bends over the rim and drops to the ledge; it is one sheet, parted into strands
+  const strand = (c, L0, R0) => r(c, B([corner(L0[0]), ...L0.slice(1, -1), corner(L0.at(-1)), corner(R0.at(-1)), ...R0.slice(1, -1).reverse(), corner(R0[0])]), 5)
+  const sheet = (xs, ys, cs, marks, sag = 0) => { const n = xs.length - 1, y = (i, j) => ys[j] + (j ? 0 : sag * (1 - (2 * i / n - 1) ** 2)); xs.slice(1).forEach((b, i) => strand(cs[i % cs.length], xs[i].map((x, j) => [x, y(i, j)]), b.map((x, j) => [x, y(i + 1, j)]))); inks(4, marks.map(t => O(t))) }
+  sheet([[610, 596, 580, 570], [676, 660, 650, 640], [728, 718, 716, 706], [786, 790, 786, 792], [838, 850, 852, 862], [900, 920, 934, 940]], [398, 500, 660, 860], ['K', 'U', 'K', 'U', 'K'], ['652,430 632,520 626,620', '694,440 686,560 682,650', '700,680 676,760 672,800', '750,430 748,540 752,620', '768,650 764,720 766,790', '812,440 818,540 818,610', '824,680 826,740 824,800', '866,440 880,540 884,640'], 18)
+  // ---- the wall under the ledge, and the lower fall in two arms round a rock
+  crag('E', [[500, 850], [600, 836], [900, 836], [1040, 850], [1060, 1160], [480, 1160]], [], [], { step: 60 })
+  sheet([[570, 540, 516, 510], [620, 600, 584, 578], [668, 664, 656, 650], [712, 716, 716, 716]], [840, 900, 1000, 1150], ['K', 'U', 'K'], ['592,870 566,950 556,1040', '640,880 626,960 620,1040', '690,880 688,960 686,1040'])
+  sheet([[790, 794, 796, 796], [842, 858, 866, 868], [896, 926, 944, 948], [940, 984, 1012, 1020]], [840, 900, 1000, 1150], ['K', 'U', 'K'], ['818,880 828,960 830,1040', '876,880 898,960 904,1040', '926,890 958,960 976,1030'])
+  crag('E', [[706, 1160], [690, 1050], [704, 950], [688, 880], [724, 822], [784, 816], [824, 868], [812, 960], [830, 1050], [820, 1160]], [['S', [[670, 900], [730, 874], [780, 884], [850, 860], [850, 780], [670, 780]]], ['L', [[780, 884], [760, 970], [782, 1060], [768, 1180], [860, 1180], [860, 870]]]], [[[730, 874], [724, 960], [738, 1020]]], { b: 3, step: 44, amp: 6 })
+  // the water bursts on the ledge
+  const foam = (c, t, step, h, marks) => { r(c, PUFF(B(t), step, h, 0), 5); inks(4, marks.map(q => EDGE(q, step * .8, h * .8, 0))) }
+  foam('M', '548,852 590,816 650,806 700,826 680,858 610,874', 40, 17, ['590,846 630,832 664,846']); foam('M', '800,856 806,822 860,800 920,812 966,850 910,872 850,876', 40, 17, ['840,844 880,828 920,846'])
+  // ---- the cliffs: great blocks that lean on one another, no two of one height; moss on every top
+  const block = (c, t, moss, shade, lit, cr, o = {}) => crag(c, t, [...lit.map(q => ['S', q]), ...shade.map(q => ['L', q]), [o.moss || 'G', moss]], cr, { b: 4, step: 56, amp: 8, ...o })
+  oldFir(346, 292, [[0, 80, 84, 66], [58, 66, 70, 58], [110, 48, 46, 52]], ['M', 'G'], 5); oldFir(1186, 254, [[0, 80, 76, 66], [58, 62, 68, 58], [110, 46, 48, 52]], ['G', 'M'], 5)
+  oldFir(150, 330, [[0, 92, 84, 74], [66, 76, 84, 66], [126, 62, 54, 58]], ['G', 'M'], 5); oldFir(1386, 336, [[0, 104, 96, 80], [70, 84, 86, 72], [134, 70, 60, 64], [188, 46, 50, 52]], ['M', 'G'], 5)
+  block('E', [[-30, 330], [60, 300], [170, 316], [270, 286], [390, 300], [470, 350], [560, 350], [644, 388], [630, 470], [600, 540], [608, 640], [584, 720], [596, 800], [560, 880], [540, 1000], [500, 1170], [-30, 1170]], [[-40, 240], [700, 240], [660, 430], [560, 396], [470, 398], [380, 346], [270, 334], [170, 364], [60, 346], [-40, 378]], [[[470, 390], [440, 480], [500, 570], [456, 690], [470, 800], [440, 1180], [700, 1180], [700, 380]]], [[[-40, 340], [130, 340], [180, 440], [140, 560], [200, 700], [180, 1180], [-40, 1180]]], [[[270, 390], [300, 470], [276, 540]], [[60, 420], [80, 500], [60, 560]], [[390, 410], [376, 500]], [[560, 430], [548, 500]], [[530, 640], [548, 700]]])
+  block('E', [[1530, 250], [1400, 262], [1290, 236], [1180, 262], [1080, 330], [980, 336], [866, 386], [884, 470], [914, 560], [902, 660], [926, 740], [914, 820], [960, 880], [986, 1000], [1030, 1170], [1530, 1170]], [[1540, 180], [840, 180], [850, 432], [980, 382], [1084, 378], [1190, 308], [1290, 284], [1400, 310], [1540, 296]], [[[980, 374], [1016, 450], [966, 560], [1030, 660], [1070, 780], [1090, 1180], [800, 1180], [800, 380]]], [[[1290, 260], [1250, 400], [1310, 520], [1270, 660], [1300, 1180], [1540, 1180], [1540, 260]]], [[[1110, 420], [1090, 520], [1120, 610]], [[1180, 360], [1170, 440]], [[930, 440], [940, 520]], [[940, 640], [930, 700]]])
+  block('E', [[-30, 640], [70, 600], [180, 610], [260, 574], [370, 612], [430, 690], [500, 716], [516, 800], [484, 880], [530, 960], [500, 1060], [520, 1170], [-30, 1170]], [[-40, 540], [560, 540], [560, 760], [500, 764], [424, 738], [350, 660], [260, 624], [180, 658], [70, 648], [-40, 690]], [[[424, 730], [380, 800], [420, 900], [370, 1010], [420, 1180], [600, 1180], [600, 700]]], [[[-40, 640], [90, 640], [70, 760], [150, 870], [100, 990], [160, 1180], [-40, 1180]]], [[[230, 690], [260, 780], [236, 860]], [[270, 900], [300, 980], [280, 1040]], [[460, 800], [448, 870]]], { moss: 'M' })
+  block('E', [[1530, 720], [1420, 744], [1320, 700], [1210, 752], [1120, 760], [1040, 846], [1060, 940], [1012, 1020], [1030, 1170], [1530, 1170]], [[1540, 620], [1000, 620], [1010, 890], [1050, 890], [1130, 806], [1216, 800], [1320, 750], [1420, 792], [1540, 768]], [[[1130, 800], [1100, 880], [1140, 960], [1100, 1060], [1130, 1180], [980, 1180], [980, 800]]], [[[1360, 740], [1390, 850], [1340, 960], [1390, 1180], [1540, 1180], [1540, 740]]], [[[1210, 860], [1230, 940], [1204, 1010]], [[1280, 820], [1290, 900]], [[1450, 850], [1440, 930], [1460, 990]], [[1080, 900], [1086, 960]]], { moss: 'M' })
+  // bushes on the ledges hang over the rock
+  at('shrub', 0, 0, 1, 0, () => { for (const [c, t, m] of [['G', '-40,640 40,590 130,584 200,620 210,680 150,720 110,690 60,750 -40,730', ['30,640 70,622 110,642', '110,670 146,656 176,676']], ['G', '1310,716 1350,676 1430,668 1500,690 1540,680 1540,800 1470,790 1430,830 1390,780 1330,770', ['1360,716 1396,700 1430,716', '1440,750 1476,736 1506,752']]]) { bold(() => r(c, PUFF(B(t), 40, 17, 0), 5), 2); inks(4, m.map(q => EDGE(q, 30, 13, 0))) } })
   // ---- the pool
-  r('U', B('-20,1100! 400,1090 760,1096 1140,1090 1520,1100! 1520,1520! -20,1520!'), 6)
-  // mist boils up at the foot and thins out into lens-shaped foam; broken rings run out from it
-  // each stream throws up mounds of foam of its own, the front ones over the back ones
-  const foam = (c, x, y, s = 1) => swell(c, [[-62, 12, 40, 28], [-14, -10, 48, 42], [38, 4, 44, 34], [78, 18, 30, 22]].map(([u, v, a, b]) => [x + u * s, y + v * s, a * Math.abs(s), b * Math.abs(s)]), 5)
-  foam('S', 766, 1098, 1.1); at('foam', 0, 0, 1, 0, () => { for (const q of [['M', 420, 1122, .96], ['M', 622, 1112, 1.12], ['M', 926, 1112, 1.14], ['M', 1118, 1122, .96], ['S', 516, 1158, 1.16], ['S', 1022, 1158, 1.18], ['M', 766, 1166, 1.42]]) foam(...q) })
-  const ring = (y, a, b, parts) => inks(5, parts.map(([u, v]) => O(Array.from({ length: 7 }, (_, i) => { const t = u + (v - u) * i / 6; return [780 + a * t, y + b * (1 - t * t) ** .5 + (i % 2 ? 5 : -5)] }))))
-  ring(1172, 470, 64, [[-.9, -.5], [-.36, .1], [.24, .7]]); ring(1190, 560, 106, [[-.8, -.3], [-.16, .34], [.46, .74]])
-  for (const [x, y, a, h] of [[530, 1222, 74, 15], [1010, 1226, 86, 16], [760, 1262, 110, 17]]) r('M', LENS(x, y, a, h), 4)
-  ripples(P('0,1290 1500,1290 1500,1500 0,1500'), 1300, 1480, 40, 100, 4, 12); gone(() => r('K', LENS(752, 1350, 176, 26), 4)); inks(5, ['596,1344 676,1330 752,1346 830,1332 908,1342', '660,1376 730,1364 800,1378 862,1368'].map(t => O(t)))
-  // ---- growth on the ledges, each by its own measure
-  const moss = (c, t, st = 34, h = 15) => r(c, PUFF(B(t), st, h, 0), 5)
-  moss('G', '-40,424 60,412 160,430 236,464 214,494 150,486 110,530 50,500 -40,516'); inks(4, ['20,450 60,440 100,456', '130,460 166,450 196,470'].map(t => EDGE(t, 26, 12, 0)))
-  for (const [c, x, y, g, l] of [['G', 326, 766, -166, 150], ['M', 366, 764, -12, 130], ['M', 336, 764, -124, 164], ['G', 358, 764, -56, 156]]) { bold(() => r(c, LF(x, y, g, l, 60, 0, .5), 5), 2); ink(L([pol(x, y, l * .3, g), pol(x, y, l * .76, g)]), 4) }
-  at('sprout', 0, 0, 1, 0, () => { bold(() => r('M', LF(346, 768, -90, 178, 60, 0, .5), 5), 2); ink(L([[346, 700], [346, 630]]), 4) })
-  moss('G', '280,764 306,744 346,738 386,744 410,764 380,778 330,776')
-  moss('M', '1270,530 1350,510 1440,508 1540,490 1540,540 1480,546 1460,594 1420,562 1370,556 1336,610 1306,566'); inks(4, ['1320,532 1360,520 1400,534', '1430,524 1470,514 1510,520'].map(t => EDGE(t, 26, 12, 0)))
-  // boulders and great leaves on the near bank
-  crag('E', [[-30, 1230], [90, 1180], [210, 1190], [300, 1250], [360, 1340], [340, 1420], [400, 1540], [-30, 1540]], [['B', [[-30, 1290], [110, 1250], [230, 1290], [370, 1350], [380, 1130], [-30, 1130]]]], [[[110, 1250], [90, 1350]], [[230, 1290], [250, 1390], [220, 1480]]], { b: 4, step: 60 })
-  crag('L', [[1090, 1540], [1120, 1420], [1200, 1330], [1310, 1290], [1420, 1220], [1530, 1210], [1530, 1540]], [['B', [[1100, 1440], [1220, 1400], [1330, 1370], [1440, 1300], [1540, 1290], [1540, 1100], [1100, 1100]]]], [[[1220, 1400], [1240, 1500]], [[1330, 1370], [1310, 1450]], [[1440, 1300], [1460, 1400]]], { b: 4, step: 60 })
-  const F = (c, c2, x, y, a, l, w, b, v = 7) => big(c, c2, x, y, a, l, w, b, { veins: v, k: 6, edge: 4, fat: .44, gap: 16, end: .72 })
-  F('M', 'G', -20, 1500, -78, 420, 150, 40, 7); F('G', 'M', 60, 1560, -34, 430, 150, 26, 7); F('G', 'M', -10, 1540, -56, 470, 150, 36, 8); F('M', 'G', 200, 1590, -22, 380, 130, 20, 6)
-  gone(() => { fernSA('G', 'M', '1580,1390 1490,1220 1370,1110', 6, 150); fernSA('M', 'G', '1600,1470 1420,1300 1170,1240', 10, 170); fernSA('G', 'M', '1580,1640 1370,1500 1070,1460', 10, 164) }); at('nearleaf', 0, 0, 1, 0, () => { F('G', 'M', 1540, 1440, -118, 400, 150, -24); F('M', 'G', 1550, 1520, -146, 430, 150, -26); F('G', 'M', 1560, 1580, -170, 420, 140, -14, 6) })
-  // a bough leans in from the right
-  sprayW('1530,60 1380,90 1230,70 1080,120', [[.2, -140, 140, 66, -16, 'M'], [.36, 120, 160, 74, -20, 'M'], [.46, -120, 140, 66, 20, 'G'], [.6, 70, 150, 72, 22, 'G'], [.72, -150, 138, 74, -14, 'M'], [.84, 100, 140, 66, 20, 'M'], [1, 158, 150, 68, 10, 'G']], 11)
-}),
+  r('U', B('-20,1140! 300,1126 760,1130 1200,1126 1520,1140! 1520,1520! -20,1520!'), 6)
+  // stones, every one of its own build: the upper face in the light, one side in the shade
+  const stoneB = (t, top, side, cr) => crag('E', t, [...side ? [['L', side]] : [], ['S', top]], cr, { b: 3, step: 60, amp: 4 })
+  stoneB([[190, 1200], [196, 1130], [250, 1080], [330, 1074], [396, 1120], [410, 1200], [300, 1214]], [[170, 1146], [262, 1140], [330, 1122], [430, 1150], [430, 1040], [170, 1040]], 0, [[[262, 1140], [256, 1170], [270, 1190]]])
+  stoneB([[1100, 1206], [1092, 1146], [1140, 1100], [1196, 1116], [1256, 1052], [1340, 1062], [1376, 1140], [1386, 1210], [1230, 1224]], [[1070, 1160], [1140, 1142], [1200, 1160], [1270, 1112], [1400, 1140], [1400, 1000], [1070, 1000]], 0, [[[1200, 1160], [1194, 1200]], [[1300, 1124], [1310, 1160], [1296, 1184]]])
+  foam('M', '470,1168 500,1112 570,1092 640,1106 700,1090 770,1112 840,1088 920,1096 990,1086 1050,1124 1066,1170 960,1190 860,1180 760,1196 640,1182 540,1194', 50, 24, ['540,1146 580,1126 624,1146', '800,1140 846,1118 890,1140', '960,1146 1000,1130 1030,1148'])
+  foam('K', '590,1206 640,1166 710,1158 770,1174 840,1158 910,1180 940,1210 860,1230 760,1224 670,1234', 46, 20, ['680,1200 716,1184 754,1200', '810,1202 850,1186 884,1204'])
+  // rings run out from the foot of the fall
+  const ring = (y, a, b, parts) => inks(5, parts.map(([u, v]) => O(Array.from({ length: 7 }, (_, i) => { const t = u + (v - u) * i / 6; return [768 + a * t, y + b * (1 - t * t) ** .5 + (i % 2 ? 4 : -4)] }))))
+  ring(1196, 320, 74, [[-.86, -.3], [-.1, .5], [.66, .92]]); ring(1206, 450, 130, [[-.56, -.3], [-.2, .24]]); inks(5, [lap(700, 1470, 120, 11)])
+  // ---- the near bank: stones and ferns
+  stoneB([[190, 1440], [210, 1340], [290, 1262], [400, 1250], [470, 1310], [516, 1420], [484, 1470], [330, 1506], [200, 1490]], [[160, 1380], [300, 1342], [404, 1356], [540, 1370], [540, 1200], [160, 1200]], [[404, 1356], [390, 1420], [420, 1540], [560, 1540], [560, 1350]], [[[300, 1342], [318, 1390], [306, 1430]]])
+  stoneB([[950, 1400], [980, 1322], [1070, 1260], [1210, 1252], [1330, 1310], [1360, 1450], [1140, 1470], [980, 1454]], [[930, 1376], [1066, 1346], [1190, 1360], [1360, 1340], [1360, 1200], [930, 1200]], 0, [[[1066, 1346], [1076, 1390], [1060, 1424]]])
+  stoneB([[590, 1420], [604, 1366], [664, 1330], [740, 1336], [792, 1380], [800, 1424], [700, 1444]], [[570, 1390], [664, 1378], [736, 1390], [820, 1396], [820, 1300], [570, 1300]], 0, [[[664, 1378], [674, 1408]]])
+  // a broad leaf, halved along its midrib; the veins end before they meet anything
+  const broadleaf = (c, c2, x, y, a, l, w, b) => { const p = SPINE(x, y, a, l, b), s = LF(x, y, a, l, w, b, .44); bold(() => r(c, s, 6), 4); r(c2, B([corner(p[0]), ...p.slice(1, -1), corner(p.at(-1)), ...flank(p, w, -1, .44).slice(1, -1).reverse()]), 6); ink(s, 6)
+    inks(4, [1, -1].flatMap(z => { const f = flank(p, w, z, .44); return [.16, .3, .44, .58, .7].map(u => { const q = along(p, u).p, e = along(f, u + .1).p, m = v => [q[0] + (e[0] - q[0]) * v, q[1] + (e[1] - q[1]) * v]; return O([m(.24), m(.5), m(.74)]) }) })) }
+  broadleaf('G', 'M', -20, 1500, -84, 360, 150, 44); broadleaf('M', 'G', 0, 1540, -44, 420, 160, 34); broadleaf('G', 'M', 60, 1600, -26, 430, 150, 22)
+  broadleaf('M', 'G', 1530, 1480, -96, 290, 140, -40); broadleaf('G', 'M', 1500, 1530, -140, 430, 160, -28); broadleaf('M', 'G', 1420, 1590, -152, 400, 140, -22)
+})),
 scene('dunes', 'Desert Caravan', () => {
   bg('K'); r('Y', E(900, 380, 320), 5); r('S', E(900, 380, 236), 5); r('S', B('-20,210! 120,176 300,206 430,196 340,238 150,246 -20,236!'), 4); r('S', B('1160,130! 1290,96 1400,120 1520,104! 1520,150! 1390,170 1260,156'), 4)
   r('O', B('-20,560! 180,470 340,420! 470,500 700,560 900,500 1100,440 1290,366! 1380,440 1450,470 1520,470! 1520,800! -20,800!'), 4)
@@ -414,8 +370,8 @@ scene('vineyards', 'Rolling Vineyards', () => {
   // the villa on its top, cypresses round it
   const cyp = (x, y, h, c = 'G') => { ink(L([[x, y], [x, y - 30]]), 12); r(c, PUFF(B([[x, y - h], [x + h * .1, y - h * .6], [x + h * .13, y - h * .26], [x + h * .03, y - 14], [x - h * .03, y - 14], [x - h * .13, y - h * .26], [x - h * .1, y - h * .6]]), h * .1, h * .035, 1), 5); inks(4, [[-.03, .36], [.03, .52], [-.02, .68]].map(([a, b]) => O([[x + a * h, y - b * h], [x + a * h * .6, y - (b + .1) * h]]))) }
   at('cyptrunk', 0, 0, 1, 0, () => r('B', Q(908, 612, 36, 48), 5)); { const [x, y, h] = [926, 638, 236]; r('G', PUFF(B([[x, y - h], [x + h * .1, y - h * .6], [x + h * .14, y - h * .26], [x + h * .05, y - 12], [x - h * .05, y - 12], [x - h * .14, y - h * .26], [x - h * .1, y - h * .6]]), h * .1, h * .035, 1), 5); inks(4, [[-.03, .36], [.03, .52], [-.02, .68]].map(([a, b]) => O([[x + a * h, y - b * h], [x + a * h * .6, y - (b + .1) * h]]))) } gone(() => cyp(900, 652, 196, 'M'))
-  bold(() => { r('P', Q(566, 418, 84, 226), 5); r('O', P('548,424 608,372 668,424'), 5) }, 3); r('K', ARCH(588, 440, 40, 56), 5)
-  home('villa', 600, 644, .82, { w: 120, h: 116, d: 170, p: 58, e: 10, o: 20, c: 'P', c2: 'P', roof: 'O', t: 18, contour: 4 }, ({ on }) => { r('B', ARCH(36, -76, 48, 76), 5); for (const u of [.14, .58]) r('K', P([on(u, 42), on(u + .26, 42), on(u + .26, 94), on(u, 94)]), 5) })
+  bold(() => { r('M', Q(566, 418, 84, 226), 5); r('O', P('548,424 608,372 668,424'), 5) }, 3); r('K', ARCH(588, 440, 40, 56), 5)
+  home('villa', 600, 644, .82, { w: 120, h: 116, d: 170, p: 58, e: 10, o: 20, c: 'S', c2: 'P', roof: 'O', t: 18, contour: 4 }, ({ on }) => { r('B', ARCH(36, -76, 48, 76), 5); for (const u of [.14, .58]) r('K', P([on(u, 42), on(u + .26, 42), on(u + .26, 94), on(u, 94)]), 5) })
   inks(4, [.2, .42, .64, .86].map(u => L([[600 + 50 + 150 * u, 644 - 154 - 8 * u], [600 + 50 + 150 * u + 38, 644 - 100 - 8 * u]])))
   // ---- the second hill: rows run across the slope, leaves on wires, a stem under every vine
   const hillC = '-20,900 220,846 480,850 760,900 1040,950 1280,930 1520,880'; r('S', land0(hillC, 1250), 6)
@@ -425,12 +381,12 @@ scene('vineyards', 'Rolling Vineyards', () => {
     inks(4, W.slice(1, -1).filter((_, i) => i % 3 !== 1).map(([x, y], i) => { const q = st * .34, v = y + h * (i % 2 ? .4 : .62); return O([[x - q, v + q * .4], [x - q * .5, v - q * .4], [x, v + q * .2], [x + q * .5, v - q * .4], [x + q, v + q * .4]]) })) })
   // ---- the meadow before us, a cart track that leads down to the vines
   const front = '-20,1200 260,1168 560,1180 860,1212 1160,1214 1520,1166'; r('G', land0(front), 6)
-  r('S', B('800,1203! 872,1213! 850,1280 900,1350 980,1430 1010,1540! 660,1540! 730,1440 770,1360 760,1280'), 5); inks(4, ['818,1262 808,1310 822,1360', '800,1400 776,1450 756,1500', '880,1390 916,1440 930,1500'].map(t => O(t)))
+  r('S', B('-30,1250! 120,1238 330,1232 560,1250 760,1306 920,1400 1000,1540! 560,1540! 620,1440 560,1372 420,1340 200,1330 -30,1336!'), 5); inks(4, ['560,1286 660,1316 740,1370', '700,1400 780,1440 810,1500', '690,1470 700,1500 696,1520'].map(t => O(t)))
   gone(() => tufts(P('60,1220 700,1220 640,1500 60,1500'), 120, 28)); tufts(P('940,1260 1140,1260 1140,1500 1050,1500'), 110, 28)
   // ---- the old vine on its post frames the view: one arm runs along the wire over the whole page
   bold(() => r('O', P('1424,1540 1428,148 1540,140 1540,1540'), 5), 4); inks(4, ['1450,330 1446,440', '1474,420 1478,600', '1448,680 1452,820', '1476,880 1472,1040', '1450,1100 1446,1280', '1474,1330 1476,1420'].map(t => O(t)))
   // leaves and bunches hang on stalks that come out from behind the arm: they are drawn first, so that the arm runs through
-  const lv = [['G', 92, 176, 256, -124, 1, 150, 278], ['M', 250, 184, 172, -40, .66, 214, 278], ['M', 490, 170, 212, -118, 1, 540, 266], ['G', 640, 178, 168, -52, .8, 596, 276], ['M', 1004, 180, 150, -140, .7, 1060, 284], ['M', 1330, 184, 246, -60, 1, 1380, 292], ['M', 96, 366, 224, 104, .92, 150, 278], ['G', 446, 346, 186, 80, 1, 404, 266], ['M', 790, 348, 128, 112, 1, 816, 278], ['G', 1140, 384, 200, 80, .94, 1100, 286]]
+  const lv = [['G', 92, 176, 256, -124, 1, 150, 278], ['M', 250, 184, 172, -40, .66, 214, 278], ['M', 490, 170, 212, -118, 1, 540, 266], ['G', 640, 178, 168, -52, .8, 596, 276], ['M', 1004, 180, 150, -140, .7, 1060, 284], ['M', 1330, 184, 246, -60, 1, 1380, 292], ['M', 96, 366, 224, 104, .92, 150, 278], ['G', 440, 344, 166, 80, 1, 404, 266], ['M', 790, 348, 128, 112, 1, 816, 278], ['G', 1140, 384, 200, 80, .94, 1100, 286]]
   lv.slice(0, -1).forEach(([, x, y, , , , u, v]) => ink(O([[u, v], [(u * .6 + x * .4) + (y < 274 ? -6 : 6), (v + y) / 2], [x, y]]), 10)); for (const [x, y0, x1, y] of [[300, 272, 312, 400], [1048, 274, 1050, 384]]) ink(O([[x, y0], [(x + x1) / 2 + 8, (y0 + y) / 2 - 6], [x1, y - 10]]), 12)
   ink(O('1150,292 1146,250 1136,206'), 10)
   const vineleaf = ([c, x, y, q, a, f]) => { at('leaf', x, y, [f, 1], 0, () => { const o = pol(0, 0, -q * .37, a); bold(() => lobed(c, ...o, q, a, 6, .4), 3) }); ink(L([[x, y], pol(x, y, q * .05, a)]), 10) }
@@ -449,8 +405,13 @@ scene('vineyards', 'Rolling Vineyards', () => {
   at('basket', 350, 1376, 1.04, 0, () => {
     const q = 35, s = B('-176,-84! 176,-84! 152,20 134,76! 0,94 -134,76! -152,20'); inks(5, [O('-230,84 -160,96 -120,104'), O('130,104 180,96 250,82')])
     bold(() => r('B', J(STEM('-172,-84 -150,-250 0,-318 150,-250 172,-84', [13, 13, 13, 13, 13])), 5), 4)
-    bold(() => [[-120, -96], [-60, -110], [0, -116], [62, -108], [122, -96], [-90, -142], [-30, -160], [32, -158], [92, -142], [0, -200]].reverse().forEach(([a, b], i) => r(['U', 'L', 'P'][i % 3], E(a, b, q + i % 3), 5)), 4)
+    // three bunches lie in it, each of one color, with a stalk of its own; the berries of each lie over one another
+    gone(() => each(10, () => r('L', E(0, 0, 9))))
+    const lie = (c, x, y, a, rows, z = 33) => at('lie', x, y, 1, a, () => bold(() => { ink(O('0,-20 3,-50 18,-72'), 13); const g = rows.flatMap((n, j) => Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * z * 1.6 + (j % 2 ? 4 : -3), j * z * 1.34])); g.reverse().forEach(([u, v]) => r(c, E(u, v, z), 5)); inks(4, g.map(([u, v]) => ARC(u, v, z * .54, 195, 255))) }, 3))
+    lie('L', -104, -178, -6, [2, 3, 3]); lie('U', 106, -178, -16, [2, 3, 3])
     bold(() => r('S', s), 7); within(s, () => { each(4, j => each(8, i => { const x = -248 + i * 62 + (j % 2) * 31, end = j === 2 ? (x < -124 || x > 100) : j === 0 && x > 100, x0 = j === 2 && x === -124 ? -200 : x, x1 = j % 2 === 0 && x === 62 ? 200 : x + 62, draw = () => r((i + j) % 2 ? 'S' : 'O', Q(x0, [-84, 8, 52, 98][j], x1 - x0, [92, 44, 46, 40][j]), 5); end ? gone(draw) : draw() })) }); ink(s, 6); bold(() => r('B', B('-190,-96! 0,-78 190,-96! 194,-68 186,-46! 0,-28 -186,-46! -194,-68'), 6), 4)
+    // the third bunch hangs over the rim
+    lie('P', 0, -152, 2, [2, 3, 2, 1], 31)
     bold(() => lobed('G', 130, -90, 120, 40, 5), 3)
   })
 }),
@@ -946,106 +907,66 @@ scene('rockarch', 'Sandstone Arch', () => {
   bold(() => [[-166, 200, 24], [-14, 200, -24], [-146, 250, 16], [-34, 250, -16], [-124, 280, 10], [-56, 270, -12], [-104, 300, 6], [-76, 290, -4], [-138, 170, 30], [-44, 170, -30], [-92, 200, 0]].forEach(([a, l, b], i) => { r(i % 2 ? 'M' : 'G', LF(1300, 1480, a, l, 72, b, .34), 6); ink(O(SPINE(1300, 1480, a, l * .8, b).slice(3)), 4) }), 3)
   inks(6, [[560, 150, 1.1], [670, 200, .9]].map(([x, y, k]) => O([[x - 50 * k, y - 14 * k], [x - 22 * k, y - 26 * k], [x, y], [x + 22 * k, y - 26 * k], [x + 50 * k, y - 14 * k]])))
 }),
-scene('mistypines', 'Misty Pines', () => {
-  bg('K'); r('Y', E(560, 300, 130), 5)
-  pen(4, () => { r('L', land0('-20,470 160,390 330,440 520,350 760,440 1000,380 1230,300 1520,400')); inks(4, ['190,410 240,450 220,490', '530,370 570,430 540,480', '1240,320 1290,380 1270,440'].map(t => O(t))) })
-  // mist: long soft bands that fill the hollows between the ridges from one edge of the page to the other
-  const mist = (t, h, u, marks) => { const p = pp(t), q = pp(u); r('S', [['M', ...p[0]], ...p.slice(1).map(([x, y], i) => { const [a, b] = p[i], w = x - a; return ['C', a + w * .16, b - h, x - w * .22, y - h * 1.1, x, y] }), ['L', ...q.at(-1)], ...O(q.toReversed()).slice(1), ['Z']], 4); inks(4, marks.map(z => O(z))) }
-  r('E', SPIRES('-20,562 200,524 420,560 680,540 900,574 1180,522 1520,560', 52, 84), 4)
-  mist('-60,612 250,606 460,618 690,600 1010,616 1200,604 1530,610', 34, '-30,760 200,760 460,760 760,760 1050,760 1300,760 1530,760', ['470,622 590,612 690,630', '940,640 1060,626 1170,636'])
-  r('L', SPIRES('-20,734 240,750 480,716 760,736 1040,710 1300,736 1520,716', 82, 150), 5)
-  // the lake, its far shore under the mist
-  r('U', land0('-20,850 1520,850'), 5)
-  mist('-40,800 180,790 480,804 640,792 960,806 1150,790 1420,800 1560,796', 40, '-30,872 180,888 420,868 700,892 960,870 1240,890 1530,874', ['470,832 570,820 660,834', '930,824 1030,814 1130,830'])
-  ripples(P('420,910 1130,910 1130,1180 420,1180'), 930, 1190, 40, 90, 4, 16)
-  // a rocky islet with three pines of its own, and what the water gives back of it
-  gone(() => tiers(880, 1010, 280, { n: 2, k: .27, c: 'M', c2: 'G', w: 5 }));
-  // an old pine leans out over the water, its needles in flat cushions
-  at('leaner', 0, 0, 1, 0, () => { bold(() => solid('B', 0, STEM('880,1010 890,930 920,860 956,800', [17, 14, 12, 9]), STEM('904,900 860,850 840,820', [10, 8, 6])), 4); for (const [c, x, y, a, b] of [['M', 838, 806, 62, 36], ['G', 936, 772, 70, 42]]) { r(c, PUFF(E(x, y, a, b), 32, 15, 0), 5); inks(4, [EDGE([[x - a * .5, y + 6], [x, y - 8], [x + a * .5, y + 6]], 26, 11, 0)]) } })
-  tiers(720, 962, 390, { n: 4, k: .24, c: 'G', c2: 'M', w: 5, trunk: .05, foot: .1 })
-  crag('E', [[560, 1040], [590, 1000], [650, 986], [720, 978], [800, 992], [880, 986], [950, 1010], [986, 1040]], [['S', [[540, 1000], [600, 1006], [690, 1012], [780, 1008], [880, 1014], [1000, 1010], [1000, 900], [540, 900]]]], [[[690, 1012], [684, 1036]], [[880, 1014], [890, 1036]]], { step: 40, amp: 5, w: 5, b: 2 })
-  inks(5, [lap(770, 1056, 230, 14), lap(700, 1082, 110, 10), lap(870, 1092, 90, 9)])
-  // the near shore with the great spruces, rooted behind rises of grass
-  tiers(1084, 1235, 690, { n: 7, k: .12, c: 'M', c2: 'G' }); tiers(1416, 1300, 1116, { n: 8, k: .2, c: 'G', c2: 'M', w: 7 })
-  gone(() => tiers(400, 1235, 600, { n: 5, k: .25, c: 'M', c2: 'G' }))
-  // a young spruce between the old ones
-  gone(() => at('snag', 376, 1240, 1, 0, () => { gone(() => r('B', E(0, 0, 9)))
-    for (const [c, y, W, d] of [['M', 0, 118, 112], ['G', -98, 94, 104], ['M', -190, 64, 92]]) { r(c, TIER(0, y, W, d), 6); inks(4, [-.5, -.2, .12, .42].map(a => O([[a * W * .7, y - d * (.62 - Math.abs(a) * .3)], [a * W * .85, y - d * .4], [a * W, y - d * .2]]))) } }))
-  gone(() => oldFir(140, 1262, [[0, 250, 236, 160], [140, 214, 262, 156], [292, 240, 190, 146], [418, 176, 214, 140], [556, 190, 146, 132], [670, 126, 156, 122], [782, 122, 92, 112], [874, 70, 84, 96]]))
-  at('left', 0, 0, 1, 0, () => tiers(126, 1296, 994, { n: 6, k: .25, c: 'G', c2: 'M', w: 7 }))
-  r('G', HILL('-20,1240 200,1216 420,1210 560,1250 740,1290 920,1270 1060,1210 1280,1220 1520,1240', 44, 40, 2, 1530, .1), 6)
-  tufts(P('200,1290 400,1290 400,1390 200,1390'), 110, 34); tufts(P('1230,1290 1330,1290 1330,1350 1230,1350'), 110, 34)
-  // a dead tree stands on the shore, its roots in the grass
-  at('deadtree', 436, 1250, 1, 0, () => { bold(() => solid('E', 0, STEM('0,6 -5,-240 6,-430 0,-560', [27, 21, 16, 12]), P('-12,-540 -14,-622 -4,-584 3,-650 8,-590 17,-618 12,-540'), STEM('4,-380 52,-420 86,-486 96,-560', [14, 12, 9, 3]), STEM('-2,-270 -48,-312 -78,-376 -80,-436', [15, 12, 9, 3]), B('-92,24! -48,-6 -29,-70 28,-70 46,-10 96,22! 52,14 22,30! -8,12 -42,32!')), 4)
-    // twigs, bare and thin
-    inks(7, ['84,-462 108,-474 126,-506', '82,-516 70,-542 68,-574', '-78,-352 -102,-366 -112,-394', '-16,-478 -36,-498 -42,-530'].map(t => O(t)))
-    inks(4, ['-10,-40 -15,-130 -8,-200', '10,-90 10,-190 4,-250', '-5,-280 2,-370 4,-440'].map(t => O(t))) })
-  // a fallen log across the shore, with the toadstools it feeds
-  const capB = (x, y, q, a, c = 'Y') => at('cap', x, y, q, a, () => bold(() => { r('S', B('-27,8! -20,-40 -22,-86! 22,-86! 20,-40 30,8! 0,14')); r(c, B('-78,-74! -56,-122 0,-146 56,-122 78,-74! 0,-58')); at('spots', 0, 0, 1, 0, () => [[-32, -94], [24, -106]].forEach(([u, v]) => r('S', E(u, v, 20, 17), 5))) }, 3))
-  at('log', 806, 1392, 1, -3, () => {
-    bold(() => { r('B', B('150,-56! 168,-100 190,-132! 214,-146 246,-118! 228,-90 226,-54!'), 5); r('B', B('-330,-74! -100,-82 140,-66 370,-66 416,-46 432,-2 418,40 372,62 100,68 -120,76 -330,74!'), 6); r('S', E(-330, 0, 52, 75), 6) }, 5); inks(4, [O('-352,-20 -336,-42 -314,-26 -310,8 -326,38 -350,30'), O('-334,-8 -326,-2 -330,10')])
-    inks(4, ['-250,-46 -120,-54 20,-42', '262,-34 320,-38 380,-34', '-248,-6 -190,-12 -130,-8', '270,2 320,6 384,0', '-250,36 -190,42 -120,36', '262,40 310,38 360,34', '186,-62 200,-96 216,-116'].map(t => O(t)))
-    r('M', B('-210,-79! -140,-102 -60,-104 30,-92 90,-68! 60,-44 40,-60 10,-30 -30,-56 -70,-34 -110,-60 -150,-42 -180,-62'), 5)
-  })
-  capB(800, 1500, .9, -8); capB(960, 1498, 1.05, 6)
-  tufts(P('440,1450 780,1460 780,1500 440,1500'), 110, 32)
-  // fern on the left, its fronds from one root; on the right a high tussock
-  fernSA('Y', 'M', '40,1620 160,1480 330,1396', 6, 124); fernSA('M', 'Y', '30,1620 40,1420 130,1200', 8, 160)
-  tussock('M', 1420, 1520, 1.6, [[-92, 74], [-66, 128], [-26, 156], [16, 170], [62, 128], [100, 84]], 6)
-}),
-scene('lavenderfields', 'Fields of Provence', () => {
-  bg('K'); r('O', E(300, 220, 96), 5); pen(4, () => { swell('S', [[1060, 190, 60, 46], [1130, 150, 74, 60], [1220, 176, 66, 50], [1100, 214, 90, 28], [1230, 216, 90, 28], [1310, 200, 50, 30]], 4) })
-  pen(4, () => { r('L', land0('-10,520 200,440 420,400 620,460 900,410 1200,450 1510,380')); r('M', land0('-10,600 260,540 560,560 900,520 1240,560 1510,520')); inks(4, ['100,520 220,476 320,470', '900,470 1010,450', '1300,470 1420,440'].map(t => O(t))) })
+scene('mistypines', 'Misty Pines', () => { for (const [name, n] of [['conifer', 8], ['oldfir', 2]]) each(n, () => at(name, 0, 0, 1, 0, () => 0)); at('v2', 0, 0, 1, 0, () => {
+  bg('K'); r('Y', E(610, 290, 140), 5)
+  pen(4, () => { r('L', land0('-20,440 150,446 330,404 520,330 760,430 1000,350 1240,280 1520,390')); inks(4, ['530,360 576,420 548,470', '1100,350 1140,400 1120,450'].map(t => O(t))) })
+  // mist lies in the hollows in long rolls; the wood behind sinks into it, the next one stands before it
+  const roll = (t, base, marks) => { const w = pp(t); r('K', [['M', w[0][0], w[0][1]], ...w.slice(1).map(([x, y], i) => { const [a, b] = w[i], d = x - a; return ['C', a + d * .06, b - d * .24, x - d * .3, y - d * .26, x, y] }), ['L', 1540, base], ['L', -40, base], ['Z']], 4); inks(4, marks.map(q => O(q))) }
+  r('M', SPIRES('-20,570 200,540 420,566 680,546 900,574 1180,530 1520,560', 66, 112), 4)
+  roll('-60,590 190,606 420,584 700,606 1010,586 1230,604 1560,590', 900, ['770,612 830,600 880,610'])
+  r('E', SPIRES('-20,760 240,770 480,744 760,760 1040,736 1300,760 1520,744', 96, 176), 5)
+  roll('-60,776 240,792 480,768 640,790 960,772 1190,792 1560,776', 900, ['420,800 520,788 600,802', '1000,812 1080,798 1170,812'])
+  // the lake, smooth in the shelter of the far shore
+  r('U', land0('-20,856 300,850 760,858 1200,850 1520,856'), 5)
+  // ---- the island: it rises out of the water with stones at its foot, and the water gives it back
+  r('L', B('570,1050! 600,1092 670,1108 700,1140 780,1152 850,1146 900,1118 1000,1100 1050,1050!'), 4); inks(4, ['680,1100 750,1092 830,1100', '740,1126 800,1120 850,1126'].map(t => O(t)))
+  r('M', B('552,1046! 590,1010 650,984 730,972 820,976 900,984 980,1006 1066,1046! 1000,1060 800,1066 620,1060'), 5); inks(4, ['640,1012 680,1004 716,1008', '800,1000 850,996 890,1004', '930,1024 960,1022 984,1028'].map(t => O(t)))
+  crag('E', [[540, 1052], [552, 1022], [596, 1008], [636, 1026], [650, 1056], [590, 1066]], [], [], { step: 60, amp: 3, w: 5, b: 2 }); crag('E', [[944, 1060], [960, 1030], [1010, 1012], [1056, 1026], [1084, 1056], [1010, 1070]], [], [[[1010, 1024], [1002, 1044]]], { step: 60, amp: 3, w: 5, b: 2 }); crag('E', [[770, 1072], [790, 1044], [840, 1038], [872, 1070], [820, 1080]], [], [], { step: 60, amp: 3, w: 5, b: 2 })
+  const spruce = (x, y, b, cs, w, tw = 19) => { at('stem', 0, 0, 1, 0, () => r('B', B([corner([x - tw * 1.5, y + 4]), [x - tw, y - 16], corner([x - tw, y - b[0][0] - 60]), corner([x + tw, y - b[0][0] - 60]), [x + tw, y - 16], corner([x + tw * 1.5, y + 4]), [x, y + 10]]), w)); oldFir(x, y, b, cs, w) }
+  spruce(904, 1024, [[62, 78, 86, 76], [110, 74, 66, 70], [170, 54, 58, 62], [222, 40, 40, 50]], ['M', 'G'], 5)
+  spruce(730, 1022, [[66, 112, 100, 104], [140, 96, 104, 98], [226, 84, 74, 90], [302, 62, 66, 78], [368, 44, 42, 62]], ['G', 'M'], 5, 21)
+  inks(5, [lap(620, 1190, 110, 11), lap(960, 1200, 120, 11), lap(790, 1226, 80, 9), lap(500, 1000, 60, 7), lap(1140, 1010, 60, 7), lap(1150, 1130, 70, 8), lap(470, 1110, 70, 8)])
+  // ---- the old spruces on the near shore: every storey hangs its boughs a little differently
+  spruce(1330, 1290, [[40, 250, 262, 160], [184, 262, 220, 164], [330, 206, 240, 156], [468, 206, 180, 148], [598, 150, 176, 138], [716, 140, 128, 126], [824, 92, 108, 112], [916, 66, 62, 96]], ['G', 'M'], 7, 34)
+  spruce(170, 1296, [[40, 240, 254, 158], [180, 214, 230, 156], [318, 222, 190, 148], [448, 158, 186, 138], [566, 150, 132, 126], [674, 96, 112, 112], [764, 64, 66, 94]], ['M', 'G'], 7, 32)
+  r('G', HILL('-20,1236 220,1226 430,1238 600,1272 780,1288 960,1274 1100,1240 1300,1226 1520,1240', 46, 42, 2, 1530, .1), 6)
+  // a fallen log, its end sawn off, with moss and two toadstools
+  at('trunk', 782, 1430, 1, -2, () => {
+    bold(() => { r('B', B('190,-60! 206,-104 226,-140! 252,-154 284,-124! 268,-94 266,-56!')); r('B', B('-330,-80! -100,-88 140,-72 390,-72 440,-48 456,0 440,46 390,66 100,72 -120,80 -330,80!'), 6); r('S', E(-330, 0, 56, 80), 6) }, 5)
+    inks(5, [O('-352,-22 -334,-46 -310,-28 -306,10 -324,42 -352,32'), O('-334,-10 -324,-2 -330,12')]); inks(4, ['-180,30 -80,24 40,32', '180,-30 270,-36 380,-30', '-240,-30 -180,-34 -150,-28', '200,20 290,14 400,18', '224,-70 236,-104 252,-122'].map(t => O(t)))
+    r('M', B('-230,-84! -150,-112 -60,-112 40,-98 110,-74! 76,-46 50,-64 14,-28 -26,-60 -70,-30 -114,-64 -160,-40 -196,-66'), 5) })
+  const cap = (x, y, q, a) => at('toad', x, y, q, a, () => bold(() => { r('S', B('-27,8! -20,-40 -22,-86! 22,-86! 20,-40 30,8! 0,14')); r('Y', B('-84,-74! -60,-128 0,-154 60,-128 84,-74! 0,-56')); at('dots', 0, 0, 1, 0, () => [[-32, -96], [28, -108]].forEach(([u, v]) => r('S', E(u, v, 21, 18), 5))) }, 3))
+  cap(760, 1506, .92, -8); cap(946, 1504, 1.06, 6)
+  // tussocks in the two corners
+  at('reedbed', 0, 0, 1, 0, () => { tussock('M', 130, 1530, 1.5, [[-110, 96], [-70, 150], [-26, 186], [22, 170], [70, 138], [112, 90]], 6); tussock('M', 1450, 1530, 1.4, [[-104, 84], [-62, 150], [-22, 180], [20, 172], [64, 138], [108, 84]], 6) })
+  tufts(P('330,1290 460,1290 460,1380 330,1380'), 100, 30); tufts(P('1060,1290 1180,1290 1180,1330 1060,1330'), 100, 30)
+}) }),
+scene('lavenderfields', 'Fields of Provence', () => at('v2', 0, 0, 1, 0, () => {
+  bg('K'); r('O', E(270, 230, 100), 5); pen(4, () => swell('S', [[1060, 190, 60, 46], [1130, 150, 74, 60], [1220, 176, 66, 50], [1100, 214, 90, 28], [1230, 216, 90, 28], [1310, 200, 50, 30]], 4))
+  pen(4, () => { r('L', land0('-10,500 180,420 380,390 600,450 880,400 1180,440 1510,360')); r('M', land0('-10,590 260,530 560,556 900,516 1240,556 1510,510')); inks(4, ['90,500 210,456 310,450', '1040,460 1130,470 1200,486'].map(t => O(t))) })
   // farmhouse and cypresses
-  const cyp = (x, y, h, c = 'G') => { const s = PUFF(B([[x, y - h], [x + h * .1, y - h * .6], [x + h * .13, y - h * .2], [x + h * .04, y], [x - h * .04, y], [x - h * .13, y - h * .2], [x - h * .1, y - h * .6]]), 34, 12, 1); r(c, s, 5); inks(4, [[-.04, .3], [.03, .5], [-.02, .66], [.05, .22], [-.05, .14]].map(([a, b]) => O([[x + a * h, y - b * h], [x + a * h * .6, y - (b + .1) * h]]))) }
-  cyp(1210, 640, 330); cyp(1310, 646, 270)
-  home('mas', 760, 660, 1, { w: 170, h: 150, d: 290, p: 84, e: 16, o: 24, c: 'S', c2: 'P', roof: 'O', t: 22, contour: 4 }, ({ on }) => {
-    r('L', Q(26, -112, 30, 62), 5); r('L', Q(114, -112, 30, 62), 5); r('K', Q(56, -112, 58, 62), 5); r('L', ARCH(64, -196, 44, 46), 5)
-    r('O', P([on(.4, 0), on(.4, 82), on(.47, 100), on(.55, 100), on(.62, 82), on(.62, 0)]), 5); for (const u of [.1, .74]) { r('K', P([on(u, 52), on(u + .16, 52), on(u + .16, 112), on(u, 112)]), 5) }
-  })
-  inks(4, [.12, .24, .36, .48, .6, .72, .84, .95].map(u => L([[760 + 85 + 290 * u + 16, 660 - 252 - 16 * u + 12], [760 + 85 + 290 * u + 84, 660 - 252 - 16 * u + 98]])))
-  cyp(700, 666, 230); swell('U', [[1230, 640, 40, 30], [1290, 634, 50, 40], [1360, 644, 46, 30]], 5)
-  // the field: every row a chain of round bushes, larger and further apart towards us, their crowns bristling with a few plump spikes
-  r('Y', land0('-10,690 400,660 800,664 1510,676'), 5)
-  // one form for every bush, the same from the front to the horizon, only smaller: rows shrink without a break
-  const abs = Math.abs, rowSA = (vx, bx, c, c2) => { const D = []; let y = 688; while (y < 1720) { const u = (y - 676) / 850, q = (abs(bx - vx) > 700 ? 18 : 12) + 110 * u, x = vx + (bx - vx) * u; if (x > -170 && x < 1670) D.push([x, y + q * .3, q]); y += q * 1.12 / hypot(1, (bx - vx) / 850 * .8) }
-    const far = D.filter(d => d[2] <= 46), near = D.filter(d => d[2] > 46); if (far.length) { solid(c, 4, ...far.map(q => cushSA(...q)), P([...far.map(([x, y, q]) => [x - q * .7, y - q * .4]), ...far.map(([x, y, q]) => [x + q * .7, y + q * .1]).reverse()])); inks(4, far.map(q => cushSA(...q, true))) }
-    near.forEach(([x, y, q], i) => { bold(() => r(i % 2 ? c : c2, cushSA(x, y, q), 5), q > 70 ? 1 : 0); inks(4, (q > 72 ? [[-52, .5], [-18, .62], [14, .4], [42, .62]] : [[-30, .6], [24, .62]]).map(([g, l]) => L([pol(x, y, q * l * .7, g - 90), pol(x, y, q * (l + .1), g - 90)]))) }) }
-  gone(() => { rowSA(1170, 2750, 'P', 'L'); rowSA(470, -470, 'L', 'P'); rowSA(1030, 1970, 'L', 'P'); rowSA(610, 270, 'P', 'L'); rowSA(890, 1230, 'P', 'L'); rowSA(750, 750, 'L', 'P') })
-  // a bush: a green cushion below, out of it the flower heads stand up like the quills of a hedgehog; the next one hides its foot
-  const ears = (x, y, q, k = 1) => Array.from({ length: 7 }, (_, i) => { const d = (i - 3) / 3; return [x + d * q * .66, y - q * .34 * (1 - d * d), -90 + d * 46, q * (.84 - .2 * Math.abs(d)) * k] })
-  const quills = (x, y, q) => J(E(x, y - q * .12, q * .78, q * .5), ...ears(x, y, q).map(([a, b, g, l]) => PET(a, b, g, 0, l, q * .36, .6)))
-  const row5 = (vx, bx) => at('row', 0, 0, 1, 0, () => { const D = []; let y = 690; while (y < 1760) { const u = (y - 676) / 850, q = 15 + 112 * u; D.push([vx + (bx - vx) * u, y + q * .4, q]); y += q * 1.24 }
-    const far = D.filter(d => d[2] < 60), near = D.filter(d => d[2] >= 60); solid('P', 4, ...far.map(q => quills(...q)), P([...far.map(([x, y, q]) => [x - q * .5, y - q * .1]), ...far.map(([x, y, q]) => [x + q * .5, y - q * .1]).reverse()])); inks(4, far.filter(q => q[2] > 24).flatMap(([x, y, q]) => [-.3, 0, .3].map(d => L([[x + d * q, y - q * .2], [x + d * q * 1.2, y - q * .5]]))))
-    near.forEach(([x, y, q]) => { bold(() => { solid('P', 5, quills(x, y, q)); r('G', cushSA(x, y + q * .44, q * .66), 5) }, q > 70 ? 1 : 0); inks(4, ears(x, y, q).map(([a, b, g, l]) => L([pol(a, b, l * .42, g), pol(a, b, l * .78, g)]))) }) })
-  gone(() => row5(750, 750))
-  // a bush of lavender: a round heap with flower spikes all round its top. In a row each stands before the last one and hides its foot, so that a row is one long bristling hedge
-  const vary = i => { const v = sin(i * 12.9898) * 43758.5453; return v - Math.floor(v) }
-  const spikesB = (x, y, q, i) => { const n = q < 44 ? 3 : q < 68 ? 5 : q < 86 ? 7 : 9, lean = 20 * vary(i) - 10; return Array.from({ length: n }, (_, j) => { const d = (j - (n - 1) / 2) / ((n - 1) / 2), g = -90 + d * 66 + lean * (1 - .5 * Math.abs(d)) + 6 * vary(i + j * 7) - 3; return [g, q * (1.08 + .3 * vary(i * 3 + j * 5) - .2 * Math.abs(d))] }).map(([g, l]) => [...pol(x, y - q * .22, l * .3, g), g, l * .84]) }
-  const bushB = (x, y, q, i) => J(E(x, y - q * .3, q * .84, q * .62), ...spikesB(x, y, q, i).map(([u, v, g, l]) => PET(u, v, g, 0, l, q * (q < 44 ? .6 : q < 68 ? .46 : q < 86 ? .34 : .27), .62)))
-  const field = land0('-10,690 400,660 800,664 1510,676')
-  // a round bush that does not rise over the horizon
-  const rim = lines(field)[0].slice(0, 60), edgeAt = x => { const i = rim.findIndex((q, j) => rim[j + 1] && q[0] <= x && rim[j + 1][0] >= x); if (i < 0) return 0; const [a, b] = [rim[i], rim[i + 1]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1) }
-  const low = (x, y, a, b) => P(Array.from({ length: 24 }, (_, i) => pol(0, 0, 1, i * 15)).map(([u, v]) => [x + u * a, max(y + v * b, edgeAt(x + u * a) + 1)]))
-  // the outer rows end behind the flowers in front
-  const ends = { '-6': 150, '-5': 170, '-4': 250, '-3': 250, '-2': 180, 2: 1330, 3: 1390, 4: 1310, 5: 1380, 6: 1385 }
-  const rowB = k => { const D = [], on = y => { const u = (y - 664) / 850; return [750 + k * (62 + 238 * u), 25 + 92 * u] }; let y = 658, i = k * 31 + 400; while (y < 1720) { const [x, q] = on(y); if (k < 0 ? x > (ends[k] ?? 60) : x < (ends[k] ?? 1440)) D.push([x, y + q * .5, q, i++]); y += q * (q < 60 ? .92 : 1.06) }
-    const cut = [54, 50, 47, 42, 47, 52, 42][abs(k)], far = D.filter(d => d[2] < cut), near = D.filter(d => d[2] >= cut), c = k % 2 ? 'L' : 'P'
-    // at the horizon the bushes are too small to be told apart: the hedge is one area with the same crowns drawn into it
-    solid(c, 3, ...far.map(([x, y, q, i]) => q < 40 ? low(x, y - q * .36, q * (.76 - .024 * abs(k)), q * (.6 - .016 * abs(k))) : bushB(x, y, q * .84, i)), ...far.slice(1).map(([x, y, q], j) => { const [u, v, w] = far[j]; return low((x + u) / 2, (y + v) / 2 - (q + w) * .18, q * (.64 - .012 * abs(k)), q * (.5 - .012 * abs(k))) }))
-    inks(4, far.slice(2, -1).filter(d => d[2] > 30).flatMap(([x, y, q]) => [-34, 0, 34].map(g => L([pol(x, y - q * .2, q * .24, g - 90), pol(x, y - q * .2, q * .56, g - 90)]))))
-    near.forEach(([x, y, q, i], j) => { const paint = f => q < 60 ? at('bushlet', 0, 0, 1, 0, f) : f(); paint(() => bold(() => solid(j % 2 ? c : c === 'L' ? 'P' : 'L', 5, bushB(x, y, q, i)), q > 70 ? 1 : 0)); inks(4, spikesB(x, y, q, i).filter((_, n) => q >= 66 || q > 55 && n % 2).map(([u, v, g, l]) => L([pol(u, v, l * (q < 66 ? .5 : .36), g), pol(u, v, l * .76, g)]))) }) }
-  for (const k of [-6, 6, -5, 5, -4, 4, -3, 3, -2, 2, -1, 1, 0]) at('hedge', 0, 0, 1, 0, () => rowB(k))
-  // lavender close to us, every stem with its own lean and height
-  const leafB = (x, h, b, w, c) => { bold(() => r(c, LF(x, 1560, -90 + b * .2, h, w, b, .35), 5), 2) }
-  spikeSA(46, 1210, 1.2, -8, 90, 7, 'L', 'U'); spikeSA(228, 1180, 1.2, 7, 190, 8, 'U', 'L'); spikeSA(130, 1000, 1.34, -3, 146, 9, 'L', 'U')
-  // the foliage they rise from: one dense tuft on each side, a few leaves of it in front
-  const clump = (x, list) => at('clump', 0, 0, 1, 0, () => bold(() => solid('G', 5, ...list.map(([u, h, b]) => LF(x + u, 1570, -90 + b * .3, h, 62, b, .4)), E(x, 1540, 170, 130)), 3))
-  clump(130, [[-120, 330, -20], [-60, 400, -10], [0, 440, 8], [60, 390, 14], [110, 330, 34], [150, 250, 60]])
-  leafB(60, 240, -40, 46, 'M'); leafB(250, 230, 50, 46, 'M'); leafB(160, 300, 14, 50, 'M')
-  spikeSA(1366, 1220, 1.16, -7, 1400, 7, 'U', 'L'); spikeSA(1440, 1010, 1.34, 4, 1430, 9, 'L', 'U'); 
-  clump(1420, [[-140, 270, -56], [-90, 340, -30], [-30, 400, -8], [30, 430, 8], [90, 360, 24]]); leafB(1330, 250, -46, 46, 'M'); leafB(1430, 280, 24, 50, 'M')
-}),
+  const cyp = (x, y, h) => { r('G', PUFF(B([[x, y - h], [x + h * .1, y - h * .6], [x + h * .13, y - h * .2], [x + h * .04, y], [x - h * .04, y], [x - h * .13, y - h * .2], [x - h * .1, y - h * .6]]), 34, 12, 1), 5); inks(4, [[-.04, .3], [.03, .5], [-.02, .66], [.05, .2]].map(([a, b]) => O([[x + a * h, y - b * h], [x + a * h * .6, y - (b + .1) * h]]))) }
+  cyp(1130, 680, 360); cyp(1244, 684, 290); cyp(520, 690, 250)
+  at('farm', 620, 678, 1.06, 0, () => { const on = (u, v) => [180 + 280 * u, -v - 12 * u], roof = P('90,-296 372,-308 500,-166 216,-150')
+    bold(() => { r('P', P([on(0, 0), on(1, 0), on(1, 176), on(0, 190)])); r('S', P('0,0 0,-190 90,-290 180,-190 180,0')); r('O', roof); r('B', P('90,-298 -38,-150 -10,-126 90,-244 190,-126 218,-150')) }, 4)
+    short(roof, () => inks(4, [0, 1, 2, 3, 4, 5].map(i => L([[150 + i * 46, -280 - i * 2], [252 + i * 46, -168 - i * 2]]))), 14)
+    r('M', Q(24, -110, 32, 66), 5); r('M', Q(114, -110, 32, 66), 5); r('K', Q(56, -110, 58, 66), 5); ink(L('85,-110 85,-44'), 4); r('K', E(90, -172, 19, 21), 5)
+    r('B', P([on(.4, 0), on(.4, 84), on(.47, 100), on(.55, 100), on(.62, 84), on(.62, 0)]), 5); for (const u of [.1, .74]) r('K', P([on(u, 48), on(u + .17, 48), on(u + .17, 110), on(u, 110)]), 5) })
+  // ---- the field: rows run from the farm to our feet, bands far away, single bushes near by
+  r('Y', land0('-10,694 400,668 800,664 1510,686'), 5)
+  const row = (k, y) => { const u = (y - 664) / 850; return [750 + k * (70 + 250 * u), y, 20 + 88 * u] }
+  const heads = (n, spread) => Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) / ((n - 1) / 2) * spread, i % 2])
+  // a bush of lavender: slender ears, one above the other bud by bud, fanned out of a cushion of narrow leaves
+  const lavBush = (x, y, q, c) => { const n = q > 90 ? 9 : 7, o = [x, y - q * .1], tilt = rnd(-7, 7), H = heads(n, 49).map(([a, odd]) => [a - 90 + tilt + rnd(-3, 3), q * ((odd ? 1.42 : 1.7) - Math.abs(a) / 60 * .3) * rnd(.96, 1.04)]), z = n > 7 ? 1 : 1.25
+    bold(() => solid(c, 5, B([corner([x - q * .7, y - q * .1]), ...H.map(([a, l]) => pol(...o, l * .82, a)), corner([x + q * .7, y - q * .1])]), ...H.flatMap(([a, l]) => [[.66, .125], [.77, .12], [.88, .1], [.97, .07]].map(([v, w]) => E(...pol(...o, l * v, a), q * .11, q * w * z, a)))), 1)
+    inks(4, H.map(([a, l]) => L([pol(...o, l * .74, a), pol(...o, l * .92, a)]))); inks(4, H.slice(1).map(([a], i) => L([pol(...o, q * .62, (a + H[i][0]) / 2), pol(...o, q * .88, (a + H[i][0]) / 2)])))
+    const t = walk(O([[x - q * .86, y - q * .02], [x - q * .52, y - q * .28], [x, y - q * .38], [x + q * .52, y - q * .28], [x + q * .86, y - q * .02]]), q * .24, .15)
+    bold(() => r('G', [['M', t[0][0], t[0][1]], ...hem(t, q * .34, 2, 0), ['C', x + q * .5, y + q * .2, x - q * .5, y + q * .2, t[0][0], t[0][1]], ['Z']], 5), 1); inks(4, [-.4, 0, .4].map(d => L([[x + d * q, y], [x + d * q * 1.12, y - q * .24]]))) }
+  for (let k = -9; k <= 9; k++) { const c = k % 2 ? 'L' : 'P', t = Array.from({ length: 7 }, (_, i) => row(k, 676 + 478 * (i / 6) ** 1.3)), s = PUFF(P([...t.map(([x, y, q]) => [x - q * .78, y]), ...t.toReversed().map(([x, y, q]) => [x + q * .78, y])]), 36, 10, 0)
+    within(P([[-47.3, 700.7], [200.9, 681.3], [400.7, 670.9], [800.3, 666.7], [1150.1, 673.3], [1547.9, 690.1], [1549.3, 1197.7], [-49.1, 1198.9]]), () => r(c, s, 5))
+    inks(4, [.2, .34, .48, .62, .74].map(u => { const [x, y, q] = row(k, 676 + 440 * u); return J(L([[x - q * .34, y - q * .3], [x - q * .1, y]]), L([[x, y - q * .5], [x, y]]), L([[x + q * .34, y - q * .3], [x + q * .1, y]])) })) }
+  for (const y of [1164, 1328, 1498]) for (const k of [-3, 3, -2, 2, -1, 1, 0]) { const [x, , q] = row(k, y); if (x > -20 && x < 1520) lavBush(x, y, q * 1.07 * rnd(1, 1.08), k % 2 ? 'L' : 'P') }
+})),
 scene('snowvalley', 'Snow Village', () => {
   bg('U'); for (const [x, y, q, m] of [[110, 150, 50, 0], [400, 90, 40, 1], [900, 150, 34, 2], [1370, 110, 50, 1], [560, 220, 28, 2], [1010, 60, 30, 0], [270, 230, 24, 2]]) inks(5, [0, 60, 120].flatMap(a => [L([pol(x, y, q, a + m * 15), pol(x, y, q, a + m * 15 + 180)]), ...(m === 2 ? [] : [a, a + 180].flatMap(b => { b += m * 15; const p = pol(x, y, q * (m ? .5 : .62), b); return [L([p, pol(...p, q * .38, b + 50)]), L([p, pol(...p, q * .38, b - 50)])] }))]))
   mount(1150, 700, 1100, 500, 'L', 'L', 'S', { cap: .5, whole: 1 }); mount(260, 700, 900, 400, 'L', 'L', 'S', { cap: .5, whole: 1 })
@@ -1462,84 +1383,58 @@ scene('stormplain', 'Storm over the Plain', () => {
   wheatB('Y', 'O', 1070, 1112, 1420, -64, 32, 5, 1.08)
   wleaf('G', 130, 250, 62, 78); wleaf('M', 280, 200, 76, 72); wleaf('G', 800, 170, 70, 72); wleaf('M', 1010, 190, 72, 72); wleaf('G', 1330, 190, 50, 74)
 }),
-scene('redwoods', 'Among the Redwoods', () => {
-  bg('Y'); pen(4, () => { r('S', E(760, 420, 230)); r('M', HILL('-10,760 400,720 760,760 1100,720 1510,760', 80, 60, 0)); each(6, i => { const x = [430, 560, 660, 890, 990, 1090][i], w = [30, 22, 18, 20, 26, 22][i]; r('L', P([[x - w * 1.3, 960], [x - w, 780], [x - w * .8, -20], [x + w * .8, -20], [x + w, 780], [x + w * 1.3, 960]]), 4); inks(4, [L([[x - w * .2, 40 + i * 30], [x - w * .1, 330]]), L([[x + w * .2, 400], [x + w * .1, 700 - i * 20]])]) }) })
+scene('redwoods', 'Among the Redwoods', () => at('v2', 0, 0, 1, 0, () => {
+  bg('Y'); pen(4, () => { r('S', E(750, 420, 230)); r('M', HILL('-10,760 400,720 760,760 1100,720 1510,760', 80, 60, 0)); for (const [i, x, w] of [[0, 452, 30], [1, 592, 21], [2, 884, 23], [3, 1040, 30]]) { r('L', P([[x - w * 1.3, 960], [x - w, 780], [x - w * .8, -20], [x + w * .8, -20], [x + w, 780], [x + w * 1.3, 960]]), 4); inks(4, [L([[x - w * .2, 40 + i * 30], [x - w * .1, 330]]), L([[x + w * .2, 420], [x + w * .1, 690 - i * 20]])]) } })
   r('G', HILL('-10,940 400,920 760,900 1100,920 1510,940', 40, 40, 2), 5)
-  // the trail
-  const trail = B('700,930! 800,930! 830,1000 760,1080 800,1180 940,1300 1020,1520! 480,1520! 520,1340 620,1200 620,1080 690,1000'); r('S', trail, 6); gone(() => fill(trail, 74, 4, (x, y) => (x > 640 && x < 900 && y > 1180 && y < 1330) || y > 1360 ? [] : O([[x - 12, y + 2], [x - 4, y - 5], [x + 6, y - 5], [x + 12, y + 1]]), 26))
-  // giants: ridged bark, roots that grip the ground
-  const giant = (x, y, w, roots) => at('giant', x, y, 1, 0, () => {
+  r('S', B('710,925! 790,925! 836,1000 770,1080 800,1180 920,1300 1000,1520! 480,1520! 530,1340 630,1200 630,1080 690,1000'), 6)
+  // ---- boughs: a limb grows out from behind the trunk and arches down; twigs hang from it one beside the other, each thins out to a tip
+  const limb = (t, w, list) => { const f = pp(t), one = ([u, a, l, q, b, c]) => { const { p } = along(f, u); bold(() => r(c, twig_sB(p[0], p[1], a, l, q, b, 27, 19), 5), 1); ink(O(SPINE(p[0], p[1], a, l * .8, b * .8, 9).slice(2)), 4) }; list.slice(1).forEach(one); bold(() => r('B', STEM(f, w), 5), 1); one(list[0]) }
+  const hang = (s, k, c, c2) => [[.95, 90 - s * 56, 236, 74, s * 34, c], [.82, 90 - s * 30, 236, 72, s * 20, c2], [.62, 90 - s * 16, 262, 74, s * 12, c], [.43, 90 - s * 6, 250, 74, s * 6, c2], [.24, 90 + s * 2, 236, 74, 0, c]].map(([u, a, l, q, b, z]) => [u, a, l * k, q * k, b, z])
+  at('limb', 0, 0, 1, 0, () => { limb('330,110 430,64 540,74 640,140', [28, 23, 18, 11], hang(1, .92, 'G', 'M')); limb('1200,210 1104,160 1008,176 926,246', [28, 23, 18, 11], hang(-1, .92, 'M', 'G'))
+    limb('330,560 420,520 500,534 580,590', [25, 21, 17, 11], hang(1, .8, 'M', 'G')); limb('1200,640 1120,600 1040,614 966,668', [25, 21, 17, 11], hang(-1, .8, 'G', 'M')) })
+  // ---- the giants: fluted bark whose furrows differ in length and lean with the trunk into the roots
+  const giant = (x, y, w, furrows, roots) => at('redwood', x, y, 1, 0, () => {
     const s = B([[-w * .94, 0], [-w * .84, -130], [-w * .72, -300], [-w * .62, -700], [-w * .56, -y - 40], [w * .56, -y - 40], [w * .62, -700], [w * .72, -300], [w * .84, -130], [w * .94, 0], [w * .74, 110], [-w * .74, 110]].map((q, i) => [0, 4, 5, 9].includes(i) ? corner(q) : q))
-    // trunk and buttress roots are one body: the roots leave it high up, spread, and sink into the ground side by side
     bold(() => r('O', J(s, ...roots.map(([t, h]) => T(t, h, 0, 1, true))), 0), 7)
-    // two dark furrows that run out in points above the roots
-    const g = (a, b, z) => B([corner([a * w, -y - 60]), [(a - .02) * w, -y * .6], [(a + .02) * w, -z - 260], corner([(a * .8 + b * .8) * w, -z]), [(b - .02) * w, -z - 280], [(b + .03) * w, -y * .56], corner([b * w, -y - 60])]); within(s, () => { r('B', g(-.42, -.2, 250), 5); r('B', g(.06, .3, 330), 5) })
-    const m = []; for (const u of [-.5, -.32, -.1, 0, .18, .4, .5]) for (let v = -y + 20 + rnd(0, 120); v < -240; v += rnd(180, 300)) { const l = rnd(70, 150), k = z => u * w * (z > -260 ? 1 + (z + 260) / 260 * .4 : 1); m.push(O([[k(v), v], [k(v + l / 2) + rnd(-5, 5), v + l / 2], [k(v + l), v + l]])) } inks(4, m)
-    // bark runs down along every root
-    inks(5, roots.flatMap(([t, h, l]) => l.map(z => O(z))))
-  })
-  // boughs arch out from behind the trunks and hang heavy with needles
-  gone(() => {
-  drapeB(['M', 'B'], '320,470 430,470 550,506 660,590', [22, 18, 11, 4], 150); drapeB(['G', 'B'], '320,110 450,104 600,150 720,260', [26, 20, 13, 4], 180)
-  drapeB(['G', 'B'], '1210,610 1110,600 1010,630 910,700', [20, 16, 10, 4], 135); drapeB(['M', 'B'], '1220,230 1100,210 960,250 850,350', [26, 20, 12, 4], 170)
-  drapeB(['G', 'B'], '200,300 110,290 20,320 -70,400', [20, 16, 12, 6], 150); drapeB(['M', 'B'], '1360,330 1440,320 1520,350 1590,420', [20, 16, 12, 6], 150)
-  })
-  // boughs grow out from behind the trunks and arch down; twigs fringed with needles hang from them side by side
-  gone(() => {
-  at('bough', 0, 0, 1, 0, () => {
-    boughC('M', 'B', '330,480 430,460 540,500 640,580', [21, 16, 9, 1.5], 170, 4); boughC('G', 'B', '330,120 450,90 580,120 700,215', [24, 18, 10, 1.5], 190, 5)
-    boughC('G', 'B', '1200,590 1110,570 1010,600 920,680', [20, 15, 9, 1.5], 160, 4); boughC('M', 'B', '1200,220 1090,180 970,210 870,300', [24, 18, 10, 1.5], 190, 4)
-    boughC('G', 'B', '180,280 90,260 0,290 -80,370', [20, 15, 9, 1.5], 170, 3); boughC('M', 'B', '1380,320 1450,300 1530,330 1600,410', [20, 15, 9, 1.5], 170, 3) })
-  })
-  // each bough is a limb that thins out, with sprays of needles that hang over one another on both sides of it
-  const NEEDLES = (x, y, a, l, w, n = 7) => { const c = cos(a * PI / 180), s = sin(a * PI / 180), at1 = (u, v) => [x + u * l * c - v * w * s, y + u * l * s + v * w * c], env = u => sin(PI * (.2 + .7 * u)) ** .8, side = k => Array.from({ length: n }, (_, i) => { const u = i / n; return [at1(u, k * .33 * env(u)), at1(u + 1.3 / n, k * .54 * env(u + .5 / n))] }).flat(); return P([at1(-.02, 0), ...side(1), at1(1.14, 0), ...side(-1).reverse()]) }
-  const bough = (t, ws, list) => { const spray = ([u, turn, l, w, c]) => { const q = along(pp(t), u), a = deg3(q.t) + turn, [x, y] = q.p; r(c, NEEDLES(x, y, a, l, w), 5); inks(4, [L([pol(x, y, l * .2, a), pol(x, y, l * .8, a)])]) }
-    bold(() => { list.slice(0, -2).forEach(spray); r('B', STEM(t, ws), 5); list.slice(-2).forEach(spray) }, 1) }
-  at('bough2', 0, 0, 1, 0, () => {
-    const right = [[.42, -40, 118, 92, 'M'], [.3, 62, 168, 104, 'G'], [.98, 4, 156, 98, 'M'], [.66, 44, 172, 106, 'G']], left = right.map(([u, a, l, w, c]) => [u, -a, l, w, c === 'G' ? 'M' : 'G'])
-    bough('330,130 440,92 550,112 650,180', [27, 22, 17, 10], right); bough('330,480 420,452 510,478 590,540', [25, 21, 16, 10], left.map(([u, a, l, w, c]) => [u, -a, l * .9, w * .95, c]))
-    bough('1200,232 1100,186 990,202 890,270', [27, 22, 17, 10], left); bough('1200,600 1110,566 1020,590 940,650', [25, 21, 16, 10], right.map(([u, a, l, w, c]) => [u, -a, l * .9, w * .95, c]))
-    bough('180,300 90,270 10,290 -80,370', [24, 20, 15, 8], left.slice(1)); bough('1380,340 1450,312 1530,336 1600,410', [24, 20, 15, 8], right.slice(1)) })
-  giant(255, 1290, 230, [
-    ['-130,-200 -210,-80 -300,20 -380,60', [50, 48, 40, 20], ['-170,-190 -230,-80 -310,0']],
-    ['130,-200 190,-80 262,16 372,74', [50, 46, 30, 3], ['168,-190 206,-90 262,-10', '130,-150 174,-50 236,26']],
-    ['-60,-160 -96,-30 -150,60 -190,110', [50, 48, 44, 30], ['-90,-150 -122,-40 -160,40', '-40,-120 -62,-20 -100,60']],
-    ['60,-170 92,-50 130,40 190,96', [50, 48, 42, 22], ['60,-160 84,-50 120,40', '20,-110 40,-10 70,60']]])
-  giant(1270, 1330, 250, [
-    ['-140,-220 -206,-90 -288,10 -400,64', [54, 48, 31, 3], ['-184,-210 -230,-106 -290,-16', '-140,-160 -186,-66 -250,20']],
-    ['150,-210 220,-90 300,0 380,50', [54, 50, 40, 20], ['190,-200 250,-90 320,0']],
-    ['-70,-190 -112,-60 -160,30 -224,84', [54, 50, 42, 20], ['-60,-180 -96,-60 -150,30', '-30,-120 -50,-20 -84,50']],
-    ['60,-170 90,-40 130,60 180,110', [54, 50, 44, 30], ['90,-160 120,-50 160,40', '30,-120 50,-10 80,70']]])
-  // a hiker looks up
-  gone(() => {
-  at('hiker', 745, 1240, 1.18, 0, () => {
-    // he walks away from us: one leg planted, the other knee bent, its boot lifted and showing the sole
-    bold(() => { r('U', B('2,-132! 44,-132! 54,-96 52,-66 40,-40! 14,-46! 18,-72 8,-100'), 4); r('B', B('8,-52! 46,-46! 52,-18 40,4 18,4 6,-18'), 5) }, 5); inks(5, [O('14,-26 30,-22 46,-24')]); inks(4, [O('18,-10 28,-7 40,-10')])
-    bold(() => { r('U', B('-50,-132! 4,-132! 0,-90 -10,-50 -12,-4! -46,-4! -48,-50 -54,-90'), 4); r('B', B('-52,-14! -8,-14! -4,12 -8,24! -60,24! -60,8'), 5); r('Y', LIMB('44,-210 74,-176 92,-186', [18, 16, 14])); r('S', LIMB('-46,-212 -70,-170 -60,-134', [16, 14, 13])); r('Y', B('-52,-226! 0,-240 52,-226! 50,-170 46,-116! 0,-108 -46,-116!')) }, 5)
-    bold(() => { r('S', E(0, -268, 30, 32)); r('G', B('-60,-276! -34,-290 -28,-318 0,-326 28,-318 34,-290 60,-276! 0,-258')) }, 4)
-    bold(() => { r('R', RR(-42, -230, 84, 104, 24)); r('O', RR(-50, -254, 100, 30, 14)) }, 4); r('O', RR(-26, -176, 52, 42, 10), 5); ink(L('97,-262 105,18'), 13); bold(() => solid('S', 4, E(92, -192, 16, 20), LIMB('88,-204 114,-206', [7, 7]), LIMB('88,-191 116,-192', [7, 7]), LIMB('88,-178 113,-178', [7, 7])), 3); inks(4, [L('100,-198 114,-199'), L('100,-185 114,-185')]); inks(4, [L('-24,-222 -24,-184'), L('24,-222 24,-184'), L('-30,-254 -30,-226'), L('30,-254 30,-226')])
-  })
-  })
-  at('walker', 698, 1266, 1.14, 0, () => {
-    // he walks away from us: one leg planted, the other knee bent, its boot lifted and showing the sole
-    bold(() => { r('U', B('2,-192! 54,-192! 62,-136 60,-92 46,-52! 12,-58! 18,-98 8,-140'), 4); r('B', B('6,-66! 52,-60! 58,-26 44,0 18,0 4,-24'), 5) }, 4); inks(5, [O('16,-34 31,-29 47,-32')]); inks(4, [O('20,-16 29,-12 40,-16')])
-    bold(() => { r('U', B('-58,-192! 4,-192! 0,-122 -10,-66 -10,-4! -50,-4! -54,-66 -62,-122'), 4); r('B', B('-56,-16! -4,-16! 0,12 -4,26! -66,26! -66,8'), 5) }, 4)
-    // jacket with both sleeves, hands, neck, hair under the hat
-    at('staff', 0, 0, 1, 0, () => bold(() => r('B', B('142,-350! 158,-357 173,-349! 175,-250 173,-120 176,20! 161,28 145,21! 142,-120 145,-250'), 5), 2))
-    bold(() => { r('S', B('-116,-172! -124,-142 -122,-114 -114,-94 -101,-88 -90,-98 -87,-120! -81,-106 -72,-110 -72,-128 -82,-148 -86,-172!')); r('Y', LIMB('-56,-288 -92,-248 -108,-206 -101,-164', [23, 21, 20, 18])); r('Y', LIMB('52,-288 94,-250 122,-208 144,-208 162,-234', [23, 21, 19, 17, 15])); r('S', B('-22,-386! 22,-386! 26,-308! -26,-308!')); r('Y', B('-72,-300! -34,-322 34,-322 72,-300! 74,-244 64,-172! 0,-162 -64,-172! -74,-244')) }, 4)
-    bold(() => { r('B', B('-36,-403! 36,-403! 38,-379 24,-363 0,-359 -24,-363 -38,-379')); r('O', B('-64,-393! -38,-407 -32,-443 0,-453 32,-443 38,-407 64,-393! 0,-385')) }, 4); inks(4, [O('-30,-413 0,-405 30,-413')])
-    // the pack hangs on his back, the blanket rolled up below it
-    bold(() => { r('R', RR(-42, -306, 84, 116, 20)); r('M', RR(-56, -200, 112, 32, 15)) }, 3); r('O', B('-48,-290! -42,-314 42,-314 48,-290! 42,-278 0,-272 -42,-278'), 5); r('O', RR(-22, -240, 44, 32, 9), 5); inks(4, [L('-30,-194 -30,-176'), L('30,-194 30,-176')])
-    inks(4, [O('-112,-112 -109,-98'), O('-102,-114 -100,-98')])
-    bold(() => solid('S', 4, E(160, -246, 22, 23), LIMB('156,-260 185,-262', [8, 8]), LIMB('156,-246 188,-247', [8, 8]), LIMB('156,-232 184,-231', [8, 8])), 3); inks(4, [L('166,-254 182,-255'), L('166,-239 183,-239')])
-  })
-  // ferns along the trail, every frond bent its own way, and toadstools under them
-  frond('M', '-20,1500 60,1330 50,1180', 10, 84); frond('G', '60,1550 170,1380 330,1300', 11, 92); frond('M', '130,1560 300,1450 470,1420', 11, 84); frond('G', '-20,1560 90,1470 230,1500', 8, 84)
-  frond('M', '1520,1480 1440,1330 1470,1190', 10, 84); frond('G', '1450,1550 1360,1390 1210,1320', 11, 92); frond('M', '1390,1560 1240,1450 1080,1430', 11, 84); frond('G', '1530,1560 1430,1480 1300,1510', 8, 84)
-  // grass closes over the tips of the roots
-  tussock('M', 890, 1412, .62, [[-104, 70], [-62, 130], [-14, 170], [26, 150], [70, 120], [108, 60]], 5); tussock('G', 462, 1410, .66, TUFT, 5); tussock('G', 1024, 1420, .6, TUFT, 5)
-  const cap = (x, y, q, a, w = 1) => at('cap', x, y, [q * w, q], a, () => bold(() => { r('Y', B('-24,0! -18,-40 -22,-90! 22,-90! 18,-40 28,0! 0,8')); r('R', B('-84,-78! -56,-130 0,-152 56,-130 84,-78! 0,-56')); at('spots', 0, 0, 1, 0, () => (q < 1 ? [[-34, -98], [26, -114]] : [[-42, -98], [2, -124], [44, -98]]).forEach(([u, v]) => r('S', E(u, v, 19 / min(q, 1), 17 / min(q, 1)), 5))) }, 3)); cap(540, 1500, .86, -12); cap(652, 1520, 1.12, 4); cap(786, 1509, .86, 10)
-}),
+    // where a line of the bark at the share u of the half width runs at the height v
+    const X = (u, v) => u * w * (v < -700 ? .56 + .06 * (v + y) / (y - 700) : v < -300 ? .62 + .1 * (v + 700) / 400 : v < -130 ? .72 + .12 * (v + 300) / 170 : .84 + .3 * (v + 130) / 130)
+    furrows.forEach(([u, v0, v1, q], i) => { const at1 = (t, z) => { const v = v0 + (v1 - v0) * t; return [X(u, v) + z * q * (1 + .16 * sin(t * 9 + i * 2)) + 7 * sin(t * 7 + i), v] }; r('B', B([corner(at1(0, v0 < -y ? -.5 : 0)), at1(.12, -.42), at1(.4, -.5), at1(.7, -.46), at1(.9, -.24), corner(at1(1, 0)), at1(.9, .28), at1(.66, .5), at1(.36, .46), at1(.12, .44), ...v0 < -y ? [corner(at1(0, .5))] : []]), 5) })
+    // finer lines of the bark between them
+    const clear = (u, v) => furrows.every(([f, a, b, q]) => v < a - 40 || v > b + 40 || Math.abs(X(u, v) - X(f, v)) > q * .5 + 20), m = []
+    for (const u of [-.86, -.66, -.46, -.24, -.02, .2, .44, .66, .86]) for (let v = -y + rnd(20, 120); v < -230; v += rnd(150, 250)) { const l = rnd(80, 150); if (clear(u, v) && clear(u, v + l) && clear(u, v + l / 2)) m.push(O([[X(u, v), v], [X(u, v + l / 2) + rnd(-5, 5), v + l / 2], [X(u, v + l), v + l]])) } inks(4, m)
+    inks(5, roots.flatMap(([, , l]) => l.map(z => O(z)))) })
+  giant(240, 1300, 236, [[-.68, -1400, -560, 38], [-.27, -1130, -250, 44], [.1, -1400, -700, 42], [.18, -620, -120, 42], [.5, -1400, -420, 46], [-.72, -470, -90, 40]], [
+    ['-130,-200 -210,-80 -300,20 -380,60', [50, 48, 40, 20], ['-190,-60 -240,-10 -300,30']],
+    ['130,-200 190,-80 262,16 372,74', [50, 46, 30, 3], ['190,-100 220,-50 270,4']],
+    ['-60,-160 -96,-30 -150,60 -190,110', [50, 48, 44, 30], ['-70,-100 -96,-20 -130,50']],
+    ['60,-170 92,-50 130,40 190,96', [50, 48, 42, 22], ['96,-70 120,0 160,60', '20,-80 36,0 60,60']]])
+  giant(1282, 1330, 250, [[-.6, -1400, -330, 46], [-.18, -960, -540, 42], [.02, -1400, -1020, 44], [.1, -470, -90, 44], [.28, -940, -300, 44], [.62, -1400, -620, 44], [-.72, -260, -40, 40], [.74, -500, -100, 40]], [
+    ['-140,-220 -206,-90 -288,10 -400,64', [54, 48, 31, 3], ['-230,-60 -266,-20 -310,20']],
+    ['150,-210 220,-90 300,0 380,50', [54, 50, 40, 20], ['210,-70 260,-10 310,30']],
+    ['-70,-190 -112,-60 -160,30 -224,84', [54, 50, 42, 20], ['-90,-120 -120,-30 -160,40']],
+    ['60,-170 90,-40 130,60 180,110', [54, 50, 44, 30], ['80,-60 110,10 140,60', '-10,-90 -14,-10 0,60']]])
+  // ---- a hiker walks away from us, one boot lifted, leaning a little into the step
+  at('hiker2', 706, 1262, 1.12, 0, () => {
+    bold(() => { r('U', B('2,-196! 54,-196! 62,-136 60,-92 46,-52! 12,-58! 18,-98 8,-140'), 4); r('B', B('6,-66! 52,-60! 58,-26 44,0 18,0 4,-24'), 5) }, 4); inks(5, [O('16,-34 31,-29 47,-32')]); inks(4, [O('20,-16 29,-12 40,-16')])
+    bold(() => { r('U', B('-58,-196! 4,-196! 0,-122 -10,-66 -10,-4! -50,-4! -54,-66 -62,-122'), 4); r('B', B('-56,-16! -4,-16! 0,12 -4,26! -66,26! -66,8'), 5) }, 4)
+    at('torso', 0, -176, 1, 4, () => at('up', 0, 176, 1, 0, () => {
+      at('pole', 0, 0, 1, 0, () => bold(() => r('B', B('128,-352! 144,-359 159,-351! 162,-250 161,-120 176,16! 161,24 145,17! 131,-120 130,-250'), 5), 2))
+      bold(() => {
+        r('S', B('-118,-176! -126,-146 -124,-118 -116,-98 -103,-92 -92,-102 -89,-124! -83,-110 -74,-114 -74,-132 -84,-152 -88,-176!'))
+        r('Y', B('-52,-318! -84,-300 -112,-250 -124,-206 -122,-168! -84,-168! -82,-204 -70,-236 -58,-262!')); r('Y', B('52,-318! 86,-300 112,-260 128,-232 142,-246! 166,-220! 152,-190 128,-184 102,-204 76,-236 58,-262!'))
+        r('Y', B('-26,-334! -56,-322 -74,-302 -76,-250 -66,-172! 0,-160 66,-172! 76,-250 74,-302 56,-322 26,-334!')) }, 4)
+      // the head sits between the shoulders: collar, hair, hat
+      at('head2', 4, 0, 1, 3, () => bold(() => { r('B', B('-40,-384! 40,-384! 42,-352 30,-328 0,-320 -30,-328 -42,-352')); r('G', B('-68,-370! -40,-386 -34,-424 0,-435 34,-424 40,-386 68,-370! 0,-360')) }, 4)); inks(4, [O('-26,-392 4,-384 34,-392')])
+      // straps over both shoulders and round the sides to the foot of the pack
+      for (const s of [-1, 1]) at('strap', 0, 0, [s, 1], 0, () => { r('M', B('18,-270! 24,-326! 40,-330 58,-318! 50,-270!'), 5) })
+      bold(() => { r('R', B('-42,-276! 42,-276! 48,-240 44,-184! 0,-176 -44,-184! -48,-240'), 5); r('M', RR(-56, -192, 112, 34, 16), 5) }, 3); r('O', B('-46,-262! -40,-288 40,-288 46,-262! 40,-242 0,-234 -40,-242'), 5); r('O', RR(-22, -226, 44, 29, 9), 5); inks(4, [L('-32,-186 -32,-166'), L('32,-186 32,-166'), O('-114,-116 -111,-102'), O('-104,-118 -102,-102')])
+      // the hand closes round the staff
+      bold(() => r('S', B('126,-262! 138,-274 160,-272 172,-262 174,-240 170,-222 152,-216 132,-222!'), 5), 3); inks(4, [L('152,-258 171,-259'), L('152,-245 172,-245'), L('152,-232 169,-232')]) })) })
+  // ---- sword ferns, each frond bent its own way
+  const fern = (c, t, n, w) => { solid(c, 6, ...LEAFLETS(t, n, w, 70, 34, .84), STEM(t, [w * .14, w * .2, w * .16, w * .05])); ink(RIB(t), 4) }
+  at('fern', 0, 0, 1, 0, () => { fern('M', '-10,1540 40,1360 150,1220', 8, 150); fern('G', '40,1590 200,1460 400,1420', 8, 150); fern('G', '1510,1540 1470,1370 1370,1230', 8, 150); fern('M', '1440,1580 1290,1460 1090,1420', 8, 150) })
+  const cap = (x, y, q, a) => at('shroom', x, y, q, a, () => bold(() => { r('Y', B('-24,0! -18,-40 -22,-90! 22,-90! 18,-40 28,0! 0,8')); r('R', B('-84,-78! -56,-130 0,-152 56,-130 84,-78! 0,-56')); at('fleck', 0, 0, 1, 0, () => (q < 1 ? [[-34, -98], [26, -114]] : [[-42, -98], [2, -124], [44, -98]]).forEach(([u, v]) => r('S', E(u, v, 19 / min(q, 1), 17 / min(q, 1)), 5))) }, 3)); cap(596, 1506, .92, -10); cap(858, 1512, .86, 12); cap(726, 1520, 1.12, 5)
+})),
 scene('geysers', 'Geyser Basin', () => {
   bg('K')
   pen(4, () => { r('L', land0('-10,650 200,590 420,640 700,580 1000,630 1260,560 1510,610')); inks(4, ['150,620 220,610 300,640', '1180,610 1270,586 1360,610'].map(t => O(t))) })

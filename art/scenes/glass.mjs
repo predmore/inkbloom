@@ -336,7 +336,7 @@ scene('decofan', 'Deco Sunburst', () => {
 }),
 scene('glassautumn', 'Falling Maple', () => {
   // the wind: long courses that rise to the right
-  field(['KMK', 'MSM', 'SKS', 'KMS'], ['-20,-20 1520,-20', '-20,210 330,320 900,320 1520,170', '-20,830 420,838 940,762 1520,650', '-20,1130 440,1176 720,1162 870,1188 1010,1156 1200,1096 1520,960'], [[[520, 560], [1130, 1160]], [[230, 60], [1230, 1260]], [[150, 200], [1430, 1400]], [[500, 540], [1210, 1230]]])
+  field(['KMK', 'MSM', 'SKS', 'KMS'], ['-20,-20 1520,-20', '-20,210 330,320 900,320 1520,170', '-20,884 160,880 420,838 940,762 1520,650', '-20,1130 440,1176 620,1130 790,1020 980,1052 1130,1056 1240,1030 1520,960'], [[[520, 560], [1060, 1010]], [[266, 50, -32], [1230, 1260]], [[240, 250], [1430, 1400]], [[590, 620], [1240, 1278]]])
   // Half a leaf, from the stalk to its point. A lobe is its turn from upright, its length and its half width, and has the same teeth on both sides of its rib
   const spot = (a, u, v) => { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180); return [u * s + v * c, -u * c + v * s] }, teeth = [[.58, 1], [.66, .56], [.82, .62], [.87, .3]]
   const lobe = (a, l, w) => [...teeth.map(([u, v], i) => [...spot(a, u * l, v * w), i ? 8 : -l * .05]), [...spot(a, l, 0), 8], ...teeth.toReversed().map(([u, v]) => [...spot(a, u * l, -v * w), 8])]
@@ -374,10 +374,10 @@ scene('glassautumn', 'Falling Maple', () => {
   maple(1190, 392, .44, 5, ['G', 'Y', 'O'], '0,-20 -8,60 6,130 40,200', 1, [1, .96], -40)
   maple(300, 428, .43, -33, ['Y', 'O', 'R'], '0,-20 10,90 0,190 -50,280', 1, [.95, 1.03], 40)
   maple(1300, 1412, .45, 20, ['O', 'R', 'Y'], '0,-20 10,80 0,160 -60,330', 1, [1, .9], -60)
-  // winged keys hang in pairs from a twig that passes under the big leaf and comes out on the other side: round seeds at the joint, thin veined wings
+  // winged keys: one pair hangs from a twig that reaches under the big leaf, one is falling; round seeds at the joint, thin veined wings
   const key = (c, seed) => { const w = D('M56 -22 L246 -52 C330 -64 388 -32 376 14 C360 66 270 92 196 66 C140 46 100 28 58 24Z'); r(c, w, IN); short(w, () => { for (const t of ['92,-2 160,4 206,46', '136,-18 220,-6 272,50', '196,-32 290,-18 330,28']) lead(t, 6) }, 14); seed() }
-  bold(() => at('twig', 0, 0, 1, 0, () => r('B', T('-60,1138 120,1172 330,1180 530,1164 720,1160 860,1190 950,1232 1006,1270', [22, 20, 19, 18, 17, 16, 14, 10], 0, 1, false), IN)), 4)
-  for (const t of ['322,1196 338,1224 340,1270', '884,1212 898,1250 896,1300']) ink(O(t), 11)
+  bold(() => at('twig', 0, 0, 1, 0, () => r('B', T('-60,1138 120,1172 330,1180 480,1168 580,1158', [22, 20, 19, 18, 17], 0, 1, false), IN)), 4)
+  ink(O('322,1196 338,1224 340,1270'), 11)
   at('samara', 340, 1280, .68, 0, () => bold(() => { for (const [f, c] of [[-1, 'Y'], [1, 'O']]) at('seed', 0, 0, [f, 1], 0, () => at('wing', 0, 0, 1, 34, () => key(c, () => r('G', E(36, 0, 42, 36), IN)))) }, 5))
   const acorn = (f, c) => at('acorn', 896 + f * 11, 1308, [f * .52, .52], 0, () => at('key', 0, 0, 1, 52, () => bold(() => key(c, () => r('G', E(36, 0, 44, 38), IN)), 5)))
   acorn(1, 'O'); acorn(-1, 'Y')
