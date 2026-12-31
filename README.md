@@ -43,8 +43,9 @@ You need a reMarkable Paper Pro with developer mode, [xovi](https://github.com/a
 Get the files from the [latest release](https://github.com/predmore/inkbloom/releases/latest) and choose **one** of the two ways
 below. In the commands, put the number of the release, such as `1.2.3`, in place of `VERSION`.
 
-> **Updating?** Close InkBloom and back up `/home/root/.config/inkbloom` first. An update from 1.4 keeps people, favorites and
-> colored pictures, except in 26 drawings that were drawn again. From 1.0–1.3 **colored pictures start anew**, because 1.4 drew
+> **Updating?** Close InkBloom and back up `/home/root/.config/inkbloom` first. An update from 1.4 or 1.5 keeps people, favorites and
+> colored pictures. Many drawings were mended since, though: a part that is new or has another color by numbers is blank again, a color
+> can sit on the part beside it, and drawings that were drawn anew start blank. From 1.0–1.3 **colored pictures start anew**, because 1.4 drew
 > every picture again; the people and favorites of 1.3 stay. [More about your files](#your-files).
 
 ### With Vellum
@@ -131,7 +132,7 @@ progress starts at zero. Nothing old is deleted: the saves of 1.3 stay in `profi
 
 ## The drawings
 
-From 24 areas to 220: 100 easy (under 80 areas), 234 medium, 187 intricate (120 and more). Each one is a composition of its own,
+From 29 areas to 220: 97 easy (under 80 areas), 236 medium, 188 intricate (120 and more). Each one is a composition of its own,
 drawn to one [standard](docs/art-standard.md).
 
 [wildlife](preview/sheets/wildlife.png) · [birds](preview/sheets/birds.png) · [ocean life](preview/sheets/ocean.png) · [small wonders](preview/sheets/wonders.png) · [pets](preview/sheets/pets.png) · [flowers](preview/sheets/flowers.png) · [garden corners](preview/sheets/gardens.png) · [landscapes](preview/sheets/landscapes.png) · [coast and harbor](preview/sheets/coast.png) · [around the world](preview/sheets/travel.png) · [architecture](preview/sheets/buildings.png) · [cozy rooms](preview/sheets/interiors.png) · [still life](preview/sheets/stilllife.png) · [kitchen treats](preview/sheets/kitchen.png) · [seasons](preview/sheets/seasons.png) · [night and space](preview/sheets/sky.png) · [storybook](preview/sheets/storybook.png) · [journeys](preview/sheets/journeys.png) · [stained glass](preview/sheets/glass.png) · [patterns](preview/sheets/patterns.png)
@@ -174,7 +175,7 @@ The drawings are built in parallel, and one that has not changed is not built ag
 `art/scenes/*.mjs` holds the drawings, one file for each category, written with the small drawing language of `art/kit.mjs`; the
 24 titles of 1.x are in `art/*.mjs`. [docs/art-standard.md](docs/art-standard.md) says what a page must be like and how to
 get there; `tools/draft.sh wildlife wolf` shows a drawing being worked on in a second, `tools/review.sh OUT wildlife` makes large
-sheets of line art to judge. To add a drawing, write a `scene` with a new id.
+sheets of line art to judge. `tools/areas.py OUT wildlife` shows what each tap fills, and lists what is joined or was left out. To add a drawing, write a `scene` with a new id.
 `tools/build-art.mjs`, with its parts in `tools/art`, turns each into one file in `build/art`, places the numbers, and writes `ui/Catalog.js`, the
 index the app keeps in memory. It cuts areas that lines divide into separate ones (`sky`, `sky~2`, ...), leaves out what
 is hidden or too small to tap, closes hairline gaps between lines, and says repeated outlines only once. Saves refer to the ids of the
