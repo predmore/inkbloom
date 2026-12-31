@@ -442,31 +442,31 @@ scene('spiralstairs', 'Spiral Staircase', () => at('look', 0, 0, 1, 0, () => {
   // a strip along the helix between two lines, each a function of t that gives a radius on the page: smooth curves through a few points
   const strip = (t0, t1, f, g) => { const n = Math.round((t1 - t0) * 24), run = (h, u) => pol(...C, h(u), A0 + 360 * u), k = rose8(n + 1, i => t0 + (t1 - t0) * i / n), back = [...k].reverse().map(u => run(g, u)); return [...O(k.map(u => run(f, u))), ['L', ...back[0]], ...O(back).slice(1), ['Z']] }
   const rail = t => IN / (D(t) - HR), half = t => Math.max(20, 26 / D(t)), foot = t => IN / D(t)
-  // on the first turn balusters stand between the string and the rail; from the newel post at t = 1 on the string lies close under the rail
-  const upper = t => t < 1, edge = t => upper(t) ? foot(t) : rail(t) - half(t), low = t => upper(t) ? Math.min(IN / (D(t) + .085), foot(t) - 27) : edge(t) - Math.max(38, 50 / D(t))
+  // on the first turn balusters stand between the string and the rail; the deeper, the shorter they look, until at the newel post at
+  // t = 1 the string lies close under the rail and stays there
+  const near = t => { const u = Math.min(1, Math.max(0, (t - .4) / .345)); return u ** 1.7 }, mix = (t, a, b) => a + (b - a) * near(t)
+  // the last baluster, at LAST, closes the gap: from there on the string reaches up to the rail
+  const LAST = 10.48 / N, edge = t => t > LAST + 1e-6 ? rail(t) - half(t) : mix(t, foot(t), rail(t) - half(t)), low = t => mix(t, Math.min(IN / (D(t) + .085), foot(t) - 27), rail(t) - half(t) - Math.max(38, 50 / D(t)))
   // the floor far below, with its star
   r('M', E(...C, 384)); at('floor', 0, 0, 1, 0, () => { each(16, i => r(i % 2 ? 'S' : 'G', SEC(...C, 146, 218, i * 22.5, (i + 1) * 22.5), 5)); r('Y', E(...C, 146)); each(8, i => { const p = (q, a) => pol(...C, q, -90 + i * 45 + a); r(i % 2 ? 'R' : 'O', P([C, p(62, -22.5), p(134, 0), p(62, 22.5)]), 5) }); r('Y', E(...C, 30), 5) })
   for (let k = Math.floor((END - 1) / N); k >= 0; k--) {
     const from = k * N, to = Math.min(END, from + N)
     // the steps of this turn, from the lowest up; each lies level and ends in a brown nosing
     for (let i = to - 1; i >= from; i--) { const d = D(i / N), t0 = i / N, t1 = (i + 1) / N, flat = (q0, q1, u0 = t0, u1 = t1) => SEC(...C, q0 / d, q1 / d, A0 + 360 * u0, A0 + 360 * u1)
-      const q0 = i < N ? IN - 20 : (edge(t1) - 12) * d // hidden under the string
+      const q0 = (Math.min(edge(t0), edge(t1)) - 12) * d // hidden under the string
       at('step', 0, 0, 1, 0, () => r(i % 2 ? 'S' : 'O', flat(q0, OUT), 6))
-      if (i < 2 * N) at('nosing', 0, 0, 1, 0, () => r('B', flat(q0, OUT, t1 - .0088 * Math.max(1, d), t1), 5)); else ink(L([pt(IN + 100, t1 - .008, d), pt(735, t1 - .008, d)]), 4) }
+      if (i < 2 * N) at('nosing', 0, 0, 1, 0, () => r('B', flat(q0, OUT, t1 - .0088 * Math.max(1, d), t1), 5)); else if (i < END - 1) ink(L([pt(IN + 100, t1 - .008, d), pt(735, t1 - .008, d)]), 4) }
     const a = from / N, b = to / N
-    at('string', 0, 0, 1, 0, () => r('G', k ? strip(a, b, edge, low) : strip(a, b, foot, t => Math.min(IN / (D(t) + .085), foot(t) - 27)), 9))
+    at('string', 0, 0, 1, 0, () => r('G', k ? strip(a, b, edge, low) : (() => { const run = (h, t0, t1, n) => O(rose8(n + 1, i => { const u = t0 + (t1 - t0) * i / n; return pol(...C, h(u), A0 + 360 * u) })), on = s => s.map(([o, ...v]) => [o === 'M' ? 'L' : o, ...v]); return [...run(edge, 0, LAST, 16), ...on(run(t => rail(t) - half(t), LAST, 1, 8)), ...on(run(low, 1, 0, 24)), ['Z']] })(), 9))
     // balusters on the edge of each step, so that every gap shows one step; on the near steps a second one between them
     for (let i = from * 2; i < to * 2; i++) { if (i % 2 === 0 && i > 27) continue; const t = i % 2 ? ((i >> 1) + 1) / N - .0045 : ((i >> 1) + .48) / N, r0 = edge(t) - 4, r1 = rail(t), A = A0 + 360 * t; if (r1 - half(t) - r0 < 24) continue
       at('spindle', 0, 0, 1, 0, () => { const n = pol(0, 0, i === 31 ? 22 : (i < 6 ? 23 : 19) / Math.min(1, D(t)), A + 90), p = pol(...C, r0, A), q = pol(...C, r1, A); r('M', P([[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]], [q[0] + n[0], q[1] + n[1]], [q[0] - n[0], q[1] - n[1]]]), 5) }) }
     at('rail', 0, 0, 1, 0, () => r('U', strip(a, b, t => rail(t) + half(t), t => rail(t) - half(t)), 11))
     // a newel post with its ball where one flight ends and the next begins, and at the foot of the stair
-    const A = A0 + 360 * b, h = half(b), in0 = k ? low(b) - (b > 2.5 ? 34 : 12) : IN / (D(b) + .085) - 12, put = (q, w) => { const p = pol(...C, q, A), n = pol(0, 0, w, A + 90); return [p[0] + n[0], p[1] + n[1]] }
+    const A = A0 + 360 * b, h = half(b), in0 = low(b) - (b > 2.5 ? 34 : 12), put = (q, w) => { const p = pol(...C, q, A), n = pol(0, 0, w, A + 90); return [p[0] + n[0], p[1] + n[1]] }
     at('post', 0, 0, 1, 0, () => bold(() => r('B', P([put(in0, -h - 4), put(in0, h + 4), put(rail(b), h + 1), put(rail(b), -h - 1)])), 3))
     at('knob', 0, 0, 1, 0, () => bold(() => r('Y', E(...pol(...C, rail(b), A), h + 14)), 3))
   }
-  // a cat sleeps on one of the steps
-  at('sleeper', 1234, 1398, .92, -38, () => { bold(() => { r('S', B('-96,6 -92,-60 -14,-92 62,-66 98,-6 80,50 10,74 -60,60')); r('B', T('88,14 62,56 0,72 -66,58', [23, 23, 22, 18], 0, 1)); r('Y', B('-72,-26! -74,-68! -46,-48 -26,-48! 2,-70! 10,-28 16,0 -2,24 -30,30 -60,22 -76,-2')) }, 3)
-    ink(J(O('-56,-10 -48,-4 -40,-10'), O('-20,-10 -12,-4 -4,-10'), O('-36,10 -30,15 -24,10'), O('20,-46 34,-30 38,-10'), O('46,-38 58,-22 60,-4')), 5) })
 })),
 scene('libraryhall', 'Great Reading Room', () => {
   const c = camera(0, 285, -520, 0, 900, 750, 860), D = 1500, W = 500, H = 640, bay = 300
@@ -623,7 +623,7 @@ scene('rooftops', 'Rooftops and Chimneys', () => {
 }),
 scene('bookshop', 'Corner Bookshop', () => {
   const c = camera(700, 190, -1010, -36, 2020, 800, 1010), q = 95, H = 720
-  bg('K'); pen(4, () => { r('M', billow(1262, 205, .88)) }); pen(5, () => { shrub('G', 1420, 1110, 200, 410, 9); bumps([[1420, 790], [1382, 880], [1456, 930], [1400, 1010]]) })
+  bg('K'); pen(4, () => { r('M', billow(1262, 170, .88)) }); pen(5, () => { shrub('G', 1420, 1110, 200, 410, 9); bumps([[1420, 790], [1382, 880], [1456, 930], [1400, 1010]]) })
   // the street, the pavement that follows both fronts, its curb and its slabs, and a crossing at the corner
   const flat = pts => P(pts.map(([x, z]) => c(x, 0, z)).map(([x, y]) => [Math.max(-600, Math.min(2100, x)), Math.min(1700, y)])), KERB = 230
   r('E', P([[-20, 1098], [1520, 1098], [1520, 1520], [-20, 1520]])); r('S', flat([[-900, 60], [-60, 60], [-60, 1500], [KERB, 1500], [KERB, -KERB], [-900, -KERB]]))
@@ -662,14 +662,15 @@ scene('bookshop', 'Corner Bookshop', () => {
   // and laid on the plane z = Z0, its end looks at us, and the drawbar rests on the ground
   const Z0 = -424, Z1 = -326, q0 = .54, XC = -80, C3 = (a, b, z) => c(XC + a * q0, -b * q0, z), slab3 = list => P(list.map(v => C3(...v))), sheet = z => (a, b) => C3(a, b, z)
   at('cart', 0, 0, 1, 0, () => {
-    at('farwheel', 0, 0, 1, 0, () => bold(() => on(sheet(Z1), () => A('Y', E(118, -46, 48))), 2))
-    // the drawbar comes from the front axle under the cart, with a grip across its end
-    at('shaft', 0, 0, 1, 0, () => bold(() => { const zm = (Z0 + Z1) / 2; r('B', T([C3(130, -52, zm), C3(330, -14, zm)], [15, 15], 0, 1, false)); r('B', T([C3(330, -16, zm - 44), C3(330, -16, zm + 44)], [16, 16], 0, 1)) }, 2))
+    at('farwheel', 0, 0, 1, 0, () => bold(() => on(sheet(Z1), () => A('Y', E(150, -30, 50))), 2))
+
     at('bed', 0, 0, 1, 0, () => bold(() => { r('B', slab3([[-206, -152, Z0], [206, -152, Z0], [206, -152, Z1], [-206, -152, Z1]])); r('S', slab3([[206, -152, Z0], [206, -152, Z1], [190, -64, Z1], [190, -64, Z0]])) }, 3))
     on(sheet(Z0 + 26), () => { bold(() => each(8, i => A(['U', 'Y', 'P', 'G', 'O', 'R', 'U', 'S'][i], [Q(-186, -190, 126, 50), Q(-170, -226, 100, 36), Q(-56, -224, 50, 90), Q(-6, -240, 50, 106), P('50,-222 92,-238 138,-150 96,-136'), Q(110, -186, 84, 50), Q(118, -222, 70, 36), Q(-156, -262, 78, 36)][i])), 2)
       I(J(L('-164,-180 -164,-162'), L('-82,-180 -82,-162'), L('-44,-204 -18,-204'), L('6,-220 32,-220'), L('6,-204 32,-204'), L('68,-212 90,-221'), L('172,-178 172,-160')), 4) })
     // the end board stands in front of what lies in the cart
     at('endboard', 0, 0, 1, 0, () => bold(() => r('S', slab3([[206, -152, Z0], [206, -152, Z1], [190, -64, Z1], [190, -64, Z0]])), 3))
+    // the parked cart has its drawbar folded up: it is hinged low on the middle of the end board and leans out, with the grip across its top
+    at('shaft', 0, 0, 1, 0, () => bold(() => { const zm = (Z0 + Z1) / 2, [x, y] = C3(196, -98, zm); r('B', T([[x + 3, y - 14], C3(246, -206, zm)], [17, 17], 0, 1, false)); r('B', T([C3(246, -206, zm - 38), C3(246, -206, zm + 38)], [18, 18], 0, 1)); r('B', RR(x - 28, y - 22, 56, 46, 10)) }, 2))
     on(sheet(Z0), () => { bold(() => A('O', P('-206,-152 206,-152 190,-64 -190,-64')), 3); I(L('-168,-110 168,-110'), 5) })
     at('wheel', 0, 0, 1, 0, () => on(sheet(Z0 - 8), () => { bold(() => { for (const x of [-118, 118]) A('Y', E(x, -44, 53)) }, 3); I(J(...[-118, 118].flatMap(x => rose8(4, i => L([pol(x, -46, 5, i * 90 + 30), pol(x, -46, 30, i * 90 + 30)])))), 6); for (const x of [-118, 118]) I(E(x, -46, 9), 2, true) })) })
   // a board on the pavement, an open book painted on it

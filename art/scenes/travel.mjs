@@ -692,12 +692,13 @@ scene('goldengate', 'Bridge in the Fog', () => {
   // drifting fog: long low bumps above, a calm swell below
   const bank = (t, low, step = 190, l = 24, w = 5, c = 'L') => { const q = FOG(t, low, step, l); area(c, q, w) }
   bank('1010,150 1200,126 1380,140 1530,120', '1530,200 1380,190 1200,206 1060,196 1000,176 1010,150', 170, 26); bank('-30,150 60,140 150,162', '150,162 166,184 130,206 60,196 -30,210', 90, 20)
-  pen(5, () => { r('G', B('-20,520! 60,516 160,510 280,500 420,440 560,372 700,410 860,396 1000,420 1160,366 1290,390 1420,330 1520,350! 1520,560! -20,560!')) })
+  pen(5, () => { r('L', B('-20,520! 60,516 160,510 280,500 420,440 560,372 700,410 860,396 1000,420 1160,366 1290,390 1420,330 1520,350! 1520,560! -20,560!')) })
   r('U', Q(-10, 520, 1520, 990), 5)
   // the cable on the other side: a band like the near one, left of the tower; beyond it is lost in the fog
   at('farcable', 0, 0, 1, 0, () => r('Y', T(Array.from({ length: 7 }, (_, i) => { const y = -11 + 11.6 * i / 6; return V(-3.9, y, 8 + (top - 8) * ((Math.min(y, 0) + 30) / 30) ** 1.3) }), [16, 13], 0, 1, false), 5))
-  bank('470,330 600,340 740,392 900,440 1080,462 1260,470 1530,440', '1530,650 1390,690 1000,780 560,880 470,880 470,330', 170, 26)
-  at('mist', 0, 0, 1, 0, () => bank('-30,500 60,456 160,398 230,392 300,430 420,436', '420,930 200,960 -30,1020 -30,500', 130, 22))
+  // the hill behind the bridge: one smooth ridge that falls to the right
+  area('G', B('470,330! 560,336 690,384 830,440 990,456 1160,450 1340,440 1530,440! 1530,700! 1000,800! 470,900!'), 5)
+  at('mist', 0, 0, 1, 0, () => area('G', B('-30,488! 70,474 180,436 300,384 420,340! 420,930! -30,1030!'), 5))
   // the main cable on the other side sags behind the road between the two towers: the same band, hung by its own hangers on the far edge
   const FARC = Array.from({ length: 9 }, (_, i) => { const y = 46 * i / 8; return V(-3.9, y, 8.8 + (top - 8.8) * ((y - 23) / 23) ** 2) })
   // a tower: box legs in steps, struts between them; `low` stands under the road, `high` above it
@@ -706,7 +707,7 @@ scene('goldengate', 'Bridge in the Fog', () => {
   const flute = (cx, y0, w) => steps.forEach(([z0, z1, a, b]) => { for (const u of [-.33, .33]) ink(L([V(cx + a, y0 + u * b, z0 + .6), V(cx + a, y0 + u * b, z1 - .7)]), w) })
   const face = (y0, p) => P(p.map(([x, y, z]) => V(x, y0 + y, z))), strut = (y0, z0, z1, a, b, w) => { area('O', face(y0, [[-C + a, -b, z0], [C - a, -b, z0], [C - a, -b, z1], [-C + a, -b, z1]]), w) }
   const under = (y0, w) => { leg(-C, y0, .8, 7, 1.2, 1, w); strut(y0, 2.3, 3.7, 1.2, 1, w) }
-  const high = (y0, cx, w) => { for (const [z0, z1, a, b] of steps) leg(cx, y0, z0, z1, a, b, w) }, struts = (y0, w) => { for (const [z0, z1, a, b] of [[10.8, 12.4, 1.15, .95], [15.6, 17, 1.02, .84], [20, 21.4, .9, .72]]) strut(y0, z0, z1, a, b, w) }
+  const high = (y0, cx, w) => { for (const [z0, z1, a, b] of steps) leg(cx, y0, cx < 0 && z0 === 7 ? 5.8 : z0, z1, a, b, w) }, struts = (y0, w) => { for (const [z0, z1, a, b] of [[10.8, 12.4, 1.15, .95], [15.6, 17, 1.02, .84], [20, 21.4, .9, .72]]) strut(y0, z0, z1, a, b, w) }
   // the tower on the other side: a plain post for each leg
   const post = (cx, w, f = 1.1) => area('R', P([[-1, -1, .8], [1, -1, .8], [1, 1, .8], [.8, .8, top], [.8, -.8, top], [-.8, -.8, top]].map(([x, y, z]) => V(cx + x * f, LEN + y, z))), w)
   const main = y => 8.4 + (top - 8.4) * ((y - LEN / 2) / (LEN / 2)) ** 2, side = y => 8 + (top - 8) * ((y + 30) / 30) ** 1.3, curve = (x, f, a, b, w) => ink(L(Array.from({ length: 41 }, (_, i) => { const y = a + (b - a) * i / 40; return V(x, y, f(y)) })), w)
@@ -720,23 +721,26 @@ scene('goldengate', 'Bridge in the Fog', () => {
   // the hangers are upright: those of the near cable end on the near parapet, those of the far one on the far edge of the road
   const roadY = (x, u = -IN, z = 7) => { let [p, q] = [-26, LEN]; for (let i = 0; i < 30; i++) { const m = (p + q) / 2; if (V(u, m, z)[0] < x) p = m; else q = m } return V(u, p, z)[1] }
   const farY = x => { const i = FARC.findIndex((p, k) => k && p[0] >= x), [a, b] = [FARC[i - 1], FARC[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) + 19 }
-  for (const x of [600, 726, 864]) ink(L([[x, farY(x)], [x, roadY(x)]]), 4)
+
   each(4, () => r('E', Q(-60, -60, 9, 9))) // four areas of an earlier version, so that the ids after them stay
-  const near = () => bank('1120,812 1240,752 1390,764 1530,736', '1530,930 1400,912 1260,930 1150,910 1080,874 1120,812', 150, 30, 5, 'K')
+  const near = () => bank('1120,812 1240,752 1390,764 1530,736', '1530,930 1400,912 1260,930 1150,910 1080,874 1120,812', 150, 30, 5, 'L')
   // truss, railing, hangers, near cable of the main span
   each(12, i => { const a = i * 1.9 + 2.4; ink(L([V(IN, a + .1, 6.1), V(IN, a + .85, 6.7), V(IN, a + 1.6, 6.1)]), 4) })
   // a solid parapet along the near edge; the hangers end on it
   const parapet = (a, b) => area('S', P([V(IN, a, 7), V(IN, b, 7), V(IN, b, 7.62), V(IN, a, 7.62)]), 5); parapet(0, LEN - 1)
-  for (const x of [656, 796, 930, 1050, 1134]) ink(L([[x, cableY(x)], [x, roadY(x, IN, 7.62)]]), 6)
+  // the railing on it is so high that it hides the road; every hanger ends on its top and carries both cables
+  const RAIL = 8.9, railing = (a, b, n, w) => at('railing', 0, 0, 1, 0, () => { area('E', P([V(IN, a, 7.62), V(IN, b, 7.62), V(IN, b, RAIL), V(IN, a, RAIL)]), w); each(n, i => { const y = a + (b - a) * (i + .5) / n; ink(L([V(IN, y, 7.95), V(IN, y, RAIL - .33)]), 4) }) })
+  for (const x of [656, 790, 924, 1058]) ink(L([[x, cableY(x)], [x, roadY(x, IN, RAIL)]]), 6)
+  railing(0, LEN - 1, 34, 5)
   post(C, 5, 1.6)
   // the near tower on its pier in the water
   const ov = (z, k = 1) => on((x, y) => V(x, y, z), E(0, 0, 6.8 * k, 3 * k), 1, 16), A = trace(ov(0), 1)[0], hi = trace(ov(1.1), 1)[0]
   bold(() => { const xs = A.map(p => p[0]), l = xs.indexOf(Math.min(...xs)), q = xs.indexOf(Math.max(...xs)); area('S', P([hi[l], A[l], ...A.filter(p => p[1] > Math.min(A[l][1], A[q][1]) && (p[1] - A[l][1]) - (A[q][1] - A[l][1]) * (p[0] - A[l][0]) / (A[q][0] - A[l][0]) > 1).sort((a, b) => a[0] - b[0]), A[q], hi[q]])); area('S', ov(1.1)) }, 3)
   bold(() => under(0, 6), 2); near()
   deck(-20, .4, 6); bold(() => high(0, -C, 6), 3); struts(0, 6); at('nearcap', 0, 0, 1, 0, () => bold(() => area('E', P('200,164 246,144 316,156 316,194 246,184 200,204'), 6), 2))
-  each(7, i => { const a = -14 + i * 1.9; ink(L([V(IN, a + .15, 6.05), V(IN, a + .9, 6.75), V(IN, a + 1.65, 6.05)]), 5) }); parapet(-20, 0);
+  each(7, i => { const a = -14 + i * 1.9; ink(L([V(IN, a + .15, 6.05), V(IN, a + .9, 6.75), V(IN, a + 1.65, 6.05)]), 5) }); parapet(-20, 0); railing(-20, 0, 20, 6)
   bold(() => { leg(C, 0, .8, 7, 1.2, 1, 6); high(0, C, 6) }, 3); flute(C, 0, 5)
-  for (const x of [58, 142]) ink(L([[x, cableY(x)], [x, roadY(x, IN, 7.62)]]), 6)
+  for (const x of [100]) ink(L([[x, cableY(x)], [x, roadY(x, IN, RAIL)]]), 6)
   // the cable, a thick rope with two edges, runs over the top of the near tower to the top of the far one
   at('cable', 0, 0, 1, 0, () => { area('S', T(CABLE, [17, 16, 15, 13, 12, 12], 0, 1, false), 5); bold(() => { area('E', P('402,70 456,44 550,62 550,108 456,92 402,118'), 6); area('E', P('1390,262 1530,240 1530,290 1390,312'), 6) }, 2) })
   for (const t of ['20,1190 40,1180 62,1186', '640,1190 700,1180 760,1192', '650,1020 730,1010 800,1022', '1130,1060 1210,1050 1290,1064', '1180,1150 1260,1138 1350,1152', '430,1482 520,1472 600,1484', ]) ink(O(t), 5)
