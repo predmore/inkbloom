@@ -24,6 +24,49 @@ export function clipShape(shape, polygons, minArea) {
   return pieces
 }
 
+// The stretches of a line that lie inside any of the polygons and at least `gap` units away from
+// all their edges, as a list of shapes. Stretches shorter than `gap` are left out.
+export function shortenLine(shape, polygons, gap) {
+  const STEP = 3
+  const isFree = (point) =>
+    polygons.some((polygon) => isInside(polygon, point)) &&
+    polygons.every((polygon) => distanceToOutline(polygon, point) >= gap)
+  const stretches = []
+  for (const { points, closed } of flatten(shape)) {
+    const way = closed ? [...points, points[0]] : points
+    let current = null
+    for (let i = 0; i + 1 < way.length; i++) {
+      const [start, end] = [way[i], way[i + 1]]
+      const count = Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1]) / STEP)
+      for (let k = i ? 1 : 0; k <= count; k++) {
+        const point = pointBetween(start, end, k / count)
+        if (!isFree(point)) {
+          current = null
+          continue
+        }
+        if (!current) stretches.push((current = []))
+        current.push(point)
+      }
+    }
+  }
+  return stretches
+    .filter((stretch) => stretch.length * STEP > gap)
+    .map((stretch) => s.line(...withoutNeedlessPoints(stretch)))
+}
+
+function distanceToOutline(polygon, [x, y]) {
+  let nearest = Infinity
+  for (let i = 0; i < polygon.length; i++) {
+    const [x0, y0] = polygon[i]
+    const [x1, y1] = polygon[(i + 1) % polygon.length]
+    const [dx, dy] = [x1 - x0, y1 - y0]
+    const share = ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)
+    const at = Math.min(1, Math.max(0, share))
+    nearest = Math.min(nearest, Math.hypot(x - x0 - at * dx, y - y0 - at * dy))
+  }
+  return nearest
+}
+
 // The outlines of a shape as { points, closed }, with 14 straight pieces in place of each curve.
 export function flatten(shape) {
   const outlines = []

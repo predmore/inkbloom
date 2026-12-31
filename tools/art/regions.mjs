@@ -27,6 +27,9 @@ const CELLS = COLUMNS * COLUMNS
 const MIN_RADIUS = 11
 const MIN_RADIUS_EXTRA_PART = 13
 
+// What is narrower than this is not missed when it is left out.
+const VISIBLE_RADIUS = 4
+
 const xOf = (cell) => middle(COARSE, cell % COLUMNS)
 const yOf = (cell) => middle(COARSE, Math.floor(cell / COLUMNS))
 
@@ -37,8 +40,9 @@ const partKey = (id, part) => `${id}:${part.center}`
 // keys of parts to treat as slivers, and this function adds to it. The result is one of:
 //   { hole, next, patch }       a place no shape covers; `patch` is its outline, `next` the item that
 //                               should take it
-//   { hidden, again }           the ids of items without a usable area; `again` is true if `merged`
-//                               has grown. In both cases it must be tried once more
+//   { hidden, again, covered }  the ids of items without a usable area; `again` is true if `merged`
+//                               has grown. In both cases it must be tried once more. `covered` are
+//                               those of them that nobody would see anyway
 //   { regions, inks, slivers }  success
 export function findRegions(drawing, items, merged) {
   const painted = paint(items, drawing.modern)
@@ -51,6 +55,7 @@ export function findRegions(drawing, items, merged) {
   const partsByItem = findParts(painted)
   const plans = []
   const hidden = []
+  const covered = []
   for (const item of items.filter((item) => item.id)) {
     const parts = partsByItem.get(item.z) || []
     parts.sort((a, b) => b.cells.length - a.cells.length)
@@ -62,8 +67,9 @@ export function findRegions(drawing, items, merged) {
     const slivers = parts.filter((part) => !usable.includes(part))
     if (usable.length) plans.push({ item, usable, slivers })
     else hidden.push(item.id)
+    if (!parts.some((part) => part.radius >= VISIBLE_RADIUS)) covered.push(item.id)
   }
-  if (hidden.length) return { hidden, again: false }
+  if (hidden.length) return { hidden, again: false, covered }
 
   if (drawing.modern) {
     const crowded = resolveCrowding(plans, merged)

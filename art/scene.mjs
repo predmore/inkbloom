@@ -1,6 +1,6 @@
 // Collecting one drawing. scene() starts it; everything called inside its `draw` function adds to
 // it.
-import { clipShape, flatten } from './clip.mjs'
+import { clipShape, flatten, shortenLine } from './clip.mjs'
 import { ellipse } from './shapes.mjs'
 
 // Drawings name colors by one letter.
@@ -182,6 +182,21 @@ export function within(shape, draw) {
   const polygons = flatten(toPage(shape)).map(({ points }) => points)
   for (const item of collect(draw)) {
     const pieces = clipShape(item.shape, polygons, item.id ? 260 : 12)
+    if (pieces.length) drawing.items.push({ ...item, shape: pieces.flat() })
+  }
+}
+
+// The black lines it draws end `gap` units before the outline of `shape`, so that they are texture
+// and never cut the shape into areas: veins in a leaf, folds in cloth, grain in wood. Areas stay as
+// they are.
+export function short(shape, draw, gap = 18) {
+  const polygons = flatten(toPage(shape)).map(({ points }) => points)
+  for (const item of collect(draw)) {
+    if (item.id || item.around || item.fill) {
+      drawing.items.push(item)
+      continue
+    }
+    const pieces = shortenLine(item.shape, polygons, gap)
     if (pieces.length) drawing.items.push({ ...item, shape: pieces.flat() })
   }
 }

@@ -11,7 +11,7 @@
 // times; each is explained where it is defined.
 
 // Collecting a drawing.
-export { scene, r, ink, dot, at, each, rnd, pen, bold, within } from './scene.mjs'
+export { scene, r, ink, dot, at, each, rnd, pen, bold, within, short } from './scene.mjs'
 
 // Shapes, and points on a curve or circle.
 export {

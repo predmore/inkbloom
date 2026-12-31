@@ -9,6 +9,7 @@ const MAX_ROUNDS = 40
 // Returns what the app needs, and what the report of the build says about it:
 //   art      { id, key, regions, inks }: the colors in use, the areas, the lines (see regions.mjs)
 //   dropped  the ids of the shapes that were left out
+//   missed   those of them that could be seen, as [id, x, y] with the middle of the shape
 //   slivers  how many parts were too small to be an area of their own
 //
 // Dividing a drawing can show that something must change first: a hole to close, a hidden shape to
@@ -23,6 +24,7 @@ export function buildDrawing(drawing) {
   if (drawing.modern) items = items.filter(({ box }) => box[2] > 0 && box[3] > 0)
   const merged = new Set()
   const dropped = []
+  const missed = []
 
   for (let round = 0; ; round++) {
     const stacked = items.map((item, z) => ({ ...item, z }))
@@ -41,6 +43,10 @@ export function buildDrawing(drawing) {
       if (!drawing.modern) throw Error(`${drawing.id}: hidden or too small: ${found.hidden}`)
       if (round > MAX_ROUNDS) throw Error(`${drawing.id}: does not settle`)
       dropped.push(...found.hidden)
+      for (const { id, box } of items) {
+        if (!found.hidden.includes(id) || found.covered?.includes(id)) continue
+        missed.push([id, Math.round(box[0] + box[2] / 2), Math.round(box[1] + box[3] / 2)])
+      }
       // `around` names the shape that a heavy contour belongs to; the contour goes with it.
       items = items.filter((item) => !found.hidden.includes(item.id || item.around))
       continue
@@ -55,7 +61,7 @@ export function buildDrawing(drawing) {
 
     const { regions, inks, slivers } = found
     const key = removeUnusedColors(drawing.key, regions)
-    return { art: { id: drawing.id, key, regions, inks }, dropped, slivers }
+    return { art: { id: drawing.id, key, regions, inks }, dropped, missed, slivers }
   }
 }
 
