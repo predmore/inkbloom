@@ -8,13 +8,20 @@ const around = (n, f, off = 0) => { for (let i = 0; i < n; i++) f(i + 1, off + i
 const turn = (sh, a) => s.move(sh, { x: C, y: C, rot: a })
 const half = t => { const p = t.split(' '), low = p.slice(1, -1).reverse().map(q => { const [x, y] = q.split(','); return `${x},${-parseFloat(y)}${y.endsWith('!') ? '!' : ''}` }); return B([...p, ...low].join(' ')) }
 const two = t => s.join(O(t), O(t.split(' ').map(q => { const [x, y] = q.split(','); return `${x},${-parseFloat(y)}` }).join(' ')))
-const bead = (x, y, a, q = 11) => ink(turn(E(x, y, q), a), 5)
+const bead = (x, y, a, q = 11) => ink(turn(E(x, y, q * .8), a), 2, true)
 r('ground', 'sky', Q(0, 0, 1500, 1500))
-for (const a of [0, 90, 180, 270]) { ink(turn(two('708,196 716,150 712,112'), a), 5); ink(turn(two('728,250 700,300 706,356 730,380'), a), 5); bead(722, 88, a, 9); bead(722, -88, a, 9) }
+// In each corner a lotus that opens towards it: petals in pairs, the longest in the middle
+const PAIRS = [[62, 192, 104, 'green'], [31, 208, 108, 'rose'], [0, 256, 116, 'yellow']]
 around(4, (i, a) => {
-  bold(() => r('corner-leaf-' + i, 'mint', turn(half('680,0! 716,-84 760,-128 812,-124 840,-84! 872,-104 910,-84 936,-44 1004,0!'), a)), 4); ink(turn(L('1004,0 1070,0'), a), 6)
-  r('corner-bud-' + i, 'rose', turn(half('748,0! 772,-44 808,-58 850,-40 936,0!'), a))
-  ink(turn(L('780,0 880,0'), a), 4); ink(turn(two('784,-16 806,-26 834,-20'), a), 4); ink(turn(two('748,-78 776,-98 806,-96'), a), 5); ink(turn(two('868,-66 894,-62 918,-36'), a), 4)
+  const petal = (tilt, l, w) => sh => turn(s.move(sh, { x: 738, y: 0, rot: tilt }), a)
+  bold(() => {
+    for (const [tilt, l, w, c] of PAIRS) for (const m of tilt ? [1, -1] : [1]) {
+      const f = petal(tilt * m, l, w); r(`lotus-${i}-${tilt * m}`, c, f(half(`0,0! ${l * .22},${-w * .4} ${l * .52},${-w * .5} ${l * .8},${-w * .26} ${l},0!`)))
+      ink(f(L([[l * .4, 0], [l * .8, 0]])), 4); ink(f(two(`${l * .42},${-w * .2} ${l * .56},${-w * .25} ${l * .68},${-w * .16}`)), 4)
+    }
+    r('lotus-heart-' + i, 'red', turn(E(744, 0, 40), a))
+  }, 4)
+  for (const v of [-50, 0, 50]) ink(turn(L([s.polar(742, 0, 14, v), s.polar(742, 0, 25, v)]), a), 4)
 }, 45)
 // Outer ring: sixteen scallops with a fan and beads
 bold(() => around(16, (i, a) => r('scallop-' + i, i % 2 ? 'lilac' : 'blue', turn(E(576, 0, 121), a))), 5)
