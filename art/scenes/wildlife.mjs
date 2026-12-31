@@ -1,5 +1,5 @@
 import { curve, move } from '../shapes.mjs'
-import { along, ARC, at, B, bg, birds, bold, dot, E, each, F, ink, L, land, O, P, pair, pairInk, pen, PET, pol, Q, r, rnd, RR, scene, star, T, ticks, within } from '../kit.mjs'
+import { along, ARC, at, B, bg, birds, bold, dot, E, each, F, ink, L, land, O, P, pair, pairInk, pen, PET, pol, Q, r, rnd, RR, scene, short, star, T, ticks, within } from '../kit.mjs'
 // ---- helpers of this file
 const nums = t => typeof t === 'string' ? t.trim().split(/\s+/).map(q => q.replace(/[!_]/g, '').split(',').map(Number)) : t
 const area = p => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + (x * v - u * y) / 2 }, 0)
@@ -639,10 +639,12 @@ scene('stag', 'Forest Stag', () => at('v2', 0, 0, 1, 0, () => {
     within(t, () => {
       if (kind === 0) ink(O(`${w * .12},300 ${w * .2},420 ${w * .08},550`), 4)
       if (kind === 1) for (const [u, v, l] of [[-.2, -20, 330], [.16, 90, 380], [-.22, 420, 260], [.02, 560, 330], [.24, 620, 260], [-.26, 800, 300]]) { ink(O([[u * w, v], [u * w + 8, v + l * .4], [u * w - 6, v + l]]), 4); ink(O([[u * w + 7, v + l * .45], [u * w + 22, v + l * .6], [u * w + 20, v + l * .76]]), 4) }
-      if (kind === 2) for (const [u, v, l] of [[-.34, -20, 300], [-.08, 60, 420], [.2, -20, 260], [.34, 220, 380], [-.3, 380, 360], [.06, 560, 330], [-.12, 780, 380], [.3, 700, 360], [-.38, 860, 330], [.12, 1000, 220]]) { ink(O([[u * w, v], [u * w + 11, v + l * .35], [u * w - 3, v + l * .7], [u * w + 6, v + l]]), 5); ink(O([[u * w + 10, v + l * .45], [u * w + 30, v + l * .56], [u * w + 30, v + l * .7]]), 4) }
+      // the cracks end before the edges of the trunk and before the leaves in front of it
+      if (kind === 2) short(t, () => { for (const [u, v, l] of [[-.32, -20, 300], [-.06, 60, 420], [.2, -20, 260], [.22, 290, 270], [-.28, 420, 320], [.06, 560, 300], [-.1, 760, 190], [.26, 640, 280]]) { ink(O([[u * w, v], [u * w + 11, v + l * .35], [u * w - 3, v + l * .7], [u * w + 6, v + l]]), 5); ink(O([[u * w + 10, v + l * .45], [u * w + 30, v + l * .56], [u * w + 30, v + l * .7]]), 4) } }, 22)
     }) })
-  pen(4, () => { trunk(920, 74, 'M', 0, 890) }); pen(5, () => { trunk(1188, 124, 'E', 1, 1150) }); land('G', '-10,1190 300,1140 700,1160 1200,1140 1510,1180')
-  trunk(30, 190, 'B', 2, 1290); trunk(1476, 190, 'B', 2, 1286)
+  pen(4, () => { trunk(920, 74, 'M', 0, 890) }); pen(5, () => { trunk(1188, 124, 'E', 1, 1150) }); land('G', '-10,1190 300,1150 700,1144 1040,1092 1210,1088 1510,1130')
+  // the two near trunks stand closer than the stag: their feet lie below the edge of the page
+  trunk(30, 190, 'B', 2, 1720); trunk(1476, 190, 'B', 2, 1720)
   // he stands side on and turns his face to us: neck, back, rump and the two near legs are one outline
   at('deer', 40, 66, 1, 0, () => {
     const hoof = (x, y, k = 1) => at('hoof', x, y, k, 0, () => { r('E', B('-29,-12! -38,16 -56,50! 32,50! 29,-12!')); ink(O('-12,50 -14,32 -8,16'), 5) })
@@ -688,7 +690,7 @@ scene('stag', 'Forest Stag', () => at('v2', 0, 0, 1, 0, () => {
     for (const [u, side, k] of [[.24, 1, .8], [.3, -1, .95], [.46, 1, 1], [.54, -1, .9], [.68, 1, .74], [.77, -1, .62]]) { const { p, t: v } = along(t, u); leafy('M', p[0], p[1], Math.atan2(v[1], v[0]) * 180 / Math.PI + side * 58, k * l * .42, k * l * .19, side * 14) }
     const { p, t: v } = along(t, .97); leafy('M', p[0], p[1], Math.atan2(v[1], v[0]) * 180 / Math.PI, l * .32, l * .15, 8)
   })
-  bold(() => { shoot(190, 1530, 430, -60, 1); shoot(1370, 1530, 400, -70, 1) }, 2)
+  bold(() => { shoot(224, 1530, 420, -60, 1); shoot(1404, 1534, 420, -92, 1) }, 2)
   const cap = (x, y, k, a = 0) => at('toadstool', x, y, k, a, () => { r('S', B('-30,0! -22,-60 -26,-110! 26,-110! 22,-60 36,0! 0,10')); r('S', B('-86,-96! 0,-124 86,-96! 0,-76')); r('R', B('-104,-92! -92,-160 -40,-206 30,-208 88,-164 104,-92! 60,-108 0,-114 -60,-108')); r('Y', E(-42, -146, 21, 19)); r('Y', E(24, -162, 26, 23)) })
   bold(() => { cap(860, 1526, .77, 6); cap(772, 1514, .8, -5) }, 3)
 })),
@@ -984,8 +986,8 @@ r('E', smB('420,1110 470,1010 580,960 700,980 800,1046 870,1088 960,1098 1040,10
 scene('kangaroo', 'Outback Hop', () => {
   bg('K'); r('Y', E(1190, 330, 240))
   pen(4, () => {
-    const rock = B('-20,760! 0,640 70,560 200,540 330,556 480,540 640,560 760,640 820,770!')
-    r('R', rock); within(rock, () => { r('O', B('-40,680! 160,660 420,680 700,660 900,690! 900,800! -40,800!')); for (const t of ['84,586 94,614 82,646', '204,566 212,600 200,636', '44,702 52,728 44,750', '154,694 160,720 150,746']) ink(O(t), 4) })
+    const rock = B('-20,810! 0,640 70,560 200,540 330,556 480,540 640,560 760,640 820,810!')
+    r('R', rock); within(rock, () => { r('O', B('-40,680! 160,660 420,680 700,660 900,690! 900,840! -40,840!')); for (const t of ['84,586 94,614 82,646', '204,566 212,600 200,636', '44,702 52,728 44,750', '154,694 160,720 150,746']) ink(O(t), 4) })
     r('L', B('900,780! 1040,730 1200,700 1340,726 1530,690! 1530,800! 900,800!')); land('S', '-10,770 300,756 700,772 1100,754 1510,766')
     land('Y', '-10,930 400,900 900,930 1510,890')
     // one of the mob hops by, far off
@@ -1002,7 +1004,7 @@ scene('kangaroo', 'Outback Hop', () => {
   // a kangaroo's face from the front: long and wedge-shaped, a deep square muzzle with a broad bare nose, the ears tall and turning
   const face = (c, ears, big = true) => {
     bold(() => {
-      for (const [sd, rot, wide] of ears) at('ear', sd * 84, -140, [sd * wide, 1], sd * rot, () => { r(c, B('-50,20! -74,-70 -62,-176 -4,-262! 56,-190 74,-80 50,20!')); r('S', B('-24,-4! -42,-76 -32,-160 -2,-214! 34,-160 42,-80 22,-4!')); ink(O('0,-30 6,-90 0,-150'), 4) })
+      for (const [sd, rot, wide, tall = 1] of ears) at('ear', sd * (big ? 84 : 104), big ? -140 : -128, [sd * wide, tall], sd * rot, () => { r(c, B('-50,20! -74,-70 -62,-176 -4,-262! 56,-190 74,-80 50,20!')); r('S', B(big ? '-24,-4! -42,-76 -32,-160 -2,-214! 34,-160 42,-80 22,-4!' : '-20,-6! -32,-76 -24,-140 -2,-190! 24,-140 32,-80 18,-6!')); if (big) ink(O('0,-30 6,-90 0,-150'), 4) })
       r(c, SYM('0,-196! 66,-190 120,-150 144,-86 142,-16 122,50 108,112 110,176 100,236 62,274 0,284'))
     }, 5)
     // pale cheek and jaw, the dark stripe from the eye to the nose, nose, mouth, chin
@@ -1019,13 +1021,12 @@ scene('kangaroo', 'Outback Hop', () => {
     strands([[0, 760, 90, .9]])
     // the pouch: a dark opening behind the joey, its rim and bag in front of him
     r('R', B('-216,1130! -120,1108 0,1100 120,1108 216,1130! 210,1260 130,1310 0,1330 -130,1310 -210,1260'))
-    at('shoulders', 0, 0, 1, 0, () => r('O', SYM('0,1110! 60,1124 116,1150 146,1200 144,1330! 0,1340')))
+    // the joey sits deep in it: only the head looks out, chin on the hem, with the tall ears of the mother
+    at('kid', 0, 1146, .57, 0, () => face('O', [[1, 15, 1.16, .9], [-1, 15, 1.16, .9]], false))
     // the front of the pouch is the lower belly itself, with a soft hem from hip to hip
     within(body, () => r('B', B('-230,1180! -150,1254 -80,1288 0,1300 80,1288 150,1254 230,1180! 260,1500! -260,1500!'))); ink(body, 6)
     ink(O('-112,1306 -60,1322 0,1329 60,1322 112,1306'), 5); pairInk(O('124,1366 92,1392 54,1406'), 4)
-    // his arms bend at the elbow and hook over the hem
-    bold(() => { for (const s of [1, -1]) at('mitt', s * 91, 1236, [s, 1], 0, () => { r('O', B('-34,-76! 6,-88 42,-66 54,-22 44,24 40,56! 28,72 16,60! 4,76 -8,60! -22,68 -30,50! -32,20 -20,-10 -22,-44!')); ink(L('16,60 14,40'), 4); ink(L('-8,60 -8,40'), 4) }) }, 2.5)
-    at('kid', 0, 1100, .6, 0, () => face('O', [[1, 76, 1.05], [-1, 66, 1.05]], false))
+
     // the haunches swell from the hips; under them the long feet point forward
     bold(() => { for (const s of [1, -1]) at('leg', 0, 0, [s, 1], 0, () => {
       r('B', B('246,950! 330,1000 424,1096 478,1220 472,1340 400,1408 300,1420 224,1390 186,1310 180,1210 200,1110 232,1030!'))
@@ -1036,7 +1037,7 @@ scene('kangaroo', 'Outback Hop', () => {
       r('O', smB('0,-10 -34,14 -44,80 -48,150 -58,196! -60,224 -38,232 -22,214! -26,258 -8,284 24,286 42,262 40,214! 58,230 78,218 74,192! 58,150 50,80 36,14')); ink(O('-22,214 -20,192 -14,174'), 5); ink(O('40,214 36,192 30,174'), 5); ink(smB('-8,262! 8,254 26,262! 20,284 8,298! -4,286'), 3, true); ink(O('4,30 -2,76 2,120'), 4)
     }) }, 5)
     // the short arms, held before the chest, the hands hanging
-    bold(() => { for (const s of [1, -1]) at('arm', 0, 76, [s, .88], 0, () => {
+    bold(() => { for (const s of [1, -1]) at('arm', 0, 62, [s, .88], 0, () => {
       // the upper arm hangs beside the chest, the forearm comes forward, the hand droops from the wrist
       r('B', B('80,634! 134,656 182,712 218,780 246,846 242,876 212,888! 160,888 112,904! 112,934 100,962! 86,946! 72,968! 58,948! 42,958! 28,922 36,886 66,858 116,846 166,834! 150,790 128,742 102,704!')); ink(O('86,946 88,926 84,910'), 4); ink(O('58,948 62,928 62,912'), 4); ink(O('112,904 106,892 108,880'), 5)
     }) }, 4)
