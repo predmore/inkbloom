@@ -111,12 +111,15 @@ scene('pyramids', 'Pyramids at Giza', () => {
   pen(5, () => { pyr([1330, 440], [1150, 760], [1380, 790], [1530, 760], 3, 'O', 'B') })
   bold(() => pyr([800, 86], [360, 792], [930, 846], [1290, 778], 7, 'O', 'B'), 3)
   land('Y', '-10,790 300,776 620,804 930,824 1240,766 1510,778', 1510, 5);
-  // date palm
-  const date = (x, y, k, f) => at('date', x, y, [k * f, k], 0, () => {
-    const w = B('-34,0! -20,-160 -4,-330 20,-500! 56,-496! 36,-320 26,-160 34,0!'); r('B', w, 7); within(w, () => each(9, i => ink(O(`-50,${-30 - i * 56} 0,${-6 - i * 56} 70,${-36 - i * 56}`), 5)))
-    const frond = (a, l, c, bend) => at('frond', 38, -505, 1, a, () => { const low = []; each(5, i => { const u = .16 + i / 5.6, x = l * u, y = bend * u * u, h = 74 * Math.sin(Math.PI * (.14 + .72 * u)); low.unshift(`${x + l * .07},${y + h * .5}!`, `${x + l * .02},${y + h * 1.1}!`) }); r(c, B(['0,0!', `${l * .3},${bend * .09 - 40}`, `${l * .7},${bend * .5 - 36}`, `${l * 1.08},${bend * 1.1}!`, ...low].join(' '))); ink(O(`0,0 ${l * .5},${bend * .25} ${l},${bend}`), 4) })
-    for (const [a, c, l] of [[-88, 'M', 230], [-8, 'G', 240], [-52, 'M', 250]]) { frond(a, l, c, 100); at('west', 76, 0, [-1, 1], 0, () => frond(a - 6, l, c === 'G' ? 'M' : 'G', 100)) } r('O', E(20, -480, 22)); r('O', E(58, -474, 24)) })
-  pen(5, () => { date(44, 905, .8, 1) })
+  // date palm: every frond starts at one point on top of the trunk; the trunk is one area, its rings are texture
+  const frond7 = (c, [x1, y1], [x2, y2], w, side) => { const [x0, y0] = [84, 462], q = (u, d) => { const v = 1 - u, x = v * v * x0 + 2 * u * v * x1 + u * u * x2, y = v * v * y0 + 2 * u * v * y1 + u * u * y2, dx = 2 * v * (x1 - x0) + 2 * u * (x2 - x1), dy = 2 * v * (y1 - y0) + 2 * u * (y2 - y1), l = Math.hypot(dx, dy) || 1; return [x - dy / l * d * side, y + dx / l * d * side] }
+    const f = (p, z = '') => p.map(v => v.toFixed(1)).join(',') + z, low = []
+    each(5, i => { const u = .2 + i * .15, h = w * [.8, 1, .92, .7, .42][i]; low.unshift(f(q(u + .1, h), '!'), f(q(u - .02, h * .42), '!')) })
+    at('frond7', 0, 0, 1, 0, () => { r(c, B([f(q(0, -7), '!'), f(q(.25, -w * .42)), f(q(.6, -w * .42)), f(q(1, 0), '!'), ...low, f(q(.03, 9), '!')].join(' '))); ink(O([f(q(.2, -2)), f(q(.45, -4)), f(q(.7, -4))].join(' ')), 4) }) }
+  pen(5, () => {
+    at('palm7', 0, 0, 1, 0, () => { const w = B('22,930! 34,800 48,640 62,462! 108,462! 100,640 92,800 88,930!'); r('B', w, 7); short(w, () => each(8, i => ink(O(`0,${526 + i * 50} 70,${540 + i * 50} 130,${526 + i * 50}`), 5)), 13) })
+    for (const [c, m, e, w, s] of [['M', [70, 330], [-40, 268], 74, -1], ['M', [104, 344], [168, 296], 70, 1], ['G', [4, 400], [-90, 440], 86, -1], ['G', [170, 372], [268, 424], 72, 1], ['M', [16, 440], [-24, 606], 68, -1], ['M', [150, 438], [180, 588], 66, 1]]) frond7(c, m, e, w, s)
+    at('dates7', 0, 0, 1, 0, () => { r('O', E(66, 486, 23)); r('O', E(104, 488, 23)) }) })
   area('Y', B('-40,950! -20,908 30,888 70,884 116,890 170,908 210,936! 90,956'), 5); for (const l of ['20,920 60,912 110,922', '96,940 130,932 160,936']) ink(O(l), 4)
   // the Sphinx lies and looks to the left
   at('sphinx', 392, 1086, 1.08, 0, () => {
@@ -157,7 +160,7 @@ scene('pyramids', 'Pyramids at Giza', () => {
       // a low saddle lies on the hump: a short pommel before and behind, a hollow seat between them, a pad and a wooden rail below
       at('pommel', 0, 0, 1, 0, () => { for (const s of [-1, 1]) { r('O', B(`${s * 62},-500! ${s * 74},-580 ${s * 88},-626! ${s * 122},-616! ${s * 114},-560 ${s * 112},-480!`)); r('Y', E(s * 108, -634, 25, 23)) } })
       r('U', B('-122,-478! -120,-536 -92,-572! -46,-552 0,-546 46,-552 92,-572! 120,-536 122,-478! 62,-504 0,-512 -62,-504')); r('O', B('-122,-480! -62,-506 0,-514 62,-506 122,-480! 136,-440! 66,-466 0,-474 -66,-466 -136,-440!'))
-      at('board', 0, 0, 1, 0, () => r('B', B('-136,-442! -66,-468 0,-476 66,-468 136,-442! 150,-406! 72,-430 0,-438 -72,-430 -150,-406!'))) }, 3)
+      at('board', 0, 0, 1, 0, () => r('G', B('-136,-442! -66,-468 0,-476 66,-468 136,-442! 150,-406! 72,-430 0,-438 -72,-430 -150,-406!'))) }, 3)
     // the halter: a band round the muzzle, one behind the cheek with its tassel, and the rope that hangs from it
     const HEAD = B('-262,-520! -272,-566 -310,-584 -350,-572 -390,-540 -430,-524 -446,-500 -436,-478! -400,-466 -350,-462 -300,-468 -268,-490')
     within(HEAD, () => at('halter', 0, 0, 1, 0, () => { r('R', B('-396,-600! -386,-520 -396,-440! -364,-440! -354,-520 -364,-600!')); r('R', B('-302,-600! -290,-530 -308,-440! -274,-440! -254,-530 -268,-600!')) })); ink(HEAD, 7)
@@ -165,7 +168,7 @@ scene('pyramids', 'Pyramids at Giza', () => {
   })
   r('S', B('-20,1520! -20,1424! 160,1414 420,1450 700,1470 1010,1488 1300,1480 1520,1492! 1520,1520!'), 5)
   // jars in the sand, ripples drawn by the wind
-  at('jars', 200, 1440, 1.2, 0, () => { const jar = (x, y, k, a, c) => at('jar', x, y, k, a, () => { at('handles', 0, 0, 1, 0, () => bold(() => { for (const s of [1, -1]) r('O', T([[24 * s, -186], [70 * s, -196], [88 * s, -150], [52 * s, -98]], [15, 15, 15, 15], 0, 1, false)) }, 3)); bold(() => { area(c, B('-22,-190! -26,-160 -62,-120 -66,-70 -40,-16 -24,0! 24,0! 40,-16 66,-70 62,-120 26,-160 22,-190!')); area('B', RR(-42, -224, 84, 38, 12)) }, 3); ink(O('-60,-110 0,-98 60,-110'), 5); ink(O('-60,-54 0,-42 60,-54'), 5); ink(O('-56,-82 -36,-66 -18,-80 0,-64 18,-80 36,-66 56,-82'), 4) }); jar(0, 0, 1, -4, 'B'); jar(186, 16, .92, 6, 'R') })
+  at('jars', 200, 1440, 1.2, 0, () => { const jar = (x, y, k, a, c) => at('jar', x, y, k, a, () => { at('handles', 0, 0, 1, 0, () => bold(() => { for (const s of [1, -1]) r('O', T([[24 * s, -186], [70 * s, -196], [88 * s, -150], [52 * s, -98]], [15, 15, 15, 15], 0, 1, false)) }, 3)); bold(() => { area(c, B('-22,-190! -26,-160 -62,-120 -66,-70 -40,-16 -24,0! 24,0! 40,-16 66,-70 62,-120 26,-160 22,-190!')); area('B', RR(-42, -224, 84, 38, 12)) }, 3); ink(O('-60,-110 0,-98 60,-110'), 5); ink(O('-60,-54 0,-42 60,-54'), 5); ink(O('-56,-82 -36,-66 -18,-80 0,-64 18,-80 36,-66 56,-82'), 4) }); jar(0, 0, 1, -4, 'U'); jar(186, 16, .92, 6, 'R') })
   for (const t of ['40,1484 150,1472 260,1486', '440,1484 540,1474 640,1486', '1290,1330 1370,1320 1450,1332', '1330,1424 1400,1416 1470,1426', '330,1190 390,1182 460,1192']) ink(O(t), 4)
 }),
 scene('tajmahal', 'Marble Palace', () => {
@@ -244,25 +247,25 @@ scene('venice', 'Venetian Canal', () => {
   for (const s of [-1, 1]) { const q = (x, y, z) => V(s * x, y, z); area('Y', P([q(9.05, 9, .8), q(9.05, 32.1, .8), q(7.1, 32.1, .8), q(7.1, 9, .8)]), 6); area('B', P([q(7.1, 9, .8), q(7.1, 44, .8), q(7.1, 44, -.1), q(7.1, 9, -.1)]), 6); for (const y of s < 0 ? [11.6, 13.4, 15.6, 18.4, 22, 26.5] : [11.6, 13.4]) ink(L([q(9, y, .8), q(7.1, y, .8)]), 4)
     // bricks: short dashes in two courses that stay clear of the edges, so that the wall is one area
     for (const [a, b, z] of s < 0 ? [[10.75, 11.35, .5], [12.7, 13.6, .5], [14.6, 15.9, .5], [17.6, 19.4, .4], [15.8, 17.2, .24]] : [[10.6, 11.2, .5]]) ink(L([q(7.1, a, z), q(7.1, b, z)]), 4) }
-  for (const t of ['560,800 620,792 680,804 740,796', '800,840 870,830 940,842', '470,890 520,880 580,892 630,884', '560,944 640,932 730,946', '780,890 850,880 920,892', '620,1010 690,1000 750,1010', '1010,1000 1060,992 1100,1002', '500,1000 540,992 570,1000']) ink(O(t), 5)
+  for (const t of ['560,800 620,792 680,804 740,796', '770,842 830,832 890,842', '470,890 520,880 580,892 630,884', '560,944 640,932 730,946', '730,892 790,882 850,892', '1010,1000 1060,992 1100,1002', '500,1000 540,992 570,1000']) ink(O(t), 5)
   // striped mooring poles
   const pole = (x, y0, y1, w, c, c2) => { const body = Q(x - w, y0, 2 * w, y1 - y0); bold(() => r(c, body), 3); within(body, () => each(12, i => r(c2, P([[x - w, y0 + w * (1.5 + i * 4)], [x + w, y0 + w * (.3 + i * 4)], [x + w, y0 + w * (2.3 + i * 4)], [x - w, y0 + w * (3.5 + i * 4)]])))); ink(body); bold(() => { r('O', Q(x - w - 8, y0 - 20, 2 * w + 16, 36)); r('O', B([[x - w, y0 - 20], [x - w * .9, y0 - 52], [x, y0 - 72], [x + w * .9, y0 - 52], [x + w, y0 - 20]].map((q, i) => i % 4 ? q : Object.assign(q, { corner: true })))) }, 2); if (y1 < 1200) { ink(O([[x - w * 1.9, y1 - 4], [x - w * 1.3, y1 + 10], [x, y1 + 15], [x + w * 1.3, y1 + 10], [x + w * 1.9, y1 - 4]]), 5); ink(O([[x - w * 2.2, y1 + 18], [x - w * .8, y1 + 29], [x + w * .8, y1 + 29], [x + w * 2.2, y1 + 18]]), 5) } }
   pole(420, 716, 946, 19, 'S', 'U'); pole(950, 716, 832, 20, 'S', 'R')
   // the gondola: one hull from the iron of the bow to the curl of the stern. NEAR and FAR are its two gunwales; what
   // stands in the boat rises between them, and the near side hides its feet
   const FAR = '196,884! 246,962 344,1026 490,1068 700,1086 940,1070 1120,1024 1244,954 1322,876 1352,800!', NEAR = '196,884! 222,1000 312,1092 470,1146 700,1166 950,1150 1150,1100 1282,1012 1340,906 1352,800!'
-  const STEM = '196,884! 176,960 190,1050 234,1140 300,1216 380,1276!', STERN = '1352,800! 1384,800 1396,830 1376,870! 1386,960 1350,1080 1272,1180 1170,1262 1130,1282!'
+  const STEM = '196,884! 176,960 190,1050 234,1140 292,1206 358,1254 440,1284!', STERN = '1352,800! 1384,800 1396,830 1376,870! 1386,960 1350,1080 1272,1180 1170,1262 1130,1282!'
   const well = [...O(FAR), ...O(back(NEAR)).slice(1), ['Z']]
   bold(() => r('O', well), 4); ink(well)
-  // the seat, from the side like the boat: it looks to the bow, with a curled back, a cushion, and the near arm on its post; the hull hides its feet
-  at('chair', 836, 1128, 1, 0, () => { bold(() => {
-      area('P', B('24,50! 30,-60 44,-140 74,-204 122,-232 164,-218 176,-184 160,-160 138,-164! 124,-120 116,-50 116,50!'))
-      area('R', B('-116,-40! 60,-40! 60,60! -96,60! -100,10')); area('Y', B('-136,-56 -128,-82 -90,-90 30,-88! 26,-30! -110,-30 -132,-38'))
-      at('arms', 0, 0, 1, 0, () => { area('R', B('-92,-128! -58,-128! -64,-104 -56,-78 -66,-52! -88,-52! -98,-78 -88,-104!')); area('R', B('62,-172! 20,-150 -30,-146 -84,-152 -116,-138 -116,-112 -84,-106 -20,-110 50,-122!')) }) }, 3)
-    ink(O('128,-200 146,-206 154,-192 144,-182'), 4); for (const l of ['88,-176 74,-130 66,-80', '92,-120 84,-70 82,-20']) ink(O(l), 4) })
+  // an armchair from the side: it looks to the bow; a padded back, the side with its rolled arm, the cushion in front; the hull hides its feet
+  at('chair', 846, 1128, 1, 0, () => bold(() => {
+      area('P', B('36,60! 42,-60 56,-160 80,-226 116,-250 152,-240 166,-204 152,-130 138,-50 134,60!'))
+      area('R', B('-88,60! -88,-104! 74,-112! 66,60!')); area('P', B('-84,-86! -134,-84 -150,-56 -136,-26 -84,-24!'))
+      at('arms', 0, 0, 1, 0, () => area('Y', B('-132,-122 -122,-150 -92,-160 -10,-156 82,-166! 84,-112! -10,-104 -96,-102 -124,-108'))) }, 3))
+  for (const l of ['946,908 934,950', '978,920 968,962']) ink(O(l), 4)
   // a low stool before it, and a basket of flowers for the lady
   at('stool', 560, 1130, 1, 0, () => { bold(() => { area('Y', RR(-92, -92, 184, 44, 20)); area('R', Q(-78, -50, 156, 90)) }, 3); each(3, i => ink(L([[-40 + i * 40, -28], [-40 + i * 40, 14]]), 4)) })
-  const hull = [...O(NEAR), ...O(STERN).slice(1), ...O('1130,1282! 1040,1296 940,1284 840,1298 740,1286 640,1298 540,1284 460,1294 380,1276!').slice(1), ...O(back(STEM)).slice(1), ['Z']]
+  const hull = [...O(NEAR), ...O(STERN).slice(1), ...O('1130,1282! 1040,1296 940,1284 840,1298 740,1286 640,1298 540,1286 440,1284!').slice(1), ...O(back(STEM)).slice(1), ['Z']]
   bold(() => r('U', hull), 5)
   const low = (d, e) => NEAR.replace(/!/g, '').split(' ').map(q => q.split(',').map(Number)).map(([x, y], i, a) => [x, y + (i && i < a.length - 1 ? d : e)])
   within(hull, () => { r('Y', [...O(NEAR), ...O(low(32, 26).reverse()).map(([o, ...v], i) => [i ? o : 'L', ...v]), ['Z']]); ink(O(low(82, 70)), 4) }); ink(hull)
@@ -273,12 +276,12 @@ scene('venice', 'Venetian Canal', () => {
   at('gond', 0, 0, 1, 0, () => {
     const shirt = B('1200,722! 1176,760 1172,806 1186,850! 1306,850! 1318,800 1312,752 1288,730 1252,720!')
     // the far arm: rolled sleeve, elbow, and the forearm up to the head of the oar
-    at('farm', 0, 0, 1, 0, () => bold(() => { r('S', B('1180,780! 1130,768 1056,738! 1046,772! 1100,802 1170,822!')); r('U', B('1216,734! 1190,742 1166,756! 1146,790 1158,832! 1190,826 1216,810!')) }, 3))
+    at('farm', 0, 0, 1, 0, () => bold(() => { r('S', B('1184,792! 1130,778 1056,740! 1046,776! 1100,814 1174,852!')); r('U', B('1216,734! 1190,742 1166,756! 1146,790 1158,832! 1190,826 1216,810!')) }, 3))
     bold(() => { at('legs', 0, 0, 1, 0, () => { r('E', B('1240,866! 1310,866! 1314,910 1294,950 1286,980! 1238,980! 1242,930')); r('B', B('1208,1006! 1204,990 1222,980 1242,970! 1286,970! 1292,1004!')); r('E', B('1184,866! 1270,866! 1262,930 1240,980 1232,1026! 1182,1026! 1178,960')); r('B', B('1144,1058! 1140,1040 1160,1030 1182,1016! 1232,1016! 1238,1052!')) })
       r('U', shirt) }, 3)
-    bold(() => { r('R', B('1180,842! 1244,852 1312,842! 1316,884! 1246,894 1180,884!')); r('S', B('1168,570! 1164,602 1142,632! 1153,640! 1150,652 1156,660 1156,674 1172,688 1200,688! 1202,724! 1256,724! 1250,690 1262,640 1262,570!')) }, 3)
+    bold(() => { r('R', B('1180,842! 1244,852 1312,842! 1316,884! 1246,894 1180,884!')); r('S', B('1166,570! 1165,590 1160,604 1140,632 1146,642 1156,644! 1150,656 1155,666 1154,680 1170,694 1200,692! 1202,724! 1256,724! 1250,690 1262,640 1262,570!')) }, 3)
     at('hair', 0, 0, 1, 0, () => bold(() => r('B', B('1232,574! 1234,612 1244,650 1242,684! 1262,680 1276,630 1272,574!')), 2))
-    dot(1174, 618, 6); ink(O('1155,660 1168,664 1178,656'), 5); ink(O('1216,616 1204,622 1208,642 1220,640'), 4)
+    dot(1178, 616, 6); ink(O('1155,664 1168,668 1180,659'), 5); at('ear7', 0, 0, 1, 0, () => r('S', B('1206,622 1220,608 1236,616 1236,638 1222,654 1210,642'), 5))
     at('scarf', 0, 0, 1, 0, () => bold(() => r('R', B('1186,716! 1200,702 1230,712 1262,696! 1280,712 1274,740! 1232,756 1192,746!')), 3))
     at('hat', 0, 0, 1, 0, () => bold(() => { r('Y', B('1174,568! 1176,506 1186,495 1252,495 1264,506 1268,568!')); r('R', B('1174,527! 1220,533 1267,527! 1270,576! 1172,576!')); r('Y', B('1118,582! 1160,568 1216,563 1262,567 1296,582! 1262,596 1216,600 1160,596!')) }, 3))
   })
@@ -294,7 +297,7 @@ scene('venice', 'Venetian Canal', () => {
   // the iron of the bow, one plate along the stem: broad blade above, six teeth forwards
   { const p = (u, d) => { const { p: [x, y], t: [a, b] } = along(STEM.replace(/!/g, ''), u), h = Math.hypot(a, b); return [x - b / h * d, y + a / h * d] }
     const teeth = [...Array(6).keys()].flatMap(i => { const u = .075 + i * .074; return [p(u, 26), p(u, 72), p(u + .04, 72), p(u + .04, 26)] })
-    bold(() => area('E', [['M', 196, 884], ['C', 214, 838, 214, 780, 176, 758], ['C', 138, 738, 92, 758, 92, 808], ['C', 92, 842, 128, 838, 146, 850], ['C', 158, 858, 160, 876, 156, 896], ...teeth.map(q => ['L', ...q]), ...[.56, .66, .76, .86].map(u => ['L', ...p(u, 24 - (u - .5) * 44)]), ['L', 380, 1276], ...[.9, .8, .7, .6, .5, .4, .3, .2, .1].map(u => ['L', ...p(u, 0)]), ['Z']]), 3) }
+    bold(() => area('E', [['M', 196, 884], ['C', 214, 838, 214, 780, 176, 758], ['C', 138, 738, 92, 758, 92, 808], ['C', 92, 842, 128, 838, 146, 850], ['C', 158, 858, 160, 876, 156, 896], ...teeth.map(q => ['L', ...q]), ['L', ...p(.54, 24)], ...O([p(.54, 24), p(.7, 17), p(.82, 9), p(.93, 0)]).slice(1), ...O([p(.93, 0), p(.8, 0), p(.6, 0), p(.4, 0), p(.2, 0), [196, 884]]).slice(1), ['Z']]), 3) }
   // water at the hull and a quay in front
   ink(O('150,1296 260,1322 380,1346 520,1340 640,1350'), 5); ink(O('860,1352 960,1342 1060,1346 1136,1336'), 5); ink(O('40,1200 90,1190 130,1204'), 5); ink(O('30,1050 60,1042 96,1052'), 5)
   pole(1450, 1010, 1440, 26, 'S', 'R')
@@ -687,16 +690,16 @@ scene('goldengate', 'Bridge in the Fog', () => {
   const th = 57 * Math.PI / 180, V = view([26 * Math.sin(th), -26 * Math.cos(th), 15], [0, 0, 15], 1300, 350, 470), LEN = 46, top = 21.6
   bg('K'); at('v2', 0, 0, 1, 0, () => { pen(5, () => { r('Y', E(880, 200, 100)) })
   // drifting fog: long low bumps above, a calm swell below
-  const bank = (t, low, step = 190, l = 24, w = 5) => { const q = FOG(t, low, step, l); area('L', q, w) }
+  const bank = (t, low, step = 190, l = 24, w = 5, c = 'L') => { const q = FOG(t, low, step, l); area(c, q, w) }
   bank('1010,150 1200,126 1380,140 1530,120', '1530,200 1380,190 1200,206 1060,196 1000,176 1010,150', 170, 26); bank('-30,150 60,140 150,162', '150,162 166,184 130,206 60,196 -30,210', 90, 20)
   pen(5, () => { r('G', B('-20,520! 60,516 160,510 280,500 420,440 560,372 700,410 860,396 1000,420 1160,366 1290,390 1420,330 1520,350! 1520,560! -20,560!')) })
   r('U', Q(-10, 520, 1520, 990), 5)
   // the cable on the other side: a band like the near one, left of the tower; beyond it is lost in the fog
-  at('farcable', 0, 0, 1, 0, () => r('S', T(Array.from({ length: 7 }, (_, i) => { const y = -11 + 11.6 * i / 6; return V(-3.9, y, 8 + (top - 8) * ((Math.min(y, 0) + 30) / 30) ** 1.3) }), [16, 13], 0, 1, false), 5))
+  at('farcable', 0, 0, 1, 0, () => r('Y', T(Array.from({ length: 7 }, (_, i) => { const y = -11 + 11.6 * i / 6; return V(-3.9, y, 8 + (top - 8) * ((Math.min(y, 0) + 30) / 30) ** 1.3) }), [16, 13], 0, 1, false), 5))
   bank('470,330 600,340 740,392 900,440 1080,462 1260,470 1530,440', '1530,650 1390,690 1000,780 560,880 470,880 470,330', 170, 26)
   at('mist', 0, 0, 1, 0, () => bank('-30,500 60,456 160,398 230,392 300,430 420,436', '420,930 200,960 -30,1020 -30,500', 130, 22))
-  // the main cable on the other side sags behind the road between the two towers
-  ink(O(Array.from({ length: 17 }, (_, i) => { const y = 46 * i / 16; return V(-3.9, y, 8.4 + (top - 8.4) * ((y - 23) / 23) ** 2) })), 10)
+  // the main cable on the other side sags behind the road between the two towers: the same band, hung by its own hangers on the far edge
+  const FARC = Array.from({ length: 9 }, (_, i) => { const y = 46 * i / 8; return V(-3.9, y, 8.8 + (top - 8.8) * ((y - 23) / 23) ** 2) })
   // a tower: box legs in steps, struts between them; `low` stands under the road, `high` above it
   const C = 3.9, IN = 2.5, steps = [[7, 12.4, 1.15, .95], [12.4, 17, 1.02, .84], [17, top, .9, .72]]
   const leg = (cx, y0, z0, z1, a, b, w) => { area('O', P([[cx - a, z0], [cx + a, z0], [cx + a, z1], [cx - a, z1]].map(([x, z]) => V(x, y0 - b, z))), w); area('R', P([[-b, z0], [b, z0], [b, z1], [-b, z1]].map(([y, z]) => V(cx + a, y0 + y, z))), w) }
@@ -708,26 +711,23 @@ scene('goldengate', 'Bridge in the Fog', () => {
   const post = (cx, w, f = 1.1) => area('R', P([[-1, -1, .8], [1, -1, .8], [1, 1, .8], [.8, .8, top], [.8, -.8, top], [-.8, -.8, top]].map(([x, y, z]) => V(cx + x * f, LEN + y, z))), w)
   const main = y => 8.4 + (top - 8.4) * ((y - LEN / 2) / (LEN / 2)) ** 2, side = y => 8 + (top - 8) * ((y + 30) / 30) ** 1.3, curve = (x, f, a, b, w) => ink(L(Array.from({ length: 41 }, (_, i) => { const y = a + (b - a) * i / 40; return V(x, y, f(y)) })), w)
   const deck = (a, b, w) => { area('E', P([V(-IN, a, 7), V(-IN, b, 7), V(IN, b, 7), V(IN, a, 7)]), w); area('R', P([V(IN, a, 7), V(IN, b, 7), V(IN, b, 5.8), V(IN, a, 5.8)]), w) }
-  // cars: a side with its wheels, the roof seen from above
-  const car = (y, x, c, van) => { const S = (u, v) => V(x + .55, y + u, 7 + v), T = (u, v) => V(x - .75, y + u, 7 + v), h = van ? 3 : 2.7, [a, b, d] = van ? [-2.6, 2, 2.4] : [-1.7, .8, 1.5]
-    bold(() => area(c, P([S(-2.7, .3), T(-2.7, .3), T(-2.7, 1.5), T(a, h), T(b, h), S(b, h), S(d, 1.5), S(2.9, 1.4), S(2.9, .3)]), 5), 2); ink(L([S(-2.7, .6), S(-2.7, 1.5), S(a, h - .1)]), 4)
-    area('K', on(S, van ? P('.3,1.5 .3,2.7 1.7,2.7 2.05,1.5') : P('-1.9,1.5 -1.4,2.4 .6,2.4 1.1,1.5')), 5); for (const u of [-1.5, 1.7]) ink(on(S, E(u, .4, .48), 1, 10), 4, true) }
   // far tower and road
-  post(-C, 5); for (const [z0, z1] of [[10.6, 12.4], [15.4, 17.1], [19.6, 21.4]]) strut(LEN, z0, z1, .8, -.9, 5)
+  at('farspan', 0, 0, 1, 0, () => r('Y', T(FARC, [16, 15, 15, 15], 0, 1, false), 5)); post(-C, 5); for (const [z0, z1] of [[10.6, 12.4], [15.4, 17.1], [19.6, 21.4]]) strut(LEN, z0, z1, .8, -.9, 5)
   at('farcap', 0, 0, 1, 0, () => area('E', P('1180,298 1264,288 1264,326 1180,338'), 5))
   curve(IN, y => side(-(y - LEN)), LEN, LEN + 20, 6); deck(LEN, LEN + 30, 4); deck(0, LEN, 5)
-  // the hangers: upright from the cable to the edge of the road, behind the cars
   const CABLE = [...[[-24, 1.12], [-20, 2.2], [-16, 3.6], [-12, 5.4], [-8, 7.6], [-5, 9.6], [-2.4, 11.6]].map(([y, z]) => V(C, y, 8 + z)), [420, 116], [442, 76], [472, 58], [504, 74], [530, 124], ...[2.6, 4, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39].map(y => V(C, y, 12 + (top - 12) * ((y - 23) / 23) ** 2)), [1390, 396], [1424, 296]]
   const cableY = x => { const i = CABLE.findIndex((p, k) => k && p[0] >= x && CABLE[k - 1][0] < x), [a, b] = [CABLE[i - 1], CABLE[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) }
-    // every one ends on the edge of the road
-  const roadY = x => { let [p, q] = [-26, LEN]; for (let i = 0; i < 30; i++) { const m = (p + q) / 2; if (V(-IN, m, 7)[0] < x) p = m; else q = m } return V(-IN, p, 7)[1] }
-  for (const x of [656, 796, 930, 1056, 1128]) ink(L([[x, cableY(x)], [x, roadY(x)]]), 6)
-  car(18, .9, 'Y', 1); car(8.4, .9, 'O')
-  const near = () => bank('1130,820 1250,790 1400,800 1530,770', '1530,930 1400,912 1260,930 1150,910 1090,880 1130,820', 150, 30)
+  // the hangers are upright: those of the near cable end on the near parapet, those of the far one on the far edge of the road
+  const roadY = (x, u = -IN, z = 7) => { let [p, q] = [-26, LEN]; for (let i = 0; i < 30; i++) { const m = (p + q) / 2; if (V(u, m, z)[0] < x) p = m; else q = m } return V(u, p, z)[1] }
+  const farY = x => { const i = FARC.findIndex((p, k) => k && p[0] >= x), [a, b] = [FARC[i - 1], FARC[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) + 19 }
+  for (const x of [600, 726, 864]) ink(L([[x, farY(x)], [x, roadY(x)]]), 4)
+  each(4, () => r('E', Q(-60, -60, 9, 9))) // four areas of an earlier version, so that the ids after them stay
+  const near = () => bank('1120,812 1240,752 1390,764 1530,736', '1530,930 1400,912 1260,930 1150,910 1080,874 1120,812', 150, 30, 5, 'K')
   // truss, railing, hangers, near cable of the main span
   each(12, i => { const a = i * 1.9 + 2.4; ink(L([V(IN, a + .1, 6.1), V(IN, a + .85, 6.7), V(IN, a + 1.6, 6.1)]), 4) })
   // a solid parapet along the near edge; the hangers end on it
   const parapet = (a, b) => area('S', P([V(IN, a, 7), V(IN, b, 7), V(IN, b, 7.62), V(IN, a, 7.62)]), 5); parapet(0, LEN - 1)
+  for (const x of [656, 796, 930, 1050, 1134]) ink(L([[x, cableY(x)], [x, roadY(x, IN, 7.62)]]), 6)
   post(C, 5, 1.6)
   // the near tower on its pier in the water
   const ov = (z, k = 1) => on((x, y) => V(x, y, z), E(0, 0, 6.8 * k, 3 * k), 1, 16), A = trace(ov(0), 1)[0], hi = trace(ov(1.1), 1)[0]
@@ -736,7 +736,7 @@ scene('goldengate', 'Bridge in the Fog', () => {
   deck(-20, .4, 6); bold(() => high(0, -C, 6), 3); struts(0, 6); at('nearcap', 0, 0, 1, 0, () => bold(() => area('E', P('200,164 246,144 316,156 316,194 246,184 200,204'), 6), 2))
   each(7, i => { const a = -14 + i * 1.9; ink(L([V(IN, a + .15, 6.05), V(IN, a + .9, 6.75), V(IN, a + 1.65, 6.05)]), 5) }); parapet(-20, 0);
   bold(() => { leg(C, 0, .8, 7, 1.2, 1, 6); high(0, C, 6) }, 3); flute(C, 0, 5)
-  for (const x of [58, 142]) ink(L([[x, cableY(x)], [x, roadY(x)]]), 6)
+  for (const x of [58, 142]) ink(L([[x, cableY(x)], [x, roadY(x, IN, 7.62)]]), 6)
   // the cable, a thick rope with two edges, runs over the top of the near tower to the top of the far one
   at('cable', 0, 0, 1, 0, () => { area('S', T(CABLE, [17, 16, 15, 13, 12, 12], 0, 1, false), 5); bold(() => { area('E', P('402,70 456,44 550,62 550,108 456,92 402,118'), 6); area('E', P('1390,262 1530,240 1530,290 1390,312'), 6) }, 2) })
   for (const t of ['20,1190 40,1180 62,1186', '640,1190 700,1180 760,1192', '650,1020 730,1010 800,1022', '1130,1060 1210,1050 1290,1064', '1180,1150 1260,1138 1350,1152', '430,1482 520,1472 600,1484', ]) ink(O(t), 5)
