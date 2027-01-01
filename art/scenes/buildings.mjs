@@ -434,25 +434,52 @@ scene('nightskyline', 'City that Never Sleeps', () => {
   // two lamps on the parapet, left and right of the great tower
   for (const X of [-900, 426, 1050, -900]) zoom(0, 0, 1.12, X, deck(X) + 4, () => { const x = 0; const y = 0; ink(L([[x, y - 8], [x, y - 92]]), 13); ink(J(L([[x - 13, y - 78], [x + 13, y - 78]]), L([[x, y - 146], [x, y - 156]])), 8); bold(() => { r('B', P([[x - 26, y + 10], [x - 18, y - 20], [x + 18, y - 20], [x + 26, y + 10]])); r('Y', B(`${x - 16},${y - 88}! ${x - 30},${y - 112} ${x - 24},${y - 140}! ${x + 24},${y - 140}! ${x + 30},${y - 112} ${x + 16},${y - 88}!`)) }, 2) })
 }),
-scene('spiralstairs', 'Spiral Staircase', () => at('well', 0, 0, 1, 0, () => {
-  // One leans over the rail at the top and looks down the well. Every turn is the turn above it, smaller by the factor Z, so that
-  // string, balusters, rail and steps keep their proportions all the way down. t counts the turns; R(t) is the inner edge of the string.
-  const C = [750, 750], N = 16, Z = .57, A0 = 202, STEPS = 42, E0 = .5 / N, END = STEPS / N + E0, START = -.75, R = t => 1062 * Z ** t, place = (q, t) => pol(...C, q * R(t), A0 + 360 * t)
-  const STRING = 1.13, RAIL = [1.3, 1.43], ABOVE = 1 / Z + .05 // as shares of R: the string, the handrail, and where a step hides under the turn above
-  const strip = (a, b, p, q) => { const n = Math.max(2, Math.round((b - a) * 24)), run = (s, back) => O(Array.from({ length: n + 1 }, (_, i) => place(s, back ? b - (b - a) * i / n : a + (b - a) * i / n))); const [[, ...v], ...w] = run(q, true); return [...run(p), ['L', ...v], ...w, ['Z']] }
-  // the floor at the bottom with its star
-  at('floor', 0, 0, 1, 0, () => { each(8, i => r(i % 2 ? 'K' : 'M', SEC(...C, 172, 470, i * 45 - 33.75, i * 45 + 11.25), 5)); each(16, i => r(i % 2 ? 'S' : 'G', SEC(...C, 126, 184, i * 22.5, (i + 1) * 22.5), 5)); r('Y', E(...C, 126)); each(8, i => { const p = (q, a) => pol(...C, q, -90 + i * 45 + a); r(i % 2 ? 'R' : 'O', P([C, p(50, -22.5), p(i % 2 ? 86 : 102, 0), p(50, 22.5)]), 5) }); r('Y', E(...C, 27), 5) })
-  // the steps, from the lowest up
-  for (let i = STEPS - 1; i >= START * N; i--) { const t0 = i / N + E0, t1 = t0 + 1 / N
-    at('tread', 0, 0, 1, 0, () => r(i % 2 ? 'S' : 'O', strip(t0, t1, 1.05, ABOVE), 6))
-    at('nose', 0, 0, 1, 0, () => r('B', strip(t1 - .0145, t1, 1.36, ABOVE), 5)) }
-  // a baluster on the edge of every step, in line with the nosing beyond the rail; its ends are hidden under the string and the rail
-  for (let i = START * N; i < STEPS; i++) { const t = i / N + E0 - .0055, n = pol(0, 0, 4 + .048 * R(t), A0 + 360 * t + 90), p = place(1.06, t), q = place(1.36, t)
-    at('bar', 0, 0, 1, 0, () => r('M', P([[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]], [q[0] + n[0], q[1] + n[1]], [q[0] - n[0], q[1] - n[1]]]), 5)) }
-  at('string', 0, 0, 1, 0, () => r('G', strip(START, END, 1, STRING), 10))
-  at('rail', 0, 0, 1, 0, () => r('U', strip(START, END, ...RAIL), 10))
-  // the newel post at the foot of the stair: it stands on the floor on its base and carries the rail and a ball
-  at('newel', ...place(1, END), 1, A0 + 360 * END, () => bold(() => { r('B', Q(-10, -19, 110, 38)); r('R', RR(-18, -34, 32, 68, 8)); r('Y', E(.365 * R(END), 0, 33)) }, 3))
+scene('spiralstairs', 'Spiral Staircase', () => at('spiral', 0, 0, 1, 0, () => {
+  // Seen from the side: X right, Y up, Z away, the column is the axis. a = 0 is the side towards us, a = 90 the right. Every step is a
+  // solid wedge, one rise high, that lies with its back edge on the one below; N of them make a turn, and the eye stands halfway up.
+  const N = 10, STEPS = 14, HI = 62, R0 = 74, R1 = 400, RR1 = 388, FIRST = -72, EYE = 455, c = camera(0, EYE, -1500, 0, 1500, 690, 800), at3 = (q, a, y) => c(q * Math.sin(a * Math.PI / 180), y, -q * Math.cos(a * Math.PI / 180))
+  const A0 = i => FIRST + i * 360 / N, WALL = 470, TOP = STEPS * HI, arc = (q, a, b, y, n = 14) => Array.from({ length: n + 1 }, (_, i) => at3(q, a + (b - a) * i / n, y))
+  const wall = front(c, WALL), group = (name, draw) => at(name, 0, 0, 1, 0, draw)
+  // the wall, the floor with its slabs, a tall window and the door upstairs
+  pen(5, () => {
+    group('wall', () => r('M', Q(-10, -10, 1520, 1520)))
+    group('ground', () => { const z = [WALL, 60, -250, -800]; each(3, j => { for (let i = -4; i < 5; i++) { const x = i * 330 - [100, 265, 40][j]; S3(c, (i + j + 8) % 2 ? 'S' : 'K', [[x, 0, z[j]], [x + 330, 0, z[j]], [x + 330, 0, z[j + 1]], [x, 0, z[j + 1]]], 5) } }) })
+    group('window', () => { r('S', ARCH(38, 150, 186, 486)); r('K', ARCH(66, 182, 130, 454)); ink(J(L('131,184 131,636'), L('66,330 196,330'), L('66,486 196,486')), 7); r('O', Q(16, 636, 230, 36)) })
+    group('door', () => on(wall, () => { A('S', ARCH(628, -TOP - 420, 330, 440)); const d = ARCH(666, -TOP - 380, 254, 400); A('R', d); cut(d, () => A('Y', Q(600, -TOP - 400, 400, 112))); I(d, 6); I(L([[793, -TOP - 376], [793, -TOP - 292]]), 6); I(J(Q(706, -TOP - 244, 72, 300), Q(808, -TOP - 244, 72, 300)), 5) }))
+  })
+  // the landing begins where the last step ends
+  const [XL, ZL] = [R1 * Math.sin(A0(STEPS) * Math.PI / 180), -R1 * Math.cos(A0(STEPS) * Math.PI / 180)]
+  bold(() => group('landing', () => { S3(c, 'B', [[0, TOP - HI, 0], [XL, TOP - HI, ZL], [1200, TOP - HI, ZL], [1200, TOP - HI, WALL], [0, TOP - HI, WALL]]); S3(c, 'Y', [[XL, TOP - HI, ZL], [1200, TOP - HI, ZL], [1200, TOP, ZL], [XL, TOP, ZL]]) }), 2)
+  const RAIL = 170, high = i => Math.min((i + .5) * HI, TOP - 6 + Math.max(0, 6 - 2 * (STEPS - i) ** 2)) + RAIL
+  const see = (t, s) => { const u = t * Math.PI / 180, q = (R0 + R1) / 2; return -q * Math.sin(u) * s * Math.cos(u) + (q * Math.cos(u) - 1500) * s * Math.sin(u) > 0 } // does the eye see the face at t that looks along s?
+  const step = i => { const a = A0(i), b = A0(i + 1), near = Math.cos((a + b) / 2 * Math.PI / 180) > .2, far = near || i < 5 ? 0 : 7, y0 = i * HI - far, y1 = y0 + HI + 2 * far
+    const side = t => r('R', P([at3(R0, t, y0), at3(R1, t, y0), at3(R1, t, y1), at3(R0, t, y1)])), flat = (y, col) => r(col, P([...arc(R1, a, b, y), ...arc(R0, b, a, y)]))
+    group('step', () => { if (y1 < EYE && i < 5) flat(y1, 'Y'); else if (near) flat(y0, 'B'); if (i > 4 && see(b, 1)) side(b); if (see(a, -1)) side(a); if (near) r('O', P([...arc(R1, a, b, y0), ...arc(R1, b, a, y1)])) }) }
+  // a baluster stands at the front edge of every step
+  const bar = (i, w) => { const [x, lo] = at3(R1 - 2, A0(i), (i + 1) * HI), [, hi] = at3(RR1, A0(i), high(i)); ink(L([[x, lo], [x, hi]]), w) }
+  const rail = (i0, i1, more = []) => { const n = Math.round((i1 - i0) * 6), p = []; for (let k = 0; k <= n; k++) { const i = i0 + (i1 - i0) * k / n; p.push(at3(RR1, A0(i), high(i))) } bold(() => group('rail', () => r('G', T([...p, ...more], [16, 16]))), 2) }
+  // from the back to the front: the steps behind the column with their rail, the column, the two rows of steps before it
+  for (let i = 5; i < 10; i++) bar(i, 9); rail(4, 10)
+  bold(() => { for (const i of [6, 7, 5, 8, 4, 9]) step(i) }, 2)
+  bold(() => group('column', () => r('U', P([...arc(R0, -90, 90, 0), ...arc(R0, 90, -90, 1300)]))), 2)
+  bold(() => { group('base', () => { const p = []; for (let i = 1; i < 4; i++) p.push(...arc(R1, A0(i), A0(i + 1), i * HI)); r('B', P([...p, ...arc(R1, A0(4), A0(1), 0)])) }); for (const i of [0, 3, 1, 2]) step(i) }, 3)
+  // joints of the stones under the steps
+  for (const [a, b, y] of [[22, 40, 62], [-26, -10, 28], [10, 30, 28], [40, 56, 122], [26, 33, 124]]) ink(O(arc(R1, a, b, y, 4)), 5)
+  for (let i = 1; i < 5; i++) bar(i, 9); rail(0, 4)
+  const newel = (x, foot, t) => bold(() => group('newel', () => { r('U', Q(x - 21, t - 4, 42, foot - t + 4)); r('Y', E(x, t - 24, 31)) }), 3)
+  newel(at3(RR1, A0(0) + 2, 0)[0], at3(RR1, A0(0) + 2, 0)[1], at3(RR1, A0(0), high(0))[1])
+  bold(() => { for (const i of [10, 13, 11, 12]) step(i) }, 3)
+  // the rail of the landing starts at a second post, where that of the stair ends
+  const [px, py] = c(XL + 14, TOP + 2, ZL), ry = 122
+  for (let i = 11; i < 14; i++) bar(i, 9); ink(L([[1462, py], [1462, ry]]), 9)
+  bold(() => group('landingrail', () => r('G', Q(px, ry - 16, 600, 32))), 2); rail(10, 13.2, [[px, ry - 10]]); newel(px, py, ry - 16)
+  // a plant under the landing
+  const leaf = (c, pts, w) => { const sh = T(pts, [5, w * .7, w, w * .82, w * .36, 4]); r(c, sh); short(sh, () => ink(O(pts), 5), 26) }
+  at('plant', 1344, 1394, 1, 0, () => {
+    bold(() => { leaf('G', '-6,-170 -40,-330 -60,-500', 46); leaf('Y', '6,-170 60,-320 96,-470', 44)
+      leaf('G', '-10,-160 -90,-300 -190,-360', 42); leaf('G', '14,-160 100,-260 200,-280', 42); leaf('Y', '-8,-160 -100,-210 -190,-190', 36)
+      leaf('G', '4,-160 10,-290 20,-400', 44) }, 2)
+    bold(() => { r('O', B('-96,-150! -84,-60 -58,0! 58,0! 84,-60 96,-150!')); r('R', RR(-112, -186, 224, 48, 12)) }, 3) })
 })),
 scene('libraryhall', 'Great Reading Room', () => {
   const c = camera(0, 285, -520, 0, 900, 750, 860), D = 1500, W = 500, H = 640, bay = 300
