@@ -186,11 +186,12 @@ scene('victorian', 'Painted Lady', () => {
 scene('decotower', 'Art Deco Tower', () => {
   bg('K'); pen(4, () => each(16, i => r(['K', 'M'][i % 2], i && i < 14 ? SEC(750, 330, 0, 1500, 182 + (i - 1) * 13.54, 182 + i * 13.54) : Q(-900, 0, 9, 9)))) // (three are out of sight; they keep the count)
   pen(4, () => {
-    // the neighbors, two windows wide (the third is out of sight; it keeps the count)
-    r('L', Q(190, 700, 200, 810)); r('L', Q(222, 640, 136, 60)); each(5, i => each(3, j => r('Y', Q(j > 1 || i > 3 ? -900 : 244 + j * 66, 740 + i * 124, 42, 84))))
+    // the neighbors: the near ones at the edges, the far ones pass behind the tower (some windows are out of sight; they keep the count)
+    r('L', Q(190, 700, 300, 810)); r('L', Q(250, 632, 168, 68)); each(5, i => each(3, j => r('Y', i ? Q(j || i > 3 ? -900 : 228, 768 + i * 112, 34, 62) : Q(246 + j * 68, 740, 42, 104))))
+    ink(J(L('334,632 334,560'), L('318,584 350,584')), 6)
     r('P', Q(-20, 560, 236, 960)); r('P', Q(20, 500, 150, 60)); r('L', P('46,410 144,410 138,480 52,480')); r('O', P('36,414 95,352 154,414')); ink(J(L('58,482 58,500'), L('132,482 132,500')), 7); ink(J(L('50,436 78,440'), L('110,440 142,436'), L('52,462 92,466')), 4)
     each(5, i => { r('S', Q(-20, 600 + i * 150, 236, 34)); each(3, j => r('U', RR(j > 1 || i > 3 ? -900 : 18 + j * 96, 650 + i * 150, 70, 82, 16))) })
-    r('O', Q(1110, 760, 200, 750)); r('O', P('1110,760 1210,560 1310,760')); r('Y', P('1160,760 1210,640 1260,760')); ink(L('1210,560 1210,510'), 7); each(5, i => each(3, j => r('Y', Q(j > 1 || i > 1 ? -900 : 1138 + j * 68, 800 + i * 120, 42, 80)))) // (none behind the lamp)
+    r('P', Q(1020, 740, 290, 770)); r('M', P('1020,740 1168,520 1316,740')); r('Y', E(1168, 656, 40)); ink(L('1168,520 1168,462'), 7); each(5, i => each(3, j => r('Y', i ? Q(-900, 800, 42, 80) : ARCH(1076 + j * 68, 778, 44, 92))))
     r('L', B('1284,1510! 1284,640! 1290,560 1360,520! 1520,520! 1520,1510!')); each(6, i => { r('U', Q(1284, 590 + i * 150, 240, 74)); ink(J(L([[1356, 590 + i * 150], [1356, 664 + i * 150]]), L([[1430, 590 + i * 150], [1430, 664 + i * 150]])), 6) })
   })
   bold(() => {
@@ -213,25 +214,23 @@ scene('decotower', 'Art Deco Tower', () => {
   // the base: frieze, shop windows, eagles
   bold(() => r('S', Q(270, 1164, 960, 46)), 3)
   each(2, s => { const m = q => s ? F(q, 750) : q; r('E', m(Q(384, 1236, 170, 204))); r('Y', m(Q(400, 1254, 138, 170))); r('O', m(P('392,1254 546,1254 560,1300 378,1300'))); ink(m(J(L('430,1256 422,1298'), L('469,1256 469,1298'), L('508,1256 516,1298'))), 5); ink(m(L('469,1300 469,1424')), 5)
-    const mm = q => m(q.map(([o, ...v]) => [o, ...v.map((n, i) => i % 2 ? n : n - 2)]))
-    // two shins, hidden above by the feathers of the thighs, and feet whose three toes grip the ledge
-    const foot = [[-13, 1122, 1], [-14, 1150], [-31, 1168], [-34, 1186], [-21, 1190], [-11, 1177, 1], [-10, 1198], [10, 1198], [11, 1177, 1], [21, 1190], [34, 1186], [31, 1168], [14, 1150], [13, 1122, 1]]
-    at('talon', 0, 0, 1, 0, () => bold(() => each(2, i => r('Y', mm(B(foot.map(([a, b, c]) => Object.assign([305 + i * 68 + a, b], { corner: !!c })))), 5)), 1)); each(2, i => { for (const [a, b] of [[-28, 1188], [0, 1198], [28, 1188]]) { const x = 305 + i * 68 + a; ink(mm(P([[x - 6, b], [x + 6, b], [x, b + 12]])), 3, true) } })
-    at('tail', 0, 0, 1, 0, () => r('E', mm(P('400,1080 460,1080 460,1130 400,1130'))))
-    bold(() => {
-      r('E', mm(B('340,900! 356,884! 396,880 432,890 456,920 474,964 502,1004 508,1060 486,1120 440,1150! 372,1130! 330,1104! 320,1140! 307,1130 293,1142! 287,1100 293,1060 303,1022 312,986 330,954 342,940!')))
-      at('beak', 0, 0, 1, 0, () => r('O', mm(B('350,886! 320,886 290,902 276,932 282,964! 294,944 316,938 346,944!')))) }, 3)
-    // the folded wing: long flight feathers grow from under a row of coverts, the round shoulder lies on top
-    const vane = (k, e = k === 3 ? 10 : 0) => { const x = 380 + k * 32, y = 1200 - k * 7; return mm(B(`${x},1060! ${x + 40},1060! ${x + 48 + e},1118 ${x + 47 + e},${y - 40} ${x + 34},${y}! ${x + 14},${y - 32} ${x + 4},1110`)) }, plume = x => mm(B(`${x},1026! ${x + 54},1026! ${x + 58},1070 ${x + 34},1104 ${x + 6},1074`))
-    // the near thigh comes out from under the wing, full and feathered, and tapers to the shin; the far one is the front of the body
-    at('thigh', 0, 0, 1, 0, () => bold(() => r('E', mm(B('384,1006! 346,1030 327,1070 332,1108 350,1142! 360,1131 368,1144! 376,1131 386,1138! 410,1100 424,1050 420,1006!'))), 2))
-    bold(() => { at('flight', 0, 0, 1, 0, () => { r('M', vane(3), 5); r('Y', vane(2), 5) }); at('wing', 0, 0, 1, 0, () => { r('M', vane(1), 5); r('Y', vane(0), 5); r('Y', plume(456), 5) })
-      at('covert', 0, 0, 1, 0, () => { r('M', plume(408), 5); r('Y', plume(360), 5); r('M', mm(B('360,1040! 352,1004 376,976 420,966 466,982 502,1014 516,1046! 490,1056 464,1040! 440,1058 412,1040! 388,1056 360,1040!'))) }) }, 2)
-    ink(mm(J(...[0, 1, 2, 3].map(k => L([[410 + k * 32, 1122], [414 + k * 32, 1150 - k * 5]])))), 4)
-    ink(mm(J(O('388,1000 396,1012 408,1002'), O('426,992 434,1004 446,994'), O('462,1008 470,1020 482,1012'), O('418,1024 426,1034 436,1026'))), 5)
+    // an eagle from the side, looking outwards: a short tail behind, two feathered legs on large talons, the long wing folded over the back
+    at('tail', 0, 0, 1, 0, () => bold(() => { r('E', m(B('410,1060! 500,1080! 498,1130 488,1168! 424,1168! 412,1120'))) }, 3)); ink(m(L('448,1128 448,1152')), 4)
+    at('claw', 0, 0, 1, 0, () => { for (const [x, y] of [[320, 1166], [391, 1168]]) { const q = (a, b, k) => Object.assign([x + a, y + b], { corner: !!k })
+      for (const a of [-27, 0, 27]) ink(m(P([[x + a - 8, y + 4], [x + a + 8, y + 4], [x + a - 3, y + 26]])), 3, true)
+      bold(() => r('Y', m(B([q(-14, -50, 1), q(14, -50, 1), q(15, -28), q(34, -14), q(38, 6), q(26, 12), q(14, 2, 1), q(8, 13), q(-8, 13), q(-14, 2, 1), q(-26, 12), q(-38, 6), q(-34, -14), q(-15, -28)]))), 2) } })
+    const leg = (x, y) => r('E', m(B([[x - 30, y - 92, 1], [x - 40, y - 50], [x - 26, y - 12], [x - 16, y + 6, 1], [x - 2, y - 4], [x + 14, y + 6, 1], [x + 34, y - 20], [x + 50, y - 60], [x + 46, y - 96, 1]].map(([a, b, k]) => Object.assign([a, b], { corner: !!k })))))
+    at('farleg', 0, 0, 1, 0, () => bold(() => leg(320, 1124), 2))
+    bold(() => { r('E', m(B('348,900! 330,944 308,984 300,1030 316,1068 352,1092! 420,1100 462,1076! 478,1000 456,920!')))
+      at('beak', 0, 0, 1, 0, () => r('O', m(B('350,886! 320,886 290,902 276,932 282,964! 294,944 316,938 346,944!')))) }, 3)
+    at('nearleg', 0, 0, 1, 0, () => bold(() => leg(389, 1126), 2))
+    // four flight feathers, each longer than the one before it, grow from under the rounded shoulder
+    bold(() => { at('quill', 0, 0, 1, 0, () => [[[456, 980], [494, 1060], [518, 1146]], [[436, 990], [466, 1060], [486, 1126]], [[412, 996], [434, 1054], [446, 1106]], [[386, 996], [400, 1044], [404, 1084]]].forEach((w, k) => r(k % 2 ? 'Y' : 'M', m(T(w, [24, 23, 15])), 5)))
+      at('shoulder', 0, 0, 1, 0, () => r('M', m(B('362,1010! 356,970 384,938 428,934 464,954 484,996! 470,1022 450,1006! 440,1036 418,1018! 406,1044 386,1024! 374,1034 362,1010!')))) }, 2)
+    ink(m(J(O('392,968 402,980 414,970'), O('410,994 420,1006 432,996'))), 5); ink(m(J(O('318,1006 325,1016 335,1008'), O('326,1040 333,1050 343,1042'))), 5)
     // the hood ends in pointed hackles; a heavy brow over the eye
-    at('hood', 0, 0, 1, 0, () => bold(() => r('Y', mm(B('348,888! 360,882 396,880 432,890 456,920 470,954! 448,950! 438,982! 420,956! 404,990! 388,958! 368,984! 358,954! 340,962! 346,944! 350,916')), 6), 2))
-    ink(mm(B('356,902! 384,902 412,918! 384,911')), 4, true); ink(mm(E(372, 924, 7)), 2, true); ink(mm(O('306,914 316,910 326,914')), 4); ink(mm(J(O('322,1000 328,1010 338,1002'), O('318,1032 326,1042 336,1034'))), 5)
+    at('hood', 0, 0, 1, 0, () => bold(() => r('Y', m(B('348,888! 360,882 396,880 432,890 454,916 466,948! 446,946! 436,974! 420,952! 404,980! 388,956! 368,980! 358,954! 340,962! 346,944! 350,916')), 6), 2))
+    ink(m(B('356,902! 384,902 412,918! 384,911')), 4, true); ink(m(E(372, 924, 7)), 2, true); ink(m(O('306,914 316,910 326,914')), 4)
   })
   // the entrance
   bold(() => { r('E', P('580,1460 580,1230 610,1230 610,1200 640,1200 640,1176 860,1176 860,1200 890,1200 890,1230 920,1230 920,1460')) }, 3)
@@ -495,7 +494,7 @@ scene('libraryhall', 'Great Reading Room', () => {
   const hoop = (z, q = W, a = 0, b = 180, n = 30) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * Math.PI / 180; return c(q * Math.cos(t), H + q * Math.sin(t), z) }), join = (p, q) => [...O(p), ...O([...q].reverse()).map(([o, ...v]) => [o === 'M' ? 'L' : o, ...v]), ['Z']]
   for (let k = 4; k >= -1; k--) { const z = k * bay; each(3, i => r((i + k) % 2 ? 'M' : 'K', join(hoop(z, W, i * 60, i * 60 + 60, 10), hoop(z + bay, W, i * 60, i * 60 + 60, 10)))); if (k < 3) each(3, i => k === 1 && i === 1 ? 0 : r((i + k) % 2 ? 'K' : 'M', join(hoop(z + 92, W, i * 60 + 11, i * 60 + 49, 8), hoop(z + bay - 48, W, i * 60 + 11, i * 60 + 49, 8)), 5)); if (k < 1) r('Y', join(hoop(z), hoop(z + 44))) }
   // the end wall: a great window above, panels and a door below
-  on(front(c, D), () => { A('O', ARCH(-W, -H - W * 1.0, W * 2, H + W, 1)); A('Y', ARCH(-300, -1000, 600, 700)); I(J(L('-100,-960 -100,-300'), L('100,-960 100,-300'), L('-300,-700 300,-700')), 5); A('B', Q(-W, -260, 1000, 260)); A('R', ARCH(-90, -230, 180, 230, .6)); each(2, i => A('S', Q(i ? 150 : -360, -210, 210, 130), 5)) })
+  on(front(c, D), () => { A('O', ARCH(-W, -H - W * 1.0, W * 2, H + W, 1)); A('Y', ARCH(-300, -1000, 600, 700)); I(J(L('-100,-980 -100,-300'), L('100,-980 100,-300')), 5); A('B', Q(-W, -260, 1000, 260)); A('R', ARCH(-90, -230, 180, 230, .6)); each(2, i => A('S', Q(i ? 150 : -360, -210, 210, 130), 5)) })
   // the bookcases on both sides, books on every shelf, fewer lines the farther away
   for (const f of [1, -1]) {
     on(plane(c, [f * W, 0, 0], [0, 0, 1]), () => {
@@ -506,7 +505,7 @@ scene('libraryhall', 'Great Reading Room', () => {
         for (const [y0, y1] of [[-290, -40], [-H + 20, -360]]) {
           A('B', Q(z + 62, y0, bay - 72, y1 - y0)); const h = (y1 - y0) / 3
           each(3, j => { if (j > 1) return; const v = y0 + (j + 1) * h - 4; let u = z + (k < 1 ? 70 : 74), n = 0
-            if (k === 1) at('midbook', 0, 0, 1, 0, () => [[74, 56, .84], [130, 64, .68], [194, 82, .78]].forEach(([o, q, t], i) => A(['O', 'S', 'G', 'Y', 'R'][(i * 2 + j + (y0 < -300 ? 3 : 0)) % 5], Q(z + o, v - h * t, q, h * t), 5)))
+            if (k === 1) at('midbook', 0, 0, 1, 0, () => [[74, 92, .84], [166, 110, .7]].forEach(([o, q, t], i) => A(['O', 'S', 'G', 'Y', 'R'][(i * 2 + j + (y0 < -300 ? 3 : 0)) % 5], Q(z + o, v - h * t, q, h * t), 5)))
             while (k < 1 && u < z + bay - 34) { const q = k < 1 ? [40, 48, 36, 44, 38][(n + j) % 5] : [52, 60, 46][(n + j) % 3], t = [.82, .66, .74, .86, .6][(n * 2 + j) % 5] * h; if (u + q > z + bay - 8) break; if (k < 1) { A(['O', 'S', 'G', 'Y', 'R'][(n * 3 + j * 2 + (y0 < -300 ? 1 : 0)) % 5], Q(u, v - t, q, t), 5); I(L([[u + 9, v - t * .78], [u + q - 9, v - t * .78]]), 4) } else I(Q(u, v - t, q, t), 4); u += q; n++ } })
           I(J(...[1, 2].map(j => L([[z + 62, y0 + j * h], [z + bay - 10, y0 + j * h]]))), k < 1 ? 7 : 5)
         }
@@ -515,7 +514,8 @@ scene('libraryhall', 'Great Reading Room', () => {
     })
     // the gallery between the two floors
     S3(c, 'S', [[f * W, 300, -240], [f * W, 300, D], [f * (W - 70), 300, D], [f * (W - 70), 300, -240]]); bold(() => S3(c, 'Y', [[f * (W - 70), 296, -240], [f * (W - 70), 296, D], [f * (W - 70), 392, D], [f * (W - 70), 392, -240]]), 1)
-    on(side(c, f * (W - 70)), () => each(8, i => { const z = -170 + i * 110; I(J(L([[z + 20, -374], [z + 86, -316]]), L([[z + 86, -374], [z + 20, -316]]), L([[z + 108, -380], [z + 108, -308]])), z < 300 ? 5 : 4) }))
+    // its railing: a hand rail over a plain parapet with short balusters
+    on(side(c, f * (W - 70)), () => { at('handrail', 0, 0, 1, 0, () => bold(() => A('O', Q(-240, -404, D + 240, 30), 5), 1)); each(15, i => { const z = -136 + i * 46 + i * i * .9; I(L([[z, -358], [z, -314]]), 5) }) })
   }
   // the floor of stone slabs, and the carpet
   S3(c, 'S', [[-W, 0, -240], [W, 0, -240], [W, 0, D], [-W, 0, D]]); for (const f of [1, -1]) each(2, j => each(3, i => { if ((i + j) % 2) S3(c, 'O', [[f * (75 + i * 142), 0, -270 + j * 170], [f * (75 + i * 142 + 142), 0, -270 + j * 170], [f * (75 + i * 142 + 142), 0, -100 + j * 170], [f * (75 + i * 142), 0, -100 + j * 170]], 5) }))
@@ -529,13 +529,15 @@ scene('libraryhall', 'Great Reading Room', () => {
   // a chair, turned by a degrees from the desk it belongs to: four legs, a thick seat, and an open back, two posts and a top rail in
   // one piece with a slat between them
   const chair = (x, z, a) => { const C = Math.cos(a * Math.PI / 180), N = Math.sin(a * Math.PI / 180), g = (u, y, v) => c(x + (u * C + v * N), y, z + (v * C - u * N)), s = 900 / (z + 520), q = 39, d = 36
-    const legs = [[-q + 8, d - 8], [q - 8, d - 8], [-q + 8, -d + 8], [q - 8, -d + 8]], cs = [[-q, -d], [q, -d], [q, d], [-q, d]], low = cs.map(([u, v]) => g(u, 42, v)), top = cs.map(([u, v]) => g(u, 54, v))
+    const legs = [[-q + 8, d - 8], [q - 8, d - 8], [-q + 8, -d + 8], [q - 8, -d + 8]], cs = [[-q, -d], [q, -d], [q, d], [-q, d]], near = z < 100, low = cs.map(([u, v]) => g(u, 42, v)), top = cs.map(([u, v]) => g(u, 54, v))
     const back = pts => pts.map(([u, y, k]) => Object.assign(g(u, y, -d - (y - 54) * .12), { corner: !k }))
     bold(() => {
       for (const [u, v] of legs) r('B', beam(...g(u, 48, v), ...g(u * 1.06, 0, v * 1.06), 17 * s), 5)
       // the outline of the slab: its top and the edges below it, one area
       const all = [...top, ...low], hull = (() => { const p = [...all].sort((m, n) => m[0] - n[0] || m[1] - n[1]), half = l => { const h = []; for (const e of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (e[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (e[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(e) } return h.slice(0, -1) }; return [...half(p), ...half(p.reverse())] })()
-      r('R', P(hull), 5); within(P(hull), () => ink(P(top), 5))
+      // a near chair shows the edge of its seat and the seat itself, which is wider at the front, as areas of their own
+      if (near) { const w = q * 1.28, t = [g(-q, 56, -d), g(q, 56, -d), g(w, 56, d), g(-w, 56, d)], f = x < 0 ? 1 : -1; if (Math.abs(x) > 250) at('seatside', 0, 0, 1, 0, () => r('R', P([t[f > 0 ? 1 : 0], t[f > 0 ? 2 : 3], g(f * w, 36, d), g(f * q, 36, -d)]), 5)); at('seat', 0, 0, 1, 0, () => r('R', P(t), 5)); r('R', P([t[0], t[1], g(q, 36, -d), g(-q, 36, -d)]), 5) }
+      else { r('R', P(hull), 5); within(P(hull), () => ink(P(top), 5)) }
       if (z < 100) { r('O', P(back([[-q + 6, 76], [q - 6, 76], [q - 6, 96], [-q + 6, 96]])), 5)
         r('B', B(back([[-q, 50], [-q - 4, 138], [-q * .5, 146, 1], [0, 149, 1], [q * .5, 146, 1], [q + 4, 138], [q, 50], [q - 17, 50], [q - 15, 112], [0, 118, 1], [-q + 15, 112], [-q + 17, 50]])), 5) }
       else r('O', B(back([[-q, 54], [-q - 4, 138], [0, 148, 1], [q + 4, 138], [q, 54]])), 5)
@@ -547,10 +549,12 @@ scene('libraryhall', 'Great Reading Room', () => {
   globe(130, 90, 40, .92); pile(-136, 90, 30, [[0, 58, 'R'], [4, 46, 'U']], 24)
   chair(-330, -36, 8); chair(-166, -40, -8); chair(170, -36, 10); chair(330, -40, -8)
   // the great ring of lamps on its chain
-  { const x = 750, y = 300, cup = (u, v) => { bold(() => { r('B', P([[u - 13, v + 34], [u + 13, v + 34], [u + 13, v - 8], [u - 13, v - 8]])); r('Y', B(`${u - 26},${v}! ${u - 44},${v - 70}! ${u + 44},${v - 70}! ${u + 26},${v}! ${u},${v + 8}`)) }, 1) }
+  { const x = 750, y = 274, cup = (u, v) => { bold(() => { r('B', P([[u - 13, v + 34], [u + 13, v + 34], [u + 13, v - 8], [u - 13, v - 8]])); r('Y', B(`${u - 26},${v}! ${u - 44},${v - 70}! ${u + 44},${v - 70}! ${u + 26},${v}! ${u},${v + 8}`)) }, 1) }
+    // seen from below: the near side of the hoop is the upper one, and under it one sees its whole underside with a glass bowl
     ink(L([[x, -10], [x, 50]]), 8); ink(J(...[-172, 172].map(u => L([[x, 64], [x + u, y - 60]]))), 6); bold(() => { r('O', E(x, 62, 24)) }, 2)
-    r('O', E(x, y, 200, 46)); bold(() => r('O', [['M', x - 200, y], ['C', x - 196, y + 60, x + 196, y + 60, x + 200, y], ['L', x + 200, y + 40], ['C', x + 196, y + 102, x - 196, y + 102, x - 200, y + 40], ['Z']]), 2)
-    for (const [u, v] of [[-186, 10], [0, 34], [186, 10]]) cup(x + u, y + v - 14) }
+    { const a = y + 46, arc = (h, k, back) => back ? ['C', x + 196, h + k, x - 196, h + k, x - 200, h] : ['C', x - 196, h + k, x + 196, h + k, x + 200, h]
+      bold(() => { r('S', [['M', x - 200, a], arc(a, -64), arc(a, 64, true), ['Z']]); r('O', [['M', x - 200, a], ['L', x - 200, a - 44], arc(a - 44, -64), ['L', x + 200, a], arc(a, -64, true), ['Z']]) }, 2); at('bowl', 0, 0, 1, 0, () => r('Y', E(x, a + 4, 116, 25), 5)) }
+    for (const [u, v] of [[-186, -18], [0, -58], [186, -18]]) cup(x + u, y + v) }
 }),
 scene('modernvilla', 'Modern Villa', () => {
   const c = camera(1500, 330, -1700, -38, 2200, 660, 790)
@@ -669,8 +673,8 @@ scene('bookshop', 'Corner Bookshop', () => {
     pen(5, () => { r('G', lobes(a, b + 2, 66, 30, 8, .35)); r('G', lobes(e, f + 2, 54, 27, 8, .35)); r('G', lobes(g, h + 2, 44, 24, 7, .35)); r('G', lobes(i, j + 2, 56, 34, 8, .35)); r('G', lobes(k, l, 44, 30, 7, .35)) })
     head('P', a - 36, b - 40, 40, 10); head('R', a + 36, b - 44, 40, 60); head('P', e - 4, f - 40, 43, 25); head('P', g - 24, h - 30, 32, 30); head('R', g + 26, h - 38, 34, 0); head('P', i - 26, j - 36, 38, 5); head('R', i + 26, j - 50, 40, 44); head('P', k, l - 40, 40, 40) }
   // the shop front: windows full of books
-  const books = (u, y, w, h, s, big = 1) => { let x = u, i = s; while (x < u + w - 24) { const t = [48, 56, 42, 52, 60, 46][i % 6] * big, g = h * [.94, .8, 1, .7, .9, .84][i % 6]; if (x + t > u + w + 6) break; A(['O', 'U', 'Y', 'P', 'G', 'S'][(i * 5 + s) % 6], Q(x, y - g, t, g)); I(J(L([[x + 9, y - g * .8], [x + t - 9, y - g * .8]]), L([[x + 9, y - g * .2], [x + t - 9, y - g * .2]])), 4); x += t; i++ } }
-  const shop = (u, w, big) => { A('G', Q(u - 26, -322, w + 52, 322)); A('M', Q(u, -300, w, 226)); books(u + 16, -80, w - 24, 98, 1 + (w | 0) % 3, big); A('S', Q(u - 26, -78, w + 52, 28)); const n = Math.round(w / 170); each(n, () => r('S', Q(-900, 0, 9, 9))); I(J(...rose8(Math.round(w / 74) - 1, i => L([[u + (i + 1) * w / Math.round(w / 74), -36], [u + (i + 1) * w / Math.round(w / 74), -14]]))), 5) } // (panels out of sight keep the count)
+  const books = (u, y, w, h, s, big = 1) => { let x = u, i = s; while (x < u + w - 24) { const t = [48, 56, 42, 52, 60, 46][i % 6] * big, g = h * [.94, .8, 1, .7, .9, .84][i % 6]; if (x + t > u + w + 6) break; A(['O', 'U', 'Y', 'P', 'G', 'S'][(i * 5 + s) % 6], Q(x, y - g, t, g)); if (big !== 1 || g > 88) I(J(L([[x + 9, y - g * (big === 1 ? .7 : .8)], [x + t - 9, y - g * (big === 1 ? .7 : .8)]]), L([[x + 9, y - g * .2], [x + t - 9, y - g * .2]])), 4); x += t; i++ } }
+  const shop = (u, w, big) => { A('G', Q(u - 26, -322, w + 52, 322)); A('M', Q(u, -300, w, 226)); books(u + 16, -80, w - 24, big ? 98 : 122, 1 + (w | 0) % 3, big || 1); A('S', Q(u - 26, -78, w + 52, 28)); const n = Math.round(w / 170); each(n, () => r('S', Q(-900, 0, 9, 9))); if (big) I(J(...rose8(Math.round(w / 74) - 1, i => L([[u + (i + 1) * w / Math.round(w / 74), -36], [u + (i + 1) * w / Math.round(w / 74), -14]]))), 5) } // (panels out of sight keep the count)
   on(F0, () => shop(-700, 520)); on(S0, () => shop(190, 440, 1.62))
   on(D0, () => { A('G', Q(0, -322, dw, 322)); A('B', Q(22, -256, dw - 44, 252)); A('Y', Q(38, -238, dw - 76, 146)); A('O', Q(38, -74, dw - 76, 52)); A('S', P([[dw / 2 - 26, -190], [dw / 2 + 26, -190], [dw / 2 + 26, -152], [dw / 2 - 26, -152]])); I(L([[dw / 2 - 20, -190], [dw / 2, -214], [dw / 2 + 20, -190]]), 4); I(E(dw - 30, -112, 5), 3, true) })
   bold(() => belt(322, 392, 14, 'S'), 2); on(plane(c, [0, 0, -14], [1, 0, 0]), () => sign('BOOKS', -440, -378, 42, 7, 5)); on(side(c, 14), () => sign('BOOKS', 410, -378, 42, 6, 9))
@@ -678,24 +682,18 @@ scene('bookshop', 'Corner Bookshop', () => {
   // (`more` stripes are out of sight; they keep the count)
   const awn = (P0, a, b, n, more) => bold(() => { each(n, i => { const u = a + (b - a) * i / n, v = a + (b - a) * (i + 1) / n, p = [P0(u, 318, 0), P0(v, 318, 0), P0(v, 246, 120), P0(v, 218, 120), P0((u + v) / 2, 196, 120), P0(u, 218, 120), P0(u, 246, 120)]; r(i % 2 ? 'S' : 'O', [['M', ...p[0]], ['L', ...p[1]], ['L', ...p[2]], ['L', ...p[3]], ['C', ...P0(v, 200, 120), ...P0(v, 198, 120), ...p[4]], ['C', ...P0(u, 198, 120), ...P0(u, 200, 120), ...p[5]], ['L', ...p[6]], ['Z']]); at('flap', 0, 0, 1, 0, () => r(i % 2 ? 'S' : 'O', [['M', ...p[6]], ['L', ...p[2]], ['L', ...p[3]], ['C', ...P0(v, 200, 120), ...P0(v, 198, 120), ...p[4]], ['C', ...P0(u, 198, 120), ...P0(u, 200, 120), ...p[5]], ['Z']], 5)) }); each(more, i => { r('O', Q(-900, 0, 9, 9)); at('flap', 0, 0, 1, 0, () => r('O', Q(-900, 0, 9, 9))) }) }, 2)
   awn((a, y, o) => c(a, y - 14, -o * .62), -870, -150, 7, 2); awn((a, y, o) => c(o * .62, y - 14, a), 150, 680, 3, 1)
-  // the hand cart of old books stands at the curb, in the same perspective as the shop: its long side is drawn like an elevation
-  // and laid on the plane z = Z0, and its end looks at us
-  const Z0 = -424, Z1 = -326, q0 = .54, XC = -80, C3 = (a, b, z) => c(XC + a * q0, -b * q0, z), slab3 = list => P(list.map(v => C3(...v))), sheet = z => (a, b) => C3(a, b, z)
-  at('cart', 0, 0, 1, 0, () => {
-    // two wheels on one axle, and two legs at the other end on which it rests
-    const AX = -96, spokes = () => I(J(...rose8(6, i => L([pol(AX, -76, 22, i * 60 + 30), pol(AX, -76, 56, i * 60 + 30)]))), 6), leg = z => at('leg', 0, 0, 1, 0, () => bold(() => on(sheet(z), () => A('B', P('150,-70 204,-70 198,0 156,0'))), 2))
-    at('farwheel', 0, 0, 1, 0, () => on(sheet(Z1), () => { bold(() => A('Y', E(AX, -76, 74)), 3); spokes() })); leg(Z1 - 4)
-
-    at('bed', 0, 0, 1, 0, () => bold(() => { r('B', slab3([[-206, -152, Z0], [206, -152, Z0], [206, -152, Z1], [-206, -152, Z1]])); r('S', slab3([[206, -152, Z0], [206, -152, Z1], [190, -64, Z1], [190, -64, Z0]])) }, 3))
-    on(sheet(Z0 + 26), () => { bold(() => each(8, i => A(['U', 'Y', 'P', 'G', 'O', 'R', 'U', 'S'][i], [Q(-186, -190, 126, 50), Q(-170, -226, 100, 36), Q(-56, -224, 50, 90), Q(-6, -240, 50, 106), P('50,-222 92,-238 138,-150 96,-136'), Q(110, -186, 84, 50), Q(118, -222, 70, 36), Q(-156, -262, 78, 36)][i])), 2)
-      I(J(L('-164,-180 -164,-162'), L('-82,-180 -82,-162'), L('-44,-204 -18,-204'), L('6,-220 32,-220'), L('6,-204 32,-204'), L('68,-212 90,-221'), L('172,-178 172,-160')), 4) })
-    // the end board stands in front of what lies in the cart
-    at('endboard', 0, 0, 1, 0, () => bold(() => r('S', slab3([[206, -152, Z0], [206, -152, Z1], [190, -64, Z1], [190, -64, Z0]])), 3))
-    // the handle: two posts on the end board and a bar across them, to push it by
-    at('shaft', 0, 0, 1, 0, () => bold(() => { const post = z => r('B', T([C3(200, -112, z), C3(240, -226, z)], [20, 20], 0, 1, false)); post(Z1 - 16); post(Z0 + 16); r('Y', T([C3(240, -226, Z0 - 2), C3(240, -226, Z1 + 2)], [17, 17], 0, 1)) }, 2))
-    on(sheet(Z0), () => { bold(() => A('O', P('-206,-152 206,-152 190,-64 -190,-64')), 3); I(L('-10,-110 168,-110'), 5) })
-    leg(Z0 + 4)
-    at('wheel', 0, 0, 1, 0, () => on(sheet(Z0 - 8), () => { bold(() => A('Y', E(AX, -76, 74)), 4); spokes(); A('O', E(AX, -76, 25), 5) })) })
+  // a plain wooden table before the window, with two open boxes of old books on it; we see its long side and its right end
+  at('table', 0, 0, 1, 0, () => { const T3 = (x, y, z) => c(x, y, z + 18)
+    // a thing with its front at z0 and its right end at x1, as one outline; and its two faces
+    const solid = (x0, x1, y0, y1, z0, z1) => P([[x0, y1, z0], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]].map(p => T3(...p))), faces = (col, x0, x1, y0, y1, z0, z1) => { S3(T3, col, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]); S3(T3, col, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]) }
+    at('tableleg', 0, 0, 1, 0, () => { for (const [x, z] of [[-478, -76], [-178, -76], [-478, -204], [-178, -204]]) bold(() => r('O', solid(x, x + 26, 0, 60, z, z + 18)), 2) })
+    bold(() => faces('O', -490, -140, 52, 72, -214, -48), 3)
+    const crate = (x0, x1, col, list) => { const w = (x1 - x0 - 12) / list.length
+      at('oldbook', 0, 0, 1, 0, () => list.forEach(([b, h], i) => { const a = x0 + 6 + i * w, e = a + w; bold(() => r(b, solid(a, e, 82, h, -196, -76)), 1); L3(T3, [[a + 11, h - 9, -196], [e - 11, h - 9, -196]], 4) }))
+      bold(() => faces(col, x0, x1, 72, 106, -206, -66), 3)
+      at('card', 0, 0, 1, 0, () => { const m = (x0 + x1) / 2; S3(T3, 'S', [[m - 34, 79, -206], [m + 34, 79, -206], [m + 34, 100, -206], [m - 34, 100, -206]], 5) }) }
+    crate(-482, -318, 'Y', [['U', 144], ['G', 137], ['P', 133]]); crate(-312, -148, 'P', [['U', 141], ['Y', 133], ['R', 139]])
+  })
   // a board on the pavement, an open book painted on it
   at('board', 1312, 1352, .8, 0, () => {
     bold(() => { r('B', P('70,-330 104,-330 168,-6 130,-6')); r('O', P('-104,-346 104,-346 136,0 98,0 94,-34 -94,-34 -98,0 -136,0')) }, 4)
@@ -1119,9 +1117,10 @@ scene('balconies', 'Old Town Balconies', () => {
   const bracket = (x, y, k) => at('bracket', x, y, k, 0, () => { bold(() => r('S', B('-34,0! 34,0! 34,50 28,96 0,122 -28,96 -34,50!')), 2); ink(J(L('-18,24 18,24'), O('0,48 0,70 0,92')), 5) })
   for (const [x, y, rows] of [[-900, 200, [[.5, 2], [0, 3], [.5, 1]]], [-900, 690, [[.5, 2], [0, 2]]], [150, 880, [[.5, 2], [0, 2]]]]) patch(x, y, rows, 68, 36, 5, 'O')
   // a vine that climbs from the street behind the great balcony and up between the windows
-  const ivy = (pts, n, q) => { const l = []; ink(O(pts), 8); each(n, i => { if (n > 9 && (i < 3 || i === 4 || i === 9)) return; if (n > 9 && i === 5) return r('G', E(-900, 990, 20)); const { p, t } = along(pts, (i + .45) / n), f = i % 2 ? 1 : -1, a = Math.atan2(t[1], t[0]) * 180 / Math.PI + f * rnd(48, 82), h = q * [1, .86, 1.08, .92][i % 4], w = pol(...p, 14, a), g = (u, v) => pol(...w, h * u, a + v); ink(L([p, w]), 6); r(i % 3 ? 'G' : 'M', B([w, g(.44, -66), g(.66, -40), g(1, 0), g(.66, 40), g(.44, 66)].map((e, k) => k % 3 ? e : Object.assign(e, { corner: true }))), 5); ink(L([w, g(.6, 0)]), 4) }) }
-  ivy([[-900, 1520], [-890, 1440], [-900, 1345]], 1, 84); ivy([[781, 1010], [781, 900], [781, 780], [776, 680], [742, 520], [720, 370], [742, 290], [736, 250]], 10, 74)
-  at('shootleaf', 736, 254, 1, 40, () => { r('M', B('0,0! -30,-22 -28,-48 0,-84! 28,-48 30,-22'), 5); ink(L('0,-8 0,-46'), 4) })
+  const ivy = (pts, n, q) => { each(n, i => { if (n > 9 && (i < 3 || i === 4 || i === 9)) return; if (n > 9 && i === 5) return r('G', E(-900, 990, 20)); const { p, t } = along(pts, (i + .45) / n), f = i % 2 ? 1 : -1, a = Math.atan2(t[1], t[0]) * 180 / Math.PI + f * rnd(48, 82), h = q * [1, .86, 1.08, .92][i % 4], w = pol(...p, 15, a), g = (u, v) => pol(...w, h * u, a + v); r(i % 3 ? 'G' : 'M', B([w, g(.44, -66), g(.66, -40), g(1, 0), g(.66, 40), g(.44, 66)].map((e, k) => k % 3 ? e : Object.assign(e, { corner: true }))), 5); ink(L([w, g(.6, 0)]), 4) }) }
+  ivy([[-900, 1520], [-890, 1440], [-900, 1345]], 1, 84)
+  at('shoot', 0, 0, 1, 0, () => r('G', T([[781, 740], [786, 660], [802, 540], [800, 400], [812, 300], [800, 252]], [14, 14, 14, 14, 13, 11]), 5)); ivy([[781, 1010], [781, 900], [781, 780], [786, 660], [802, 540], [800, 400], [812, 300], [800, 252]], 10, 74)
+  at('shootleaf', 801, 258, 1, 30, () => { r('M', B('0,0! -30,-22 -28,-48 0,-84! 28,-48 30,-22'), 5); ink(L('0,-8 0,-46'), 4) })
   // ---- upstairs on the left: an iron balcony with a quilt over its rail
   zoom(440, 236, .88, 412, 192, () => {
   tall(440, 760, 216, 490, 0); shutter(178, 316, 124, 440, 7); shutter(578, 316, 124, 440, 7)
@@ -1130,7 +1129,7 @@ scene('balconies', 'Old Town Balconies', () => {
   each(6, i => { const x = 198.3 + i * 96.7; r('E', Q(150 + i * 96.7, 590, 96.7, 176)); r(i % 2 ? 'L' : 'R', B([[x, 622], [x + 24, 678], [x, 734], [x - 24, 678]].map((p, k) => k % 2 ? p : Object.assign(p, { corner: true })))) })
   bold(() => r('G', RR(134, 560, 612, 36, 16)), 4)
   { const quilt = B('436,556! 636,556! 640,700 634,842! 580,854 510,844 438,856! 432,700'); bold(() => r('R', quilt), 3); within(quilt, () => each(4, j => each(2, i => { const x = 426 + i * 110, y = 552 + j * 78; r(['Y', 'R', 'K', 'O'][(i + j * 3) % 4], Q(x, y, 110, 78)); if ((i + j) % 2) ink(J(L([[x + 55, y + 26], [x + 55, y + 52]]), L([[x + 42, y + 39], [x + 68, y + 39]])), 5); else ink(J(L([[x + 43, y + 29], [x + 67, y + 49]]), L([[x + 67, y + 29], [x + 43, y + 49]])), 5) }))); ink(quilt, 6) }
-  ink(J(O('224,560 214,510 200,450'), O('322,560 334,500 330,430')), 9); pelar('G', 190, 570, 50, 160); pelar('M', 372, 572, 48, 10); pelar('G', 278, 566, 50, -96); gerbera('R', 198, 430, 58, 12); gerbera('O', 330, 408, 62, 30); head('R', -900, 488, 40, 80) })
+  ink(O('326,560 342,520 362,486'), 9); pelar('G', 190, 570, 50, 160); pelar('M', 372, 572, 48, 10); pelar('G', 278, 566, 50, -96); gerbera('R', 372, 452, 66, 12); gerbera('O', -900, 408, 62, 30); head('R', -900, 488, 40, 80) })
   // ---- upstairs on the right: a small window with its box
   zoom(1085, 176, .8, 1288, 172, () => {
   tall(1096, 500, 172, 290, 0); shutter(864, 250, 112, 262, 4); shutter(1216, 250, 112, 262, 4)
@@ -1147,8 +1146,8 @@ scene('balconies', 'Old Town Balconies', () => {
   each(7, i => { const x = 862 + i * 83.4; r('S', B(`${x - 24},1126! ${x + 24},1126! ${x + 24},1146! ${x + 12},1162 ${x + 28},1220 ${x + 12},1274 ${x + 24},1286! ${x + 24},1302! ${x - 24},1302! ${x - 24},1286! ${x - 12},1274 ${x - 28},1220 ${x - 12},1162 ${x - 24},1146!`)); ink(J(L([[x - 24, 1146], [x + 24, 1146]]), L([[x - 24, 1286], [x + 24, 1286]])), 4) })
   ink(L('774,1304 1450,1304'), 6); bold(() => r('S', Q(778, 1084, 668, 44)), 4)
   // two flower boxes hang from the coping on iron straps: lavender in one, geraniums in the other
-  each(3, i => at('lav', [838, 926, 874][i], 1070, 1, [-13, 0, -4][i], () => { const h = [114, 104, 142][i]; ink(L([[0, 0], [0, -h + 90]]), 7); r('L', B([[0, -h - 26], [22, -h + 4], [30, -h + 44], [22, -h + 84], [0, -h + 98], [-22, -h + 84], [-30, -h + 44], [-22, -h + 4]].map((p, k) => k ? p : Object.assign(p, { corner: true }))), 5); ink(J(...[14, 42, 70].map(v => O([[-15, -h + v - 6], [0, -h + v + 6], [15, -h + v - 6]]))), 4) }))
-  each(6, i => r(i % 2 ? 'M' : 'G', PET([818, 944, 846, 918, 872, 896][i], 1078, [-128, -52, -112, -68, -98, -82][i], 0, [84, 84, 92, 92, 84, 84][i], 30, .5), 5))
+  each(3, i => at('lav', [838, 926, 874][i], 1070, 1, [-13, 0, -2][i], () => { if (i === 1) return; const h = [114, 104, 142][i]; ink(L([[0, 0], [0, -h + 90]]), 7); r('L', B([[0, -h - 26], [22, -h + 4], [30, -h + 44], [22, -h + 84], [0, -h + 98], [-22, -h + 84], [-30, -h + 44], [-22, -h + 4]].map((p, k) => k ? p : Object.assign(p, { corner: true }))), 5); ink(J(...[14, 42, 70].map(v => O([[-15, -h + v - 6], [0, -h + v + 6], [15, -h + v - 6]]))), 4) }))
+  each(6, i => r(i % 2 ? 'M' : 'G', PET([818, 930, 846, 914, 872, 896][i], 1078, [-128, -76, -112, -80, -98, -88][i], 0, [84, 84, 92, 92, 84, 84][i], 30, .5), 5))
   // a small orange tree in the other, with geranium leaves at its foot
   at('trunk', 0, 0, 1, 0, () => r('B', P('1316,1074 1320,950 1342,950 1346,1074'), 5))
   pelar('G', 1248, 1046, 46, 190); pelar('M', 1410, 1046, 46, -10); pelar('M', 1300, 1044, 46, -110); pelar('G', 1356, 1046, 46, -70); r('G', lobes(1331, 914, 74, 64, 11, .34, 8, .05), 6); r('O', E(1292, 896, 18), 5)
@@ -1156,11 +1155,11 @@ scene('balconies', 'Old Town Balconies', () => {
   for (const x of [882, 1330]) { bold(() => r('O', P([[x - 98, 1072], [x + 98, 1072], [x + 84, 1162], [x - 84, 1162]])), 4); at('strap', 0, 0, 1, 0, () => bold(() => { for (const u of [-52, 52]) r('E', B([[x + u - 12, 1168, 1], [x + u - 12, 1068], [x + u, 1058], [x + u + 12, 1068], [x + u + 12, 1168, 1]].map(([a, b, k]) => Object.assign([a, b], { corner: !!k })))) }, 2)); ink(J(...[-52, 52].flatMap(u => [E(x + u, 1092, 3), E(x + u, 1144, 3)])), 5) } })
   // a climbing rose: its stem comes out of the left box, follows the door post and lies down on the arch
   at('garland', 0, 0, 1, 0, () => { const bow = t => [781 * ((1 - t) ** 3 + 3 * (1 - t) ** 2 * t) + 1213 * (3 * (1 - t) * t * t + t ** 3), 673 * ((1 - t) ** 3 + t ** 3) + 441 * 3 * (1 - t) * t], W = [[781, 970], [781, 870], [781, 770], [781, 673], bow(.14), bow(.28), bow(.42), bow(.56), bow(.69)], place = t => { const { p, t: d } = along(W, t); return [p, Math.atan2(d[1], d[0]) * 180 / Math.PI] }
-    ink(O(W), 9)
-    each(9, i => { const [p, a] = place([.05, .17, .3, .41, .52, .63, .74, .85, .97][i]), v = a + (i === 8 ? 12 : i % 2 ? 52 : -56), q = [70, 66, 72, 62, 74, 62, 72, 60, 64][i]; r(i % 2 ? 'M' : 'G', B([p, pol(...pol(...p, q * .4, v), 25, v - 90), pol(...pol(...p, q * .7, v), 21, v - 90), pol(...p, q, v), pol(...pol(...p, q * .7, v), 21, v + 90), pol(...pol(...p, q * .4, v), 25, v + 90)].map((e, k) => k % 3 ? e : Object.assign(e, { corner: true }))), 5); ink(L([p, pol(...p, q * .4, v)]), 4) })
+    at('stem', 0, 0, 1, 0, () => r('G', T([[781, 973], ...W.slice(1)], W.map((_, i) => i > 6 ? 12 : 14), 0, 1, false), 5))
+    each(9, i => { const [p, a] = place([.05, .17, .3, .41, .52, .63, .74, .85, .97][i]), v = a + (i === 8 ? 12 : i % 2 ? 52 : -56), q = [70, 78, 82, 74, 82, 74, 80, 72, 78][i]; if (!i) return r('G', E(-900, 990, 20)); const u0 = pol(...p, i === 8 ? 4 : 13, v); r(i % 2 ? 'M' : 'G', B([u0, pol(...pol(...p, q * .4, v), 25, v - 90), pol(...pol(...p, q * .7, v), 21, v - 90), pol(...p, q, v), pol(...pol(...p, q * .7, v), 21, v + 90), pol(...pol(...p, q * .4, v), 25, v + 90)].map((e, k) => k % 3 ? e : Object.assign(e, { corner: true }))), 5); ink(L([pol(...p, 18, v), pol(...p, q * .46, v)]), 4) })
     // open roses with their hearts rolled up, and buds between them
     each(9, i => { const [p, a] = place([.11, .235, .36, .47, .58, .69, .8, .91, 0][i]), big = i % 2 === 0, c = ['R', 'O', 'R', 'P', 'R', 'O', 'R', 'P', 'R'][i]
-      if (i === 8) return r(c, E(-900, 990, 20)); if (big) { r(c, lobes(...p, 35, 34, 6, .42, i * 23, .05), 5); ink(O([[2, 2], [-4, 3], [-5, -3], [1, -7], [8, -2], [7, 6], [1, 9]].map(([u, v]) => [p[0] + u, p[1] + v])), 4) } else { const v = a - 78, e = pol(...p, 22, v); ink(L([p, e]), 7); const g = (u, w) => pol(...pol(...e, u, v), w, v + 90); r(c, B([g(0, 0), g(14, 21), g(38, 20), g(62, 0), g(38, -20), g(14, -21)].map((e, k) => k % 3 ? e : Object.assign(e, { corner: true }))), 5); ink(P([g(-6, 0), g(2, 13), g(16, 19), g(8, 6), g(14, 0), g(8, -6), g(16, -19), g(2, -13)]), 3, true) } }) })
+      if (i === 8 || !i) return r(c, E(-900, 990, 20)); if (big) { r(c, lobes(...p, 35, 34, 6, .42, i * 23, .05), 5); ink(O([[2, 2], [-4, 3], [-5, -3], [1, -7], [8, -2], [7, 6], [1, 9]].map(([u, v]) => [p[0] + u, p[1] + v])), 4) } else { const v = a - 78, e = pol(...p, 22, v); ink(L([p, e]), 7); const g = (u, w) => pol(...pol(...e, u, v), w, v + 90); r(c, B([g(0, 0), g(14, 21), g(38, 20), g(62, 0), g(38, -20), g(14, -21)].map((e, k) => k % 3 ? e : Object.assign(e, { corner: true }))), 5); ink(P([g(-6, 0), g(2, 13), g(16, 19), g(8, 6), g(14, 0), g(8, -6), g(16, -19), g(2, -13)]), 3, true) } }) })
   // where the plaster has come off, bricks; and cracks in it
   patch(800, 1394, [[.5, 3], [0, 4], [.5, 4]], 78, 38, 5, 'O')
   ink(J(L('880,220 902,250 890,282 916,312'), L('902,250 930,244'), L('520,1420 540,1442 530,1470')), 4)

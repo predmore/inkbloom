@@ -767,24 +767,35 @@ scene('bubbles', 'Soap Bubbles', () => {
   // Others carry their colors as bands that flow across the whole sphere.
   const swirl = (x, y, q, cs, turn, from = -.38, step = .44) => bubble(x, y, q, cs[0], () => { at('swirl', 0, 0, 1, turn, () => [...cs.slice(1)].forEach((c, i) => { const p = wave(q, from + i * step, .1, i * .3); within(E(0, 0, q), () => r(c, [...O(p), ['L', q * 1.3, q * 1.3], ['L', -q * 1.3, q * 1.3], ['Z']])) })); ink(ARC(0, 0, q * .8, 198, 226), q > 80 ? 8 : 6); ink(ARC(0, 0, q * .8, 236, 250), q > 80 ? 8 : 6) })
   const tiny = (x, y, q, c) => bubble(x, y, q, c, () => { ink(ARC(0, 0, q * .58, 195, 255), 6); if (q > 34) ink(ARC(0, 0, q * .62, 30, 60), 4) })
-  // The largest one mirrors the whole garden out to its own edge, where two thin bands of color run along the rim: house and tree stand on the round of the meadow,
-  // each upright to it, and the flowers nearest to us grow in from the rim.
-  bubble(934, 548, 384, 'M', q => { r('Y', E(-q * .035, -q * .035, q * .95)); const view = E(0, 0, q * .68); at('meadow', -q * .075, -q * .075, 1.286, 0, () => { r('K', view); within(view, () => {
-      r('Y', E(26, -178, 28)); ring(10, (_, a) => ink(L([pol(26, -178, 38, a), pol(26, -178, 52, a)]), 5))
-      r('L', B('-300,120! -300,-6 -200,-30 -120,4 -20,-40 90,-22 190,-62 300,0! 300,300! -300,300!')); r('G', E(0, 430, 410))
-      r('S', B('-96,36! -58,28! -24,84 2,130 44,190 96,290! -32,290! -24,206 -44,146 -70,90'))
-      at('home', -58, 34, .92, -9, () => { bold(() => { r('S', Q(-58, -92, 116, 96)); r('R', P('-82,-90 0,-164 82,-90')) }, 2); r('O', ARCH(-44, -60, 38, 64)); at('pane', 0, 0, 1, 0, () => r('Y', Q(10, -66, 36, 36), 5)); dot(0, -118, 8) })
-      at('oak', 92, 34, 1, 12, () => bold(() => { r('O', B('-40,12! -24,-6 -21,-40 -24,-84! 24,-84! 21,-40 24,-6 40,12! 0,6')); r('G', B(span(30, i => { const z = i % 3 ? 1.1 : .94; return Object.assign(pol(0, -116, 54 * z, i * 12 - 90), { corner: !(i % 3) }) }))) }, 2)); 
-      // one tulip on each side of the path: x, height of the blossom, foot, size
-      for (const [x, y, g, f, l, k, c] of [[-150, 116, -138, 190, 50, .56, 'R'], [120, 134, 116, 215, 56, .7, 'P']]) { ink(L([[x, y], [g, f]]), 7); r('M', TF(LF(l, 48), g, f, 1, 48)); at('blade', 0, 0, 1, 0, () => r('M', TF(LF(l, 48), g, f, 1, -48))); r(c, TF(SY('0,-62! 18,-34 42,-66! 50,0 32,34 0,40!'), x, y, k)) }
-    }); ink(view, 6) }); window4(q, 'S', 0, [.75, .838, .862, .95]) })
-  film2(1204, 1034, 196, 'OLPM')
-  // The stream: it rises from the ring of the wand in one long bend, every bubble larger than the one before and half over its edge,
-  // up to the great one.
-  each(7, i => { const [x, y, q, c, turn] = [[400, 626, 25, 'P'], [366, 580, 36, 'Y'], [304, 508, 52, 'M'], [212, 420, 78, 'LK'], [74, 300, 112, 'YPS', -18], [214, 92, 126, 'PLM'], [414, 190, 142, 'MYOS', -32]][i]
+  // The largest one mirrors the whole garden out to its own edge, where two thin bands of color run along the rim. The scene is drawn flat and then bent with
+  // the sphere: what stands in the middle is large, and towards the rim everything leans over and crowds together.
+  const bow = (x, y) => { const k = Math.sqrt(1 + (x * x + y * y) / 176400); return [x / k, y / k] }
+  const bend = sh => { let a = [0, 0], first = a; const out = [], to = (n, f) => each(n, i => out.push(['L', ...bow(...f((i + 1) / n))])); for (const [o, ...v] of sh) { const p = a; if (o === 'M') { a = first = v; out.push(['M', ...bow(...v)]) } else if (o === 'L') { to(8, t => mid(p, v, t)); a = v } else if (o === 'C') { const [x1, y1, x2, y2, x3, y3] = v; to(10, t => { const s = 1 - t, m = (q, b, c, d) => s * s * s * q + 3 * s * s * t * b + 3 * s * t * t * c + t * t * t * d; return [m(p[0], x1, x2, x3), m(p[1], y1, y2, y3)] }); a = [x3, y3] } else { to(8, t => mid(p, first, t)); out.push(['Z']); a = first } } return out }
+  const leaves = (x, y, a, b, n = 8) => B(span(n * 3, i => { const z = i % 3 ? 1.1 : .93, [u, v] = pol(0, 0, z, i * 120 / n - 90); return Object.assign([x + a * u, y + b * v], { corner: !(i % 3) }) }))
+  bubble(934, 548, 384, 'M', q => { r('Y', E(-q * .035, -q * .035, q * .95)); const view = E(0, 0, q * .68); at('garden', -q * .075, -q * .075, 1.286, 0, () => { r('K', view); within(view, () => {
+      const R = (c, sh, w) => r(c, bend(sh), w), I = (sh, w = 5) => ink(bend(sh), w)
+      R('Y', E(104, -262, 27)); ring(10, (_, a) => I(L([pol(104, -262, 38, a), pol(104, -262, 52, a)])))
+      R('L', B('-500,90! -400,0 -270,-66 -150,-30 -20,-6 80,-20 200,-66 320,-40 500,90! 500,400! -500,400!')); R('G', B('-500,160! -330,82 -180,46 0,36 180,46 330,82 500,160! 500,700! -500,700!'))
+      // the cottage: chimney, wall, a broad roof of tiles with a round window in it, door and windows
+      bold(() => { R('O', Q(4, -214, 44, 70)); R('S', Q(-162, -72, 232, 142)); const roof = P('-196,-62 -148,-158 54,-158 102,-62'); R('R', roof); short(bend(roof), () => each(3, j => each(8, i => { const x = -190 + i * 42 + j % 2 * 21, y = -130 + j * 28; I(O([[x - 17, y - 9], [x, y + 7], [x + 17, y - 9]]), 4) })), 9) }, 3)
+      R('Y', E(-47, -112, 24))
+      R('O', ARCH(-74, -32, 56, 102)); dot(...bow(-32, 26), 5); for (const x of [-148, 4]) { R('Y', Q(x, -40, 52, 54)); I(L([[x + 26, -40], [x + 26, 14]])); I(L([[x, -13], [x + 52, -13]])) }
+      // the old tree beside it carries three masses of leaves
+      bold(() => { R('O', B('152,70! 170,32 170,-60! 214,-60! 212,32 232,70! 192,62')); R('M', leaves(142, -96, 46, 42, 7)); R('M', leaves(242, -94, 46, 42, 7)); R('G', leaves(192, -152, 62, 48, 8)) }, 2)
+      for (const [x, y] of [[168, -160], [208, -150], [134, -90], [252, -88]]) I(O([[x - 12, y + 5], [x, y - 7], [x + 12, y + 5]]))
+      // path, and a fence with a gap for it
+      R('S', B('-76,70! -16,70! -12,120 20,200 64,290 140,420! -80,420! -46,300 -68,200 -84,120'))
+      const foot = x => 159 + (x / 330) ** 2 * 50; for (const l of [[-330, -128], [-14, 330]]) I(O(span(9, (_, t) => { const x = l[0] + (l[1] - l[0]) * t; return [x, foot(x) - 34] })), 12)
+      for (const [x, w] of [[-146, 36], [-198, 38], [-254, 42], [-312, 42], [6, 36], [58, 36], [112, 38], [168, 40], [228, 42]]) { const y = foot(x), h = w / 2; R('Y', P([[x - h, y], [x - h, y - 58], [x, y - 82], [x + h, y - 58], [x + h, y]])) }
+      // the flowers nearest to us grow in from the rim
+      for (const [x, list] of [[-176, [[-166, 200, 38, 'R'], [-104, 250, 36, 'P']]], [176, [[104, 250, 36, 'P'], [166, 200, 38, 'R']]]]) { bold(() => R('M', leaves(x, 312, 130, 100, 11)), 2); for (const [u, v, k, c] of list) { R(c, leaves(u, v, k, k, 5)); dot(...bow(u, v), 7) } }
+    }); ink(view, 6) }); window4(q, 'S', 4, [.772, .85, .874, .95]) })
+  film2(1190, 1010, 196, 'OLPM')
+  // The stream: it rises from the ring of the wand in one long bend, every bubble larger than the one before, each floating free of the next.
+  each(7, i => { const [x, y, q, c, turn] = [[428, 618, 25, 'P'], [352, 568, 36, 'Y'], [450, 494, 50, 'M'], [298, 420, 78, 'LK'], [82, 306, 112, 'YPS', -18], [232, 74, 126, 'PLM'], [420, 196, 142, 'MYOS', -32]][i]
     if (i < 3) tiny(x, y, q, c); else if (turn) swirl(x, y, q, c, turn, c.length > 3 ? -.5 : -.3, c.length > 3 ? .4 : .5); else film2(x, y, q, c) })
   // Beyond the great one the stream goes on round it, down the right side and below, and gets small again.
-  film2(1322, 166, 112, 'LS'); tiny(1396, 72, 42, 'Y'); swirl(1436, 322, 100, 'SPL', -28, -.3, .5); tiny(1368, 416, 40, 'O'); film2(1384, 838, 84, 'YK'); tiny(1432, 742, 38, 'P'); swirl(946, 1128, 104, 'YML', -20, -.3, .5); tiny(884, 1244, 46, 'P'); tiny(812, 1168, 34, 'O'); film2(110, 812, 82, 'RY'); tiny(180, 900, 40, 'L')
+  film2(1322, 166, 112, 'LS'); tiny(1396, 72, 42, 'Y'); swirl(1456, 374, 100, 'SPL', -28, -.3, .5); tiny(1446, 540, 40, 'O'); film2(1414, 794, 84, 'YK'); tiny(1448, 646, 36, 'P'); swirl(896, 1164, 104, 'YML', -20, -.3, .5); tiny(1046, 1262, 46, 'P'); tiny(742, 1098, 34, 'O'); film2(110, 812, 82, 'RY'); tiny(214, 924, 40, 'L')
   // The table, with the open jar and the wand that made them.
   const cloth = (i, y) => [C + (i - 4) * 187.5 * (1 + (y - 1336) / 900), y]; each(2, j => each(8, i => r((i + j) % 2 ? 'S' : 'R', P([cloth(i, 1336 + j * 78), cloth(i + 1, 1336 + j * 78), cloth(i + 1, 1414 + j * 100), cloth(i, 1414 + j * 100)]))))
   ink(L('0,1336 1500,1336'), 9)
@@ -849,6 +860,9 @@ scene('contours', 'Contour Map', () => {
   const A = (x, y) => least(cone(x, y, 496, 508, .75, 1.12, 380), -46 - bed(x, y), x - 138, y - 138), H = (x, y) => least(cone(x, y, 1180, 566, 1.3, 1.14, 190), -40 - bed(x, y), 1362 - x, y - 356), step = 47
   const lines = (f, hue) => each(hue.length, i => { for (const l of iso(f, i * step, 120, 120, 1380, 1380, 12)) { if (l.length < 14) continue; const sh = softsA(l, 26, 4); if (i % 4) r(hue[i], sh, 6); else bold(() => r(hue[i], sh), 2) } })
   lines(A, 'MYSORBPS'); lines(H, 'MYSO')
+  // The road comes over the bridge, runs through the village and leaves the map in the east; one arm leads down to the fields, another round the single house to them.
+  const roads = [[[[920, 722], [966, 756], [1002, 800], [1016, 880], [1018, 960]], 18], [[[1000, 960], [1140, 960], [1280, 960], [1420, 960]], 20], [[[1018, 960], [960, 962], [920, 978], [908, 1020], [914, 1120]], 18], [[[1234, 960], [1236, 1020], [1224, 1070], [1194, 1100], [1150, 1108], [1060, 1108]], 18]].map(([p, q]) => barsA(smooth(p, 60), q)), road = (x, y) => meltsA(6, ...roads.map(f => f(x, y)))
+  pen(5, () => at('lane', 0, 0, 1, 0, () => within(map, () => { const l = iso(road, 0, 840, 680, 1440, 1180, 6).map(q => softsA(q, 14, 4)); r('S', l.flat()) })))
   // Fields bend round the lake in three strips, each ploughed or planted along its own curve.
   const fx = 650, fy = 1206, strip = [[230, 300, -23, 2], [230, 300, 2, 27], [300, 372, -23, 1], [300, 372, 1, 25], [372, 446, -23, 0], [372, 446, 0, 22]], field = i => r('YOSMOY'[i], SEC(fx, fy, ...strip[i]))
   bold(() => { each(4, field); at('field', 0, 0, 1, 0, () => { field(4); field(5) }) }, 2)
@@ -859,26 +873,24 @@ scene('contours', 'Contour Map', () => {
   r('S', B('530,1236 566,1210 616,1214 640,1238 606,1260 556,1260')); for (const [x, y, w] of [[590, 1156, 26], [612, 1290, 26]]) ink(O([[x - w, y], [x - w / 2, y - 7], [x, y], [x + w / 2, y - 7], [x + w, y]]), 5)
   at('boat', 744, 1232, 1.45, 0, () => { bold(() => { r('R', B('-46,-4! 0,2 46,-4! 32,28 -32,28')); r('Y', P([[-4, -10], [-4, -84], [42, -10]])) }, 2); ink(L('-4,-84 -4,0'), 6) })
   // A footpath leads from the summit over a bridge to the village and on to the other top.
-  const path = way([[506, 540], [640, 640], [752, 676], [866, 700], [980, 776], [1060, 786], [1120, 724], [1156, 598]]), off = (x, y) => -bed(x, y)
-  { const n = Math.round(path.all / 36); each(n, i => { const a = path.off((i + .2) / n, 0), b = path.off((i + .8) / n, 0); if (off(...a) > 12 && off(...b) > 12) ink(L([a, b]), 8) }) }
+  const path = way([[506, 540], [640, 640], [752, 676], [866, 700], [980, 776], [1040, 782], [1100, 728], [1150, 598]]), off = (x, y) => -bed(x, y)
+  { const n = Math.round(path.all / 36); each(n, i => { const a = path.off((i + .2) / n, 0), b = path.off((i + .8) / n, 0); if (off(...a) > 12 && off(...b) > 12 && road(...a) < -5 && road(...b) < -5) ink(L([a, b]), 8) }) }
   { let best = [1e9]; each(300, i => { const q = path.at(i / 299), d = off(q.x, q.y); if (d < best[0]) best = [d, q.x, q.y, q.a] }); at('bridge', best[1], best[2], 1, best[3], () => { bold(() => r('B', RR(-70, -30, 140, 60, 8)), 3); each(4, i => ink(L([[-42 + i * 28, -14], [-42 + i * 28, 14]]), 5)) }) }
   for (const [x, y, q] of [[477, 510, 30], [1166, 556, 34]]) { ink(P([[x - q * .8, y + q * .5], [x, y - q * .8], [x + q * .8, y + q * .5]]), 4, true) }
-  // The village on the plain: a lane turns off the footpath, and church and houses stand along it in one row, one more across the way.
-  const turnoff = barsA([[1010, 796], [1012, 860], [1016, 930], [1020, 992]], 17), street = barsA([[892, 996], [1040, 996], [1200, 992], [1330, 996]], 20)
-  pen(5, () => at('lane', 0, 0, 1, 0, () => r('S', softsA(iso((x, y) => meltsA(7, turnoff(x, y), street(x, y)), 0, 860, 760, 1380, 1040, 6)[0], 14, 4))))
+  // The village on the plain: church and houses stand along the road in one row, one more across the way.
   const cot = (x, y, q, c, c2) => at('cot', x, y, q, 0, () => { bold(() => { r(c, Q(-36, -48, 72, 48)); r(c2, P('-48,-44 0,-92 48,-44')) }, 2); at('door', 0, 0, 1, 0, () => r('B', ARCH(-31, -38, 28, 38), 5)) })
-  at('church', 1114, 980, 1.06, 0, () => { bold(() => { r('S', Q(10, -66, 88, 66)); r('R', P('4,-62 26,-108 82,-108 104,-62')); r('S', Q(-40, -108, 50, 108)); r('U', P('-48,-104 -15,-160 18,-104')) }, 2); at('door', 0, 0, 1, 0, () => r('B', ARCH(-29, -44, 28, 44), 5)); dot(-15, -78, 8) })
-  cot(925, 980, 1.24, 'Y', 'R'); cot(1296, 980, 1.08, 'Y', 'O'); cot(1150, 1096, 1.08, 'P', 'O')
+  at('church', 1120, 942, 1.06, 0, () => { bold(() => { r('S', Q(10, -66, 88, 66)); r('R', P('4,-62 26,-108 82,-108 104,-62')); r('S', Q(-40, -108, 50, 108)); r('U', P('-48,-104 -15,-160 18,-104')) }, 2); at('door', 0, 0, 1, 0, () => r('B', ARCH(-29, -44, 28, 44), 5)); dot(-15, -78, 8) })
+  cot(941, 942, 1.07, 'Y', 'R'); cot(1296, 942, 1.08, 'Y', 'O'); cot(1138, 1090, 1.05, 'P', 'O')
   // One great wood in the south-west and a small one in the north-east. Firs, round trees on their trunks and slim poplars stand in rows,
   // the front ones larger and laid over the feet of those behind.
   const fir = (x, y, q) => { r('M', TF(SY('0,-152! 38,-94 27,-96! 53,-48 41,-50! 66,0! 24,9 0,11'), x, y, q)); for (const [a, b, c, d] of [[-10, -98, 3, -90], [8, -58, 24, -48], [-34, -24, -14, -14]]) ink(L([[x + a * q, y + b * q], [x + c * q, y + d * q]]), 5) }
   const round = (x, y, q) => { r('B', TF(P('-22,-52 22,-52 24,6 -24,6'), x, y, q)); r('Y', B(span(7, i => pol(x, y - 98 * q, (i % 2 ? 54 : 61) * q, i * 360 / 7 - 90)))); ink(O([[x - 22 * q, y - 98 * q], [x - 4 * q, y - 116 * q], [x + 18 * q, y - 104 * q]]), 5) }
   const poplar = (x, y, q) => { r('O', TF(SY('0,-172! 30,-112 36,-46 16,6 0,9'), x, y, q)); for (const [u, v] of [[-5, -104], [8, -70], [-9, -40]]) ink(O([[x + (u - 9) * q, y + (v + 7) * q], [x + u * q, y + (v - 5) * q], [x + (u + 9) * q, y + (v + 7) * q]]), 5) }
   const grove = list => at('grove', 0, 0, 1, 0, () => list.forEach(([t, ...v]) => t(...v)))
-  grove([[fir, 192, 1048, .8], [poplar, 346, 1076, .7], [round, 270, 1078, .82], [fir, 412, 1092, .76], [round, 404, 1182, .84], [poplar, 196, 1160, .9], [fir, 306, 1184, 1], [round, 204, 1268, .98], [poplar, 384, 1270, .84], [fir, 290, 1280, 1], [fir, 204, 1356, .96], [round, 340, 1362, 1], [fir, 436, 1358, .8]]); grove([[round, 604, 1040, .8], [fir, 522, 1058, .8]])
+  grove([[fir, 192, 1048, .8], [poplar, 346, 1076, .7], [round, 270, 1078, .82], [fir, 412, 1092, .76], [round, 428, 1190, .88], [poplar, 196, 1160, .9], [fir, 306, 1184, 1], [round, 204, 1268, .98], [poplar, 384, 1270, .84], [fir, 290, 1280, 1], [fir, 204, 1356, .96], [round, 340, 1362, 1], [fir, 436, 1358, .8]]); grove([[round, 604, 1040, .8], [fir, 522, 1058, .8]])
   grove([[fir, 1116, 262, .78], [round, 1206, 272, .8], [poplar, 1304, 274, .72], [round, 1146, 344, .8], [fir, 1256, 348, .9]])
   // The compass on level ground.
-  at('compass', 1240, 1238, 1, 0, () => { bold(() => r('S', E(0, 0, 118)), 4); ring(16, (_, a) => a % 90 && ink(L([pol(0, 0, 96, a), pol(0, 0, 107, a)]), 5)); ring(4, (_, a) => { r('R', P([[0, 0], pol(0, 0, 50, a - 135), pol(0, 0, 104, a - 90)])); r('Y', P([[0, 0], pol(0, 0, 50, a - 45), pol(0, 0, 104, a - 90)])) }) })
+  at('compass', 1244, 1246, .94, 0, () => { bold(() => r('S', E(0, 0, 118)), 4); ring(16, (_, a) => a % 90 && ink(L([pol(0, 0, 96, a), pol(0, 0, 107, a)]), 5)); ring(4, (_, a) => { r('R', P([[0, 0], pol(0, 0, 60, a - 135), pol(0, 0, 104, a - 90)])); r('Y', P([[0, 0], pol(0, 0, 60, a - 45), pol(0, 0, 104, a - 90)])) }) })
   ink(map, 10)
 }),
 scene('pinwheelquilt', 'Pinwheels and Geese', () => {
@@ -910,20 +922,24 @@ scene('mazepath', 'Garden Labyrinth', () => {
     for (const x of [-390, -300, -210, -110, 110, 210, 300, 390]) if (k !== 2 || Math.abs(x) > 200) for (const s of [1, -1]) ink(O([[x - 16, y + s * 3], [x, y + s * 11], [x + 16, y + s * 9]]), 5) }))
   // Beds of flowers in the corners.
   each(4, k => at('bed', C, C, 1, k * 90, () => { bold(() => r('G', E(-C, -C, 290)), 3); r('S', E(-C, -C, 242)); each(9, i => dot(...pol(-C, -C, 266, 5 + i * 10), 8)); const x = -C + 100, y = -C + 100;  shareAt(x, y, 6, () => { r(k % 2 ? 'P' : 'R', TF(RP(76, 86), 0, 0)); ink(L('0,-46 0,-66'), 5) }, 0, 300); r('Y', E(x, y, 26)) }))
-  // Daisies and tufts of grass in the lawn.
-  at('lawn', 0, 0, 1, 0, () => { for (const [x, y] of [[262, 247], [1238, 247], [214, 1124], [1286, 1124]]) { r('S', B(span(28, i => pol(x, y, 41 + 6 * Math.cos(i * Math.PI / 2), i * 360 / 28)))); dot(x, y, 9) } })
-  for (const [x, y] of [[124, 384], [330, 150], [122, 1010], [126, 720], [300, 1190], [410, 120], [120, 560]]) for (const f of [1, -1]) { const u = C + f * (C - x); ink([O([[u - 18, y - 22], [u - 10, y - 10], [u - 6, y]]), L([[u, y - 32], [u, y]]), O([[u + 18, y - 22], [u + 10, y - 10], [u + 6, y]])].flat(), 6) }
+  // Clipped beds follow the round of the labyrinth between two strips of lawn, cut by narrow ways; where the garden is wide they hold the large flowers.
+  { const mx = C, my = 671, q0 = 571, gap = 30, side = (x, y) => Math.min(x - 68, y - 68, 1432 - y, Math.hypot(x - mx, y - my) - q0, Math.hypot(x, y) - 296, Math.hypot(x, y - 1500) - 296, Math.hypot(x - 560, y - 1342) - 78) - gap
+    const cuts = [[-112, -128.5, 'P'], [-128.5, -150, 'G', 1], [-150, -170, 'Y'], [-170, -190, 'P'], [-190, -208, 'Y'], [-208, -228, 'G', 1], [-228, -252, 'G', 1]]
+    for (const f of [1, -1]) at('hedge', f > 0 ? 0 : 1500, 0, [f, 1], 0, () => cuts.forEach(([a, b, c, plain]) => { const inside = (x, y) => { const q = Math.hypot(x - mx, y - my), t = Math.atan2(y - my, x - mx) * 180 / Math.PI, u = t > 0 ? t - 360 : t; return Math.min(side(x, y), q * Math.min(a - u, u - b) * Math.PI / 180 - 13) }
+      for (const l of iso(inside, 0, 40, 40, 740, 1460, 6)) if (l.length > 16) bold(() => r(c, softsA(l, 18, 4)), 2); if (!plain) each(40, j => each(22, k => { const x = 62 + k * 34 + j % 2 * 17, y = 82 + j * 30; if (inside(x, y) > 14) dot(x, y, 5) })) })) }
+  // Large flowers in the beds.
+  at('lawn', 0, 0, 1, 0, () => { for (const [x, y] of [[262, 247], [1238, 247], [214, 1124], [1286, 1124]]) { r('S', B(span(28, i => pol(x, y, 38 + 6 * Math.cos(i * Math.PI / 2), i * 360 / 28)))); dot(x, y, 6) } })
   // The hedge is one round green field. The path is a single way through it: four rounds as wide as the hedge beside them, never a fork, always to the middle.
   const g = 110, R = span(5, i => 617 - i * g), a0 = (q, x) => Math.acos(x / q), hw = 27
   const arc = (q, x0, x1) => { const full = x0 < 0 ? [a0(q, x0), a0(q, x1) + 2 * Math.PI] : [a0(q, x0), a0(q, x1) - 2 * Math.PI], n = Math.round(q / 4); return span(n, (_, t) => { const a = full[0] + (full[1] - full[0]) * t; return [q * Math.cos(a), q * Math.sin(a)] }) }
-  const down = (x, q0, q1) => span(8, (_, t) => [x, q0 + (q1 - q0) * t]), s = 55, e = 220, Y = q => Math.sqrt(q * q - s * s)
-  const legs = [[[0, 1070], [0, 980], [0, 890], [0, 800], [0, 745], [-9, 705], [-32, 668], [-50, 630], [-s, 585], ...down(-s, 540, Y(R[2]))], arc(R[2], -s, e), arc(R[1], e, -e), arc(R[0], -e, s), down(s, Y(R[0]), Y(R[3])), arc(R[3], s, -s), down(-s, Y(R[3]), 110)]
+  const down = (x, q0, q1) => span(8, (_, t) => [x, q0 + (q1 - q0) * t]), s = 55, sx = 110, eL = .34, eR = .6, Y = (q, x) => Math.sqrt(q * q - x * x)
+  const legs = [[[0, 1070], [0, 980], [0, 890], [0, 800], [0, 740], [0, 690], [0, 640], [0, 590], ...down(0, 540, R[2])], arc(R[2], -1, R[2] * eR), arc(R[1], R[1] * eR, -R[1] * eL), arc(R[0], -R[0] * eL, sx), down(sx, Y(R[0], sx), Y(R[3], sx)), arc(R[3], sx, -s), down(-s, Y(R[3], s), 110)]
   const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), cut = (l, d) => { let k = 1, sum = 0; while (k < l.length - 1 && (sum += len(l[k], l[k - 1])) < d) k++; return l.slice(k) }, u = i => (i === 1 || i === 2 || i === 7 || i === 8), line = []
   legs.forEach((q, i) => { let own = q; if (i && !u(i - 1)) own = cut(own, 34); if (i < legs.length - 1 && !u(i)) own = cut([...own].reverse(), 34).reverse(); line.push(...own); if (i === legs.length - 1) return
     const a = own.at(-1); if (u(i)) { const z = own.at(-2), b = legs[i + 1][0], m = mid(a, b), t = [(a[0] - z[0]) / len(a, z), (a[1] - z[1]) / len(a, z)]; each(9, k => { const v = (k + 1) * Math.PI / 10; line.push([m[0] + (a[0] - m[0]) * Math.cos(v) + t[0] * g / 2 * Math.sin(v), m[1] + (a[1] - m[1]) * Math.cos(v) + t[1] * g / 2 * Math.sin(v)]) }) }
     else { const corner = q.at(-1), n = legs[i + 1], b = (u(i) ? n : cut(n, 34))[0]; each(7, k => { const v = (k + 1) / 8; line.push(mid(mid(a, corner, v), mid(corner, b, v), v)) }) } })
-  const path = way(line, true), wide = v => { const d = v * path.all; return d < 340 ? hw + 5 + (340 - d) * .36 : hw + Math.max(0, 5 - (d - 340) * .1) }
-  const off = far(line), cy = 668, k0 = .82; bold(() => r('G', E(C, cy, 700 * k0)), 6); at('maze', C, cy, k0, 0, () => {
+  const path = way(line, true), wide = v => { const d = v * path.all; return d < 340 ? hw + 5 + (340 - d) * .24 : hw + Math.max(0, 5 - (d - 340) * .1) }
+  const off = far(line), cy = 671, k0 = .81; bold(() => r('G', E(C, cy, 700 * k0)), 6); at('maze', C, cy, k0, 0, () => {
     const balls = span(5, i => 672 - i * g).flatMap((q, i) => [180, 270, 0].map(a => [...pol(0, 0, i ? q : 667, a), i ? 35 : 32]))
     // The hedges are calm: a few open strokes in the middle of each row.
     each(5, i => { const q = R[i] + g / 2, n = Math.round(q / 42); each(n, k => { const a = 110 + (k + .5) * 320 / n, p = (d, h = 0) => pol(0, 0, q + h, a + d * 57.3 / q); if (balls.every(([x, y]) => Math.hypot(x - p(0)[0], y - p(0)[1]) > 56) && off(...p(0)) > g / 2 - 7 && off(...p(30)) > g / 2 - 9 && off(...p(-30)) > g / 2 - 9) ink(O([p(-15, -6), p(0, 6), p(15, -6)]), 5) }) })
@@ -933,10 +949,10 @@ scene('mazepath', 'Garden Labyrinth', () => {
     // The fountain in the middle.
     at('middle', 0, 0, .95, 0, () => { bold(() => r('S', E(0, 0, 216)), 4); shareAt(0, 0, 8, () => { r('P', TF(RP(184, 144), 0, 0)); ink(O('-18,-150 0,-160 18,-150'), 5) }, 22.5, 300); r('K', E(0, 0, 124)); ring(8, (_, a) => ink(O([pol(0, 0, 66, a), pol(0, 0, 92, a + 6), pol(0, 0, 108, a + 22)]), 5)); r('U', E(0, 0, 54)); r('S', E(0, 0, 26)) }) })
   // The way is paved where it leads up to the hedge; three beams lie across it at the only entrance. Like all of the garden they are seen from above.
-  each(2, i => { const y = [1412, 1462][i], w = 56 + i * 24; ink(L([[gx - w, y], [gx + w, y]]), 5) })
+  each(2, i => { const y = [1412, 1462][i], w = 42 + i * 12; ink(L([[gx - w, y], [gx + w, y]]), 5) })
   bold(() => at('pergola', 0, 0, 1, 0, () => { for (const y of [1262, 1338]) { r('O', RR(gx - 96, y, 192, 32, 6)); for (const f of [-1, 1]) dot(gx + f * 78, y + 16, 5) } }), 3)
   // On either side of the way a ball of box in a round tub, and two flowers, seen from above.
   for (const f of [1, -1]) at('tub', gx + f * 190, 1342, 1, 0, () => { bold(() => r('O', E(0, 0, 72)), 3); r('G', B(span(18, i => pol(0, 0, i % 2 ? 43 : 37, i * 20)))); ink([[-15, -14], [15, 15]].map(([x, y]) => O([[x - 10, y + 5], [x, y - 5], [x + 10, y + 5]])).flat(), 5) })
-  for (const f of [1, -1]) for (const [x, y, c, c2] of [[344, 1352, 'P', 'Y'], [420, 1254, 'R', 'Y']]) at('star', gx + f * x, y, 1, 0, () => { r(c, B(span(30, i => pol(0, 0, [34, 47, 52, 52, 47][i % 5], i * 12 + 6)))); ring(6, (_, a) => ink(L([pol(0, 0, 30, a + 6), pol(0, 0, 38, a + 30 - 24)]), 4)); r(c2, E(0, 0, 18)) })
+  for (const f of [1, -1]) for (const [x, y, c, c2] of [[356, 1340, 'P', 'Y'], [428, 1250, 'R', 'Y']]) at('star', gx + f * x, y, .97, 0, () => { r(c, B(span(30, i => pol(0, 0, [34, 47, 52, 52, 47][i % 5], i * 12 + 6)))); ring(6, (_, a) => ink(L([pol(0, 0, 30, a + 6), pol(0, 0, 38, a + 30 - 24)]), 4)); r(c2, E(0, 0, 18)) })
 }),
 ]

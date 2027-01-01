@@ -337,7 +337,7 @@ scene('moonlanding', 'Footsteps on the Moon', () => {
   bold(() => solid(oct, y0, y1, 'OYOK'), 6)
   // cabin: a faceted front pushed back, the engine room behind it
   bold(() => {
-    solid([[-2.5, -1.7], [-2.5, -.75], [1.1, -.75], [1.1, -1.7]], y1, 4.25, 'OYK')
+    solid([[-1.72, -1.3], [-2.02, -.9], [1.1, -.9], [1.1, -1.3]], y1, 4.1, 'OYK')
     const front = [[-1.05, 3.1], [-1.5, 3.7], [-1.5, 4.9], [-.95, 5.7], [.95, 5.7], [1.5, 4.9], [1.5, 3.7], [1.05, 3.1]], zf = 1.65, zb = -1.05
     front.forEach(([x, y], i) => { const [u, v] = front[(i + 1) % 8], q = [[x, y, zb], [u, v, zb], [u, v, zf], [x, y, zf]].map(e => p(...e)); if (frontSA(q)) r('LEOESESE'[i], P(q)) })
     r('S', poly(front.map(([x, y]) => [x, y, zf])))
@@ -363,8 +363,8 @@ scene('moonlanding', 'Footsteps on the Moon', () => {
   bold(() => solid([[-1.3, 1.65], [-1.3, 2.5], [1.3, 2.5], [1.3, 1.65]], 2.9, 3.36, 'EEK'), 4)
   // two rails with the steps between them
   const step = (x, u) => [x, 2.94 - 1.99 * u, 2.52 + 1.54 * u]
-  bold(() => { r('E', E(-900, -900, 20)); at('behind', 0, 0, 1, 0, () => { r('O', poly([step(-.3, 0), step(.3, 0), step(.3, .62), step(-.3, .62)])); r('E', poly([step(-.3, .62), step(.3, .62), step(.3, .98), step(-.3, .98)])) }); at('rail', 0, 0, 1, 0, () => { for (const s of [-1, 1]) r('S', poly([step(s * .3, 0), step(s * .6, 0), step(s * .6, 1), step(s * .3, 1)])) }) }, 4); // one rung lies on the lower edge of the body: above it the body is seen between the rungs, below it the ground
-  for (const u of [.21, .42, .62, .81]) seam(9, step(-.3, u), step(.3, u))
+  bold(() => { r('E', E(-900, -900, 20)); at('behind', 0, 0, 1, 0, () => { r('O', poly([step(-.3, 0), step(.3, 0), step(.3, .62), step(-.3, .62)])); r('E', poly([step(-.3, .62), step(.3, .62), step(.3, 1), step(-.3, 1)])) }); at('rail', 0, 0, 1, 0, () => { for (const s of [-1, 1]) r('S', poly([step(s * .3, 0), step(s * .6, 0), step(s * .6, 1), step(s * .3, 1)])) }) }, 4); // one rung lies on the lower edge of the body: above it the body is seen between the rungs, below it the ground
+  at('rung', 0, 0, 1, 0, () => { for (const u of [.17, .395, .62, .845]) r('S', poly([step(-.3, u - .05), step(.3, u - .05), step(.3, u + .05), step(-.3, u + .05)])) })
   // the flag, and the first steps
   ink(L('1246,474 1246,1130'), 11); ink(L('1246,484 1458,476'), 7); dot(1246, 466, 13); const flag = B('1250,486! 1310,480 1370,488 1456,478! 1450,560 1460,652! 1380,676 1316,648 1258,664!'); bold(() => r('R', flag), 5); r('Y', STARS(1352, 574, 58, 6)); ink(O('1290,500 1284,560 1292,630'), 4); ink(O('1424,506 1418,570 1426,640'), 4)
   bold(() => r('S', B('1186,1140! 1206,1112 1250,1100 1300,1112 1322,1140! 1250,1152')), 3)
@@ -440,19 +440,27 @@ scene('galaxy', 'Spiral Galaxy', () => {
   // a whole galaxy at 0,0 of radius about 600: arms that wind out of the core, dust between them
   const turn = (a, t, k = 1) => pol(0, 0, 92 * Math.exp(.0059 * t) * k, a + t), wide = (u, near) => (near ? 1.22 - u * .36 : Math.min(1, .35 + u * 2.2)) * (u > .6 ? Math.cos((u - .6) / .4 * Math.PI / 2) ** .9 : 1)
   const lane = (a, lo, hi, end, amp = 0, ph = 0, from = -30, near = false) => { const n = 34, e = v => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, o = amp * Math.sin(u * 26 + ph + v * 3) * (u < .97 ? 1 : 0); return turn(a, from + (end - from) * u, 1 + (v + o) * wide(u, near)) }), p = e(lo), q = e(hi); return [...O(p), ['L', ...q.at(-1)], ...O(q.reverse()).slice(1), ['Z']] }
-  // thin clouds of dust far behind, each with a lighter heart
-  pen(4, () => at('dust', 0, 0, 1, 0, () => { r('E', PUFF('-40,1010 80,1040 200,1105 300,1190 385,1290 445,1400 480,1540! -40,1540!', .4)); r('M', PUFF('-40,1210 70,1240 165,1305 235,1400 275,1540! -40,1540!', .4))
-    r('E', PUFF('1540,510 1420,475 1300,410 1200,320 1115,215 1060,100 1030,-40! 1540,-40!', .4)); r('M', PUFF('1540,350 1425,315 1320,240 1250,130 1215,-40! 1540,-40!', .4)) }))
+  // streams of thin gas far out: they sweep round the galaxy the same way as its arms, one layer over the other, and each ends in a tongue
+  const gas = (name, k) => at(name, k > 0 ? 0 : 1500, k > 0 ? 0 : 1500, [1, Math.abs(k)], k > 0 ? 0 : 180, () => {
+    const g = list => list.map(([a, q, c]) => { const p = pol(750, 750, q, a); return c ? cor(p) : p }), end = (...t) => t.map(([x, y]) => cor([x, y]))
+    r('E', B([...g([[-96, 800, 1], [-84, 752], [-72, 728], [-60, 718], [-48, 716], [-36, 716], [-25, 710], [-13, 680, 1], [-17, 742], [-21, 800], [-23, 860, 1]]), ...end( [1550, -50], [700, -50])]))
+    r('M', B([...g([[-78, 850, 1], [-70, 834], [-60, 824], [-50, 820], [-42, 808], [-32, 770, 1], [-37, 836], [-42, 880], [-48, 918, 1], [-43, 934], [-38, 964]]), ...end([1550, 230], [1550, -50], [900, -50])]))
+    r('P', B([...g([[-66, 890, 1], [-60, 896], [-54, 914], [-48, 956], [-43, 1020]]), ...end([1550, 60], [1550, -50], [1180, -50])]))
+    for (const t of [[[-82, 796], [-72, 776], [-61, 768]], [[-52, 764], [-42, 764], [-34, 752]], [[-68, 866], [-59, 850], [-50, 852]]]) ink(O(g(t)), 5)
+  })
+  pen(5, () => { gas('gas', 1); gas('gasb', -.94) })
   pen(4, () => {
     // neighbours in the corners
     at('near', 175, 170, .2, 24, () => { for (const a of [0, 120, 240]) r('P', lane(a, -.42, .42, 280)); r('Y', E(0, 0, 210, 190)) })
     at('near', 1320, 1335, 1, -30, () => { r('O', E(0, 0, 178, 58)); r('S', E(0, 0, 128, 34)); r('Y', E(0, 0, 50, 44)); ink(EL(153, 46, 148, 212), 4); ink(EL(153, 46, -32, 32), 4) })
-    at('near', 1370, 150, 1, 50, () => { r('K', E(0, 0, 96, 46)); r('S', E(0, 0, 44, 22)); ink(EL(72, 34, 200, 330), 4); ink(EL(72, 34, 20, 150), 4) })
-    stars([[130, 620, 1.3], [60, 730, .7], [700, 90, 1], [190, 500, .65], [1400, 760, 1.2], [1300, 870, .7], [560, 130, .65], [960, 1420, .9]], 'S', 46); [[430, 90], [640, 180], [60, 400], [820, 60], [110, 840], [1450, 640], [1450, 920], [60, 560], [1370, 980], [760, 1460], [860, 1350], [1080, 1400]].forEach(([x, y], i) => dot(x, y, 6 + i % 2 * 3)) })
+    at('near', 1376, 822, 1.1, 50, () => { r('K', E(0, 0, 96, 46)); r('S', E(0, 0, 44, 22)); ink(EL(72, 34, 200, 330), 4); ink(EL(72, 34, 20, 150), 4) })
+    stars([[120, 690, 1.5], [60, 560, .8], [60, 400, 1.1], [196, 560, .9], [1290, 1010, 1.2], [1425, 1060, .8], [1010, 1395, 1.3], [880, 1430, .8]], 'S', 46); [[190, 430], [200, 800], [60, 790], [130, 350], [780, 130], [1240, 1100], [1380, 980], [1440, 680], [1130, 1440], [940, 1330], [800, 1380]].forEach(([x, y], i) => dot(x, y, 6 + i % 2 * 3)) })
+  // a comet crosses above the arm, its tail blown back in three streamers
+  at('comet', 396, 186, .84, -17, () => { bold(() => { r('O', B('-20,-44! 90,-62 200,-58 330,-96! 262,-40 236,-14! 300,-16 400,-26! 300,22 230,26! 262,44 300,76! 190,50 90,58 -20,44!')); r('Y', B('0,-26! 80,-30 210,-4! 80,28 0,26!')); r('S', E(-8, 0, 47)) }, 2); ink(EL(30, 30, 130, 240, -8, 0), 5) })
   at('great', 750, 750, [1.12, .92], -22, () => {
     const A = [[0, 322], [180, 322]], M = [[92, 262], [272, 262]]
     pen(6, () => { M.forEach(([a, e], i) => { bold(() => r('P', lane(a, -.26, .28, e, .05, i)), 2); within(lane(a, -.26, .28, e, .05, i), () => r('O', lane(a, -.5, .04, e + 20, .02, i))) })
-      A.forEach(([a, e], i) => { bold(() => r('L', lane(a, -.42, .44, e, .07, i * 2, -30, true)), 4); r('K', lane(a, -.27, .27, e - 20, .04, i + 1, -30, true)); r('S', lane(a, -.11, .11, e - 24, .02, i, -30, true)) }) })
+      A.forEach(([a, e], i) => { bold(() => r('L', lane(a, -.42, .44, e, .07, i * 2, -30, true)), 4); r('K', lane(a, -.27, .27, e - 24, .04, i + 1, -30, true)); r('S', lane(a, -.11, .11, e - 26, .02, i, -30, true)) }) })
     // star clusters on the arms, dust along them
     A.forEach(([a], i) => { for (const [t, q] of [[196, 40], [248, 46], [296, 42]]) bold(() => r('Y', STARS(...turn(a, t), q, t)), 1); })
   })
@@ -835,28 +843,35 @@ scene('balloonmoon', 'Balloon to the Moon', () => {
 scene('nebula', 'Birth of a Nebula', () => at('v4', 0, 0, 1, 0, () => {
   // a star has caught fire in the hollow of a great cloud; its light falls on the billows that close in from all sides
   bg('U'); const sx = 770, sy = 640
-  pen(4, () => { for (const [x, y, q, a] of [[846, 54, 32, 8], [600, 196, 30, -10], [1030, 300, 34, 14], [640, 1040, 32, -8], [766, 1128, 40, 10]]) chub(x, y, q, 'Y', a) }); for (const [x, y] of [[756, 66], [960, 240], [1150, 410], [130, 500], [690, 1120], [860, 1100], [550, 1010], [250, 440], [400, 700], [1130, 480]]) dot(x, y, 7)
-  // young stars all round it
-  at('spark', 0, 0, 1, 0, () => { for (const [x, y, q, a] of [[350, 400, 38, 12], [330, 610, 30, -14], [1206, 590, 42, 6], [1136, 786, 32, -10], [486, 300, 28, 20]]) chub(x, y, q, 'Y', a); twink(1320, 494, 52, 'S'); twink(500, 924, 54, 'S'); twink(640, 220, 50, 'S'); twink(926, 1044, 42, 'S') })
-  at('glow', sx, sy, 1, 0, () => {
-    // three streams of gas wind out of the star and lose themselves behind the banks
-    const stream = (t, turns = 400, wob = 0) => { const e = s => Array.from({ length: 27 }, (_, i) => { const u = i / 26, q = 78 * Math.exp(.0048 * turns * u); return pol(0, 0, q * (1 + s * (u < .48 ? .33 : u < .6 ? .33 - (u - .48) : .21 * Math.cos(Math.max(0, u - .68) / .32 * Math.PI / 2) + .025 * Math.sin(u * 17 + wob + s) * (1 - u) * 2)), t + turns * u) }), a = e(1), b = e(-1).reverse(); for (const p of [a[0], a.at(-1), b.at(-1)]) p.corner = true; return B([...a, ...b.slice(1)]) }
-    pen(5, () => { r('L', stream(20, 420, 0)); r('P', stream(140, 420, 2)); r('O', stream(260, 420, 4)) })
-    bold(() => { each(4, i => r('Y', PET(0, 0, i * 90 + 45, 40, 304, 60, .16))); each(4, i => r('S', PET(0, 0, i * 90, 40, [330, 372, 330, 400][i], 74, .14))) }, 2)
+  // three streams of gas wind out of the bright heart round the star and go on behind the banks; clear sky lies between them
+  at('swirl', sx, sy, 1, 0, () => {
+    const stream = (end, k = .0064, R0 = 150, R1 = 860) => { const total = Math.log(R1 / R0) / k, e = s => Array.from({ length: 27 }, (_, i) => { const u = i / 26, a = end - total * (1 - u); return pol(0, 0, R0 * Math.exp(k * total * u + s * (.25 + .012 * Math.sin(u * 19 + s * 2))), a) }), p = e(1), q = e(-1).reverse(); return B([cor(p[0]), ...p.slice(1, -1), cor(p.at(-1)), cor(q[0]), ...q.slice(1, -1), cor(q.at(-1))]) }
+    pen(6, () => { r('L', stream(34)); r('Y', stream(154)); r('R', stream(274)) })
+    bold(() => r('M', E(0, 0, 232)), 2)
+    bold(() => { each(6, i => r('O', PET(0, 0, i * 60 - 60, 40, 176, 48, .3))); each(6, i => r('S', PET(0, 0, i * 60 - 90, 40, i % 2 ? 286 : 390, i % 2 ? 62 : 72, .16))) }, 2)
     bold(() => r('Y', E(0, 0, 74)), 4); ink(EL(50, 50, 190, 290), 5)
   })
+  // young stars drift in the clear sky between the streams, a few are caught in them
+  const drift = (mid, q) => pol(sx, sy, q, mid - Math.log(860 / q) / .0064), gaps = [94, 214, 334]
+  pen(4, () => { for (const [g, q, k, a] of [[0, 480, 32, 8], [1, 0, 32, -10], [2, 480, 32, 14], [0, 610, 40, -8]]) chub(...(q ? drift(gaps[g], q) : [56, 482]), k, 'Y', a) })
+  at('spark', 0, 0, 1, 0, () => { chub(...drift(gaps[2], 600), 38, 'Y', 12); for (const [m, q, k, a] of [[34, 470, 34, -14], [34, 640, 44, 6], [274, 500, 34, -10], [274, 556, 40, 20]]) chub(...drift(m, q), k, 'Y', a); for (const m of gaps) r('S', STARS(...drift(m, 385), 35, 0, 4, .42)) })
+  for (const m of gaps) for (const q of m === 214 ? [330] : [330, 430, 540, 680]) dot(...drift(m, q), 7)
   // a bank of cloud: balls of every size run together, and the same heap once and twice more further in, each fold a color of its own
   const bank = (name, [ax, ay], foot, balls, cs, ks, w = 4) => at(name, 0, 0, 1, 0, () => { const fold = (k, m, i = 0) => { const q = balls.map(([x, y, b], j) => [ax + (x - ax) * k, ay + (y - ay) * k, i ? m * [118, 56, 92, 66][(j + i) % 4] : b]); return UNIyB([P([...q.map(p => p.slice(0, 2)), ...foot]), ...q], 0, 26, 4) }, all = fold(1, 1); bold(() => r(cs[0], all), w); within(all, () => ks.forEach(([k, m], i) => r(cs[i + 1], fold(k, m, i + 1), 5))); ink(all, 6) })
-  bank('nw', [-60, -60], [[-60, -60]], [[640, -30, 80], [550, 60, 64], [430, 110, 92], [300, 220, 66], [180, 250, 88], [60, 350, 70], [-60, 390, 80]], ['K', 'M', 'L'], [[.74, .84], [.46, .7]])
+  bank('nw', [-60, -60], [[-60, -60]], [[640, -30, 80], [556, 66, 86], [500, 112, 62], [430, 110, 92], [300, 220, 66], [180, 250, 88], [60, 350, 70], [-60, 390, 80]], ['K', 'M', 'L'], [[.74, .84], [.46, .7]])
   bank('ne', [1560, -60], [[1560, -60]], [[950, -40, 74], [1060, 40, 86], [1180, 110, 62], [1240, 210, 82], [1370, 280, 92], [1450, 400, 66], [1560, 460, 84]], ['P', 'L', 'K'], [[.74, .84], [.46, .7]])
   bank('west', [-160, 1250], [[500, 1700], [-160, 1700]], [[-70, 690, 92], [70, 640, 84], [190, 690, 64], [280, 780, 98], [340, 910, 66], [330, 1010, 84], [410, 1120, 70], [420, 1250, 92], [430, 1400, 70]], ['O', 'R', 'P'], [[.76, .86], [.5, .72]])
   bank('east', [1660, 1250], [[1060, 1700], [1660, 1700]], [[1570, 690, 84], [1450, 710, 94], [1350, 820, 70], [1250, 890, 92], [1210, 1020, 68], [1140, 1120, 98], [1090, 1260, 72], [1060, 1390, 90]], ['S', 'O', 'R'], [[.76, .86], [.5, .72]])
   // two pillars of dust stand up out of the front bank, each with an eddy in its head
   const pillar = (name, x, y, k) => at(name, x, y, k, 0, () => { const all = PUFF('-104,420 -88,320 -110,240 -78,160 -92,80 -54,14 6,-10 60,22 82,92 70,164 104,244 86,326 104,420!', .32); bold(() => r('P', all), 4); ink(SPIR(2, 84, 8, 34, 20, 480), 5) })
-  pillar('dust', 566, 1112, 1); pillar('dust2', 950, 1132, .9)
-  bank('front', [760, 3700], [[1800, 1900], [-300, 1900]], [[-300, 1360, 100], [-120, 1320, 90], [20, 1340, 70], [150, 1280, 104], [300, 1340, 72], [420, 1360, 92], [560, 1350, 62], [700, 1300, 104], [850, 1340, 74], [980, 1360, 92], [1120, 1330, 70], [1260, 1290, 98], [1400, 1340, 70], [1520, 1300, 92], [1800, 1360, 90]], ['K', 'M', 'L'], [[.972, .9], [.944, .74]], 5)
+  pillar('dust', 572, 1066, 1); pillar('dust2', 984, 1046, .9)
+  // the bank in front: three layers, each wholly below the hollows of the one behind it
+  at('front', 0, 0, 1, 0, () => { const heap = (c, y, list) => { const q = list.map(([x, dy, b]) => [x, y + dy, b]), all = UNIyB([P([[-200, y + 20], [1700, y + 20], [1700, 1900], [-200, 1900]]), ...q], 0, 26, 4); r(c, all, 6) }
+    bold(() => heap('K', 1250, [[-60, 10, 92], [70, 20, 74], [190, -10, 104], [330, 16, 72], [450, 10, 84], [580, 20, 66], [710, -4, 102], [850, 16, 72], [984, 6, 98], [1110, 20, 66], [1250, -8, 104], [1390, 16, 74], [1520, 6, 92]]), 5)
+    heap('M', 1400, [[-20, 0, 76], [110, 8, 66], [240, -10, 98], [380, 14, 66], [510, 10, 76], [640, 16, 64], [780, -10, 100], [920, 14, 66], [1050, 10, 76], [1180, 16, 64], [1320, -10, 98], [1450, 8, 70]])
+    heap('L', 1484, [[40, 0, 70], [180, 6, 78], [330, 0, 72], [470, 6, 76], [610, 0, 70], [750, 6, 78], [890, 0, 72], [1030, 6, 76], [1170, 0, 70], [1310, 6, 78], [1450, 0, 72]]) })
   // stars that are still wrapped in cloud, and eddies in the outer billows
-  at('ember', 0, 0, 1, 0, () => { for (const [x, y, q, a] of [[200, 900, 36, 10], [1364, 960, 38, -8], [226, 164, 32, 14], [1330, 176, 32, -12], [176, 1348, 30, 8], [704, 1350, 30, -10], [1262, 1354, 30, 12]]) chub(x, y, q, 'Y', a) })
+  at('ember', 0, 0, 1, 0, () => { for (const [x, y, q, a] of [[200, 900, 36, 10], [1364, 960, 38, -8], [176, 150, 32, 14], [1330, 176, 32, -12], [240, 1370, 32, 8], [780, 1370, 32, -10], [1320, 1370, 32, 12]]) chub(x, y, q, 'Y', a) })
   for (const [x, y, s] of [[286, 746, 1], [416, 1120, -1], [432, 132, 1], [66, 354, -1], [1062, 62, 1], [1216, 246, -1], [1440, 672, 1], [1216, 884, -1], [1112, 1108, 1], [146, 1212, .7], [704, 1230, -.7], [1258, 1222, .7]]) ink(SPIR(x, y, 6, Math.abs(s) < 1 ? 20 : 32, s > 0 ? 20 : 160, s * 480), 5)
 })),
 scene('alienpicnic', 'Picnic on Another World', () => at('v4', 0, 0, 1, 0, () => {

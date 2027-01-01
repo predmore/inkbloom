@@ -754,23 +754,24 @@ scene('guitarstill', 'Guitar and Oranges', () => {
   }), 5)
   // The guitar: its right half is drawn in four curves that meet upright or level, the left half mirrored; then the whole is leaned.
   bold(() => at('cushion', 366, 1134, 1, 0, () => { r('R', B('-246,-14! -226,-38 -120,-46 0,-48 120,-46 226,-38 246,-14! 256,12 240,38 120,48 0,50 -120,48 -240,38 -256,12')); ink(O('-234,8 -120,20 0,22 120,20 234,8'), 4) }), 4)
-  at('guitar', 436, 694, .77, 13, () => {
-    const body = Mirror([['M', 0, -104], ['C', 114, -104, 206, -74, 206, 14], ['C', 206, 84, 170, 104, 170, 160], ['C', 170, 232, 262, 280, 262, 430], ['C', 262, 556, 160, 614, 0, 614]])
-    const line = Mirror([['M', 0, -66], ['C', 90, -66, 168, -44, 168, 14], ['C', 168, 70, 132, 92, 132, 160], ['C', 132, 252, 224, 292, 224, 430], ['C', 224, 526, 138, 576, 0, 576]])
+  at('guitar', 416, 694, .77, 9, () => {
+    const body = Mirror([['M', 0, -104], ['C', 120, -104, 206, -66, 206, 18], ['C', 206, 92, 164, 112, 164, 184], ['C', 164, 262, 258, 300, 258, 432], ['C', 258, 554, 156, 614, 0, 614]])
+    const line = Mirror([['M', 0, -66], ['C', 96, -66, 168, -38, 168, 18], ['C', 168, 72, 127, 104, 127, 184], ['C', 127, 278, 220, 322, 220, 432], ['C', 220, 526, 138, 576, 0, 576]])
     // three pegs on each side of the head, apart from each other, each on a short shaft
     pen(6, () => { for (const s of [-1, 1]) each(3, i => { const y = -790 + i * 85; ink(L([[s * 70, y], [s * 114, y]]), 12); r('S', E(s * 138, y, 26)) }) })
     bold(() => r('S', body), 6)
     // the top inside its broad binding, one ring round the hole, and the hole itself, which stays black
-    at('soundboard', 0, 0, 1, 0, () => r('O', line)); at('ring', 0, 0, 1, 0, () => r('R', E(0, 124, 105)))
+    at('soundboard', 0, 0, 1, 0, () => r('O', line)); at('ring', 0, 0, 1, 0, () => r('R', E(0, 124, 106)))
     // the hole is black but for the strings, which run on over it as light lines
-    r('E', E(0, 124, 66)); { const xs = [-2.5, -1.5, -.5, .5, 1.5, 2.5].map(u => u * 20), q = 66, y = x => Math.sqrt(q * q - x * x), cut = [-q, ...xs, q]; each(7, i => { const a = cut[i] + (i ? 2.6 : 0), b = cut[i + 1] - (i < 6 ? 2.6 : 0), up = steps(a, b, 3); ink(P([...up.map(x => [x, 124 - y(x)]), ...up.reverse().map(x => [x, 124 + y(x)])]), 1, true) }) }
+    const cord = (u, y) => u * (13.6 + (y + 518) / 956 * 7.4) // six strings, each one straight line from the nut to the bridge
+    r('E', E(0, 124, 66)); { const xs = [-2.5, -1.5, -.5, .5, 1.5, 2.5].map(u => cord(u, 124)), q = 66, y = x => Math.sqrt(q * q - x * x), cut = [-q, ...xs, q]; each(7, i => { const a = cut[i] + (i ? 2.6 : 0), b = cut[i + 1] - (i < 6 ? 2.6 : 0), up = steps(a, b, 3); ink(P([...up.map(x => [x, 124 - y(x)]), ...up.reverse().map(x => [x, 124 + y(x)])]), 1, true) }) }
     // head, nut and fingerboard are three parts, one above the other
-    const E1 = 34, wide = y => 76 + 14 * (y + 520) / (E1 + 520)
-    bold(() => { r('B', Mirror([['M', 0, -520], ['L', 76, -520], ['L', 90, E1], ['L', 0, E1]])); at('head', 0, 0, 1, 0, () => r('O', Mirror([['M', 0, -826], ['C', 24, -850, 62, -848, 90, -828], ['L', 78, -560], ['L', 0, -560]]))); at('nut', 0, 0, 1, 0, () => r('S', P('-84,-562 84,-562 84,-518 -84,-518'))) }, 3)
+    const E1 = 34, wide = y => 70 + 6 * (y + 520) / (E1 + 520)
+    bold(() => { r('B', Mirror([['M', 0, -520], ['L', 70, -520], ['L', 76, E1], ['L', 0, E1]])); at('head', 0, 0, 1, 0, () => r('O', Mirror([['M', 0, -826], ['C', 24, -850, 62, -848, 90, -828], ['L', 70, -560], ['L', 0, -560]]))); at('nut', 0, 0, 1, 0, () => r('S', P('-77,-562 77,-562 77,-518 -77,-518'))) }, 3)
     r('B', Mirror([['M', 0, 388], ['L', 74, 388], ['C', 84, 402, 108, 400, 150, 404], ['C', 164, 412, 164, 432, 150, 438], ['C', 108, 442, 84, 442, 74, 456], ['L', 0, 456]])); ink(L('-66,404 66,404'), 6)
-    // frets and strings end before the edges of the fingerboard; over the body the strings run from the bridge up to the ring
-    each(9, i => { const y = -436 + 500 * (1 - .87 ** i) / .8; if (y < E1 - 24) ink(L([[23 - wide(y), y], [wide(y) - 23, y]]), 5) })
-    each(6, i => { const u = i - 2.5, s = Math.sign(u), m = Math.abs(u) - .5; ink(L([[u * 14, -494], [u * 17, 8]]), 3); ink(L([[u * 18, 36], [u * 19, 124 - Math.sqrt(66 ** 2 - (u * 20) ** 2)]]), 3); ink(L([[u * 21, 124 + Math.sqrt(66 ** 2 - (u * 20) ** 2)], [u * 24, 436]]), 3); dot(u * 24, 438, 5); dot(s * 42, -790 + m * 85, 9) })
+    // the frets end before the edges of the fingerboard; the strings run on over the sound hole, where they are light
+    each(9, i => { const y = -436 + 500 * (1 - .87 ** i) / .8; if (y < E1 - 24) ink(L([[20 - wide(y), y], [wide(y) - 20, y]]), 5) })
+    each(6, i => { const u = i - 2.5, s = Math.sign(u), m = Math.abs(u) - .5; const h = Math.sqrt(66 ** 2 - cord(u, 124) ** 2); ink(L([[cord(u, -518), -518], [cord(u, 124 - h), 124 - h]]), 3); ink(L([[cord(u, 124 + h), 124 + h], [cord(u, 436), 436]]), 3); dot(cord(u, 438), 438, 5); dot(s * 42, -790 + m * 85, 9) })
   })
 }),
 scene('rotaryphone', 'The Red Telephone', () => {
