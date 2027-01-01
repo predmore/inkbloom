@@ -689,15 +689,16 @@ scene('goldengate', 'Bridge in the Fog', () => {
   // the bridge runs along y; z = 0 is the water, 7 the road, 22 the tops of the towers; the near tower stands at x = 350
   const th = 57 * Math.PI / 180, V = view([26 * Math.sin(th), -26 * Math.cos(th), 15], [0, 0, 15], 1300, 350, 470), LEN = 46, top = 21.6
   bg('K'); at('v2', 0, 0, 1, 0, () => { pen(5, () => { r('Y', E(880, 200, 100)) })
-  // drifting fog: long low bumps above, a calm swell below
-  const bank = (t, low, step = 190, l = 24, w = 5, c = 'L') => { const q = FOG(t, low, step, l); area(c, q, w) }
-  bank('1010,150 1200,126 1380,140 1530,120', '1530,200 1380,190 1200,206 1060,196 1000,176 1010,150', 170, 26); bank('-30,150 60,140 150,162', '150,162 166,184 130,206 60,196 -30,210', 90, 20)
-  pen(5, () => { r('L', B('-20,520! 60,516 160,510 280,500 420,440 560,372 700,410 860,396 1000,420 1160,366 1290,390 1420,330 1520,350! 1520,560! -20,560!')) })
+  // clouds: round heads of different size on one flat bottom
+  const cumulus = (x, y, k) => at('cloud', x, y, k, 0, () => area('M', [['M', -190, 40], ['C', -262, 40, -258, -38, -186, -34], ['C', -186, -98, -98, -116, -62, -72], ['C', -28, -140, 84, -134, 98, -58], ['C', 150, -86, 204, -50, 188, -12], ['C', 246, -14, 250, 40, 196, 40], ['Z']], 5))
+  pen(5, () => { area('M', [['M', 1086, 212], ['C', 1014, 212, 1018, 136, 1088, 140], ['C', 1092, 78, 1182, 62, 1216, 108], ['C', 1254, 40, 1376, 50, 1386, 124], ['C', 1436, 96, 1486, 120, 1540, 110], ['L', 1540, 212], ['Z']]); area('M', [['M', -40, 158], ['L', -40, 50], ['C', -6, 24, 50, 34, 60, 80], ['C', 100, 56, 146, 74, 140, 106], ['C', 186, 104, 188, 158, 146, 158], ['Z']]) })
+  // the bank of fog that rolls in from the ocean behind the hills
+  pen(5, () => { r('M', [['M', -20, 560], ['L', 560, 520], ['L', 716, 400], ['C', 744, 322, 912, 318, 950, 370], ['C', 976, 336, 1040, 336, 1060, 376], ['C', 1090, 340, 1190, 340, 1216, 380], ['C', 1250, 352, 1380, 352, 1530, 362], ['L', 1530, 560], ['Z']]) })
   r('U', Q(-10, 520, 1520, 990), 5)
   // the cable on the other side: a band like the near one, left of the tower; beyond it is lost in the fog
   at('farcable', 0, 0, 1, 0, () => r('Y', T(Array.from({ length: 7 }, (_, i) => { const y = -11 + 11.6 * i / 6; return V(-3.9, y, 8 + (top - 8) * ((Math.min(y, 0) + 30) / 30) ** 1.3) }), [16, 13], 0, 1, false), 5))
   // the hill behind the bridge: one smooth ridge that falls to the right
-  area('G', B('470,330! 560,336 690,384 830,440 990,456 1160,450 1340,440 1530,440! 1530,700! 1000,800! 470,900!'), 5)
+  area('G', B('470,330! 560,336 690,384 830,440 990,456 1160,450 1340,440 1530,440! 1530,630! 1000,735! 470,900!'), 5)
   at('mist', 0, 0, 1, 0, () => area('G', B('-30,488! 70,474 180,436 300,384 420,340! 420,930! -30,1030!'), 5))
   // the main cable on the other side sags behind the road between the two towers: the same band, hung by its own hangers on the far edge
   const FARC = Array.from({ length: 9 }, (_, i) => { const y = 46 * i / 8; return V(-3.9, y, 8.8 + (top - 8.8) * ((y - 23) / 23) ** 2) })
@@ -707,11 +708,14 @@ scene('goldengate', 'Bridge in the Fog', () => {
   const flute = (cx, y0, w) => steps.forEach(([z0, z1, a, b]) => { for (const u of [-.33, .33]) ink(L([V(cx + a, y0 + u * b, z0 + .6), V(cx + a, y0 + u * b, z1 - .7)]), w) })
   const face = (y0, p) => P(p.map(([x, y, z]) => V(x, y0 + y, z))), strut = (y0, z0, z1, a, b, w) => { area('O', face(y0, [[-C + a, -b, z0], [C - a, -b, z0], [C - a, -b, z1], [-C + a, -b, z1]]), w) }
   const under = (y0, w) => { leg(-C, y0, .8, 7, 1.2, 1, w); strut(y0, 2.3, 3.7, 1.2, 1, w) }
-  const high = (y0, cx, w) => { for (const [z0, z1, a, b] of steps) leg(cx, y0, cx < 0 && z0 === 7 ? 5.8 : z0, z1, a, b, w) }, struts = (y0, w) => { for (const [z0, z1, a, b] of [[10.8, 12.4, 1.15, .95], [15.6, 17, 1.02, .84], [20, 21.4, .9, .72]]) strut(y0, z0, z1, a, b, w) }
+  const high = (y0, cx, w) => { for (const [z0, z1, a, b] of steps) leg(cx, y0, cx < 0 && z0 === 7 ? 5.8 : z0, z1, a, b, w) }, struts = (y0, w) => { for (const [z0, z1, a, b] of [[11.1, 13, 1.15, .95], [15.6, 17, 1.02, .84], [20, 21.4, .9, .72]]) strut(y0, z0, z1, a, b, w) }
   // the tower on the other side: a plain post for each leg
   const post = (cx, w, f = 1.1) => area('R', P([[-1, -1, .8], [1, -1, .8], [1, 1, .8], [.8, .8, top], [.8, -.8, top], [-.8, -.8, top]].map(([x, y, z]) => V(cx + x * f, LEN + y, z))), w)
   const main = y => 8.4 + (top - 8.4) * ((y - LEN / 2) / (LEN / 2)) ** 2, side = y => 8 + (top - 8) * ((y + 30) / 30) ** 1.3, curve = (x, f, a, b, w) => ink(L(Array.from({ length: 41 }, (_, i) => { const y = a + (b - a) * i / 40; return V(x, y, f(y)) })), w)
   const deck = (a, b, w) => { area('E', P([V(-IN, a, 7), V(-IN, b, 7), V(IN, b, 7), V(IN, a, 7)]), w); area('R', P([V(IN, a, 7), V(IN, b, 7), V(IN, b, 5.8), V(IN, a, 5.8)]), w) }
+  // the pier of the far tower: its top here, its wall in front of the legs below
+  const ovf = z => on((x, y) => V(x, LEN + y, z), E(0, 0, 7.6, 3.6), 1, 16)
+  at('farpier', 0, 0, 1, 0, () => area('S', ovf(.8), 5))
   // far tower and road
   at('farspan', 0, 0, 1, 0, () => r('Y', T(FARC, [16, 15, 15, 15], 0, 1, false), 5)); post(-C, 5); for (const [z0, z1] of [[10.6, 12.4], [15.4, 17.1], [19.6, 21.4]]) strut(LEN, z0, z1, .8, -.9, 5)
   at('farcap', 0, 0, 1, 0, () => area('E', P('1180,298 1264,288 1264,326 1180,338'), 5))
@@ -723,19 +727,19 @@ scene('goldengate', 'Bridge in the Fog', () => {
   const farY = x => { const i = FARC.findIndex((p, k) => k && p[0] >= x), [a, b] = [FARC[i - 1], FARC[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) + 19 }
 
   each(4, () => r('E', Q(-60, -60, 9, 9))) // four areas of an earlier version, so that the ids after them stay
-  const near = () => bank('1120,812 1240,752 1390,764 1530,736', '1530,930 1400,912 1260,930 1150,910 1080,874 1120,812', 150, 30, 5, 'L')
+  const near = () => { const lo = trace(ovf(-.9), 1)[0], up = trace(ovf(.8), 1)[0], xs = lo.map(p => p[0]), l = xs.indexOf(Math.min(...xs)), q = xs.indexOf(Math.max(...xs)), front = p => p.filter(([x, y]) => (y - p[l][1]) - (p[q][1] - p[l][1]) * (x - p[l][0]) / (p[q][0] - p[l][0]) > 1).sort((a, b) => a[0] - b[0]); area('E', P([up[l], lo[l], ...front(lo), lo[q], up[q], ...front(up).reverse()]), 5) }
   // truss, railing, hangers, near cable of the main span
-  each(12, i => { const a = i * 1.9 + 2.4; ink(L([V(IN, a + .1, 6.1), V(IN, a + .85, 6.7), V(IN, a + 1.6, 6.1)]), 4) })
+  each(21, i => { const a = i * 1.9 + 2.4; ink(L([V(IN, a + .1, 6.1), V(IN, a + .85, 6.7), V(IN, a + 1.6, 6.1)]), i < 12 ? 4 : 3) })
   // a solid parapet along the near edge; the hangers end on it
   const parapet = (a, b) => area('S', P([V(IN, a, 7), V(IN, b, 7), V(IN, b, 7.62), V(IN, a, 7.62)]), 5); parapet(0, LEN - 1)
   // the railing on it is so high that it hides the road; every hanger ends on its top and carries both cables
   const RAIL = 8.9, railing = (a, b, n, w) => at('railing', 0, 0, 1, 0, () => { area('E', P([V(IN, a, 7.62), V(IN, b, 7.62), V(IN, b, RAIL), V(IN, a, RAIL)]), w); each(n, i => { const y = a + (b - a) * (i + .5) / n; ink(L([V(IN, y, 7.95), V(IN, y, RAIL - .33)]), 4) }) })
-  for (const x of [656, 790, 924, 1058]) ink(L([[x, cableY(x)], [x, roadY(x, IN, RAIL)]]), 6)
+  each(6, i => { const x = V(C, 3.8 + i * 5.8, 10)[0]; ink(L([[x, cableY(x)], [x, roadY(x, IN, RAIL)]]), i < 4 ? 6 : 5) })
   railing(0, LEN - 1, 34, 5)
   post(C, 5, 1.6)
   // the near tower on its pier in the water
   const ov = (z, k = 1) => on((x, y) => V(x, y, z), E(0, 0, 6.8 * k, 3 * k), 1, 16), A = trace(ov(0), 1)[0], hi = trace(ov(1.1), 1)[0]
-  bold(() => { const xs = A.map(p => p[0]), l = xs.indexOf(Math.min(...xs)), q = xs.indexOf(Math.max(...xs)); area('S', P([hi[l], A[l], ...A.filter(p => p[1] > Math.min(A[l][1], A[q][1]) && (p[1] - A[l][1]) - (A[q][1] - A[l][1]) * (p[0] - A[l][0]) / (A[q][0] - A[l][0]) > 1).sort((a, b) => a[0] - b[0]), A[q], hi[q]])); area('S', ov(1.1)) }, 3)
+  bold(() => { const xs = A.map(p => p[0]), l = xs.indexOf(Math.min(...xs)), q = xs.indexOf(Math.max(...xs)); area('E', P([hi[l], A[l], ...A.filter(p => p[1] > Math.min(A[l][1], A[q][1]) && (p[1] - A[l][1]) - (A[q][1] - A[l][1]) * (p[0] - A[l][0]) / (A[q][0] - A[l][0]) > 1).sort((a, b) => a[0] - b[0]), A[q], hi[q]])); area('S', ov(1.1)) }, 3)
   bold(() => under(0, 6), 2); near()
   deck(-20, .4, 6); bold(() => high(0, -C, 6), 3); struts(0, 6); at('nearcap', 0, 0, 1, 0, () => bold(() => area('E', P('200,164 246,144 316,156 316,194 246,184 200,204'), 6), 2))
   each(7, i => { const a = -14 + i * 1.9; ink(L([V(IN, a + .15, 6.05), V(IN, a + .9, 6.75), V(IN, a + 1.65, 6.05)]), 5) }); parapet(-20, 0); railing(-20, 0, 20, 6)
@@ -748,7 +752,7 @@ scene('goldengate', 'Bridge in the Fog', () => {
   at('sloop', 930, 1226, 1, 4, () => {
     area('S', B('-15,-268! 34,-184 92,-96 122,-52! 60,-46 -15,-48!'), 6); area('Y', B('-15,-252! -36,-160 -80,-84 -126,-46! -80,-42 -15,-48!'), 6); bold(() => area('R', B('-150,-28! -40,-14 80,-16 154,-34! 130,36! 60,54 -80,54 -116,36!')), 3); at('strake', 0, 0, 1, 0, () => { const hull = B('-150,-28! -40,-14 80,-16 154,-34! 130,36! 60,54 -80,54 -116,36!'); within(hull, () => area('S', B('-170,-60! 170,-60! 170,-4! 80,18 -40,20 -170,2!'), 5)); ink(hull) }); ink(L("-15,-334 -15,-18"), 9); area('Y', P('-15,-330 66,-304 -15,-276'), 5)
     ink(O('8,-168 20,-167 32,-162'), 4); ink(O('14,-106 38,-105 62,-98'), 4); })
-  for (const t of ['750,1278 830,1292 900,1282 980,1294 1080,1282', '770,1318 830,1326 890,1320']) ink(O(t), 5)
+  for (const t of ['690,1258 726,1272 766,1268', '740,1318 810,1328 880,1318']) ink(O(t), 5)
   // the headland with Californian poppies
   const stem = (t, k = 9) => ink(O(t), k), fern = (x, y, a, l) => at('fern', x, y, 1, a, () => { ink(O([[0, 0], [l * .5, -8], [l, 0]]), 6); for (const u of [.35, .55, .75]) { ink(O([[l * u, -6], [l * (u + .12), -l * .13], [l * (u + .26), -l * .17]]), 5); ink(O([[l * u, -4], [l * (u + .12), l * .11], [l * (u + .26), l * .15]]), 5) } })
   const cupped = (x, y, k, a) => at('cup', x, y, k, a, () => bold(() => { area('Y', B('-62,-70! -62,-112 -30,-142 4,-132 36,-144 64,-110 62,-70! 40,-20 -40,-20')); area('O', B('0,0! -60,-14 -92,-62 -88,-104! -50,-96 -16,-60 0,0!')); area('O', B('0,0! 60,-14 92,-58 86,-100! 50,-92 14,-60 0,0!')); area('O', B('0,2! -34,-30 -44,-70 -34,-92! 0,-100 36,-90! 44,-66 34,-30')) }, 3))
@@ -759,7 +763,7 @@ scene('goldengate', 'Bridge in the Fog', () => {
   bold(() => at('bed', 0, 0, 1, 0, () => area('G', B('896,1530! 940,1480 1000,1470! 1030,1440 1044,1388! 1090,1410 1120,1450! 1180,1440 1230,1420! 1330,1400 1384,1380! 1390,1330 1420,1296! 1440,1330 1444,1360! 1480,1318 1530,1304! 1530,1530!'), 6)), 2)
   // the stems stand in their leaves
   bud(1086, 1490, .9, 4); bud(1456, 1360, .9, 6); cupped(960, 1508, .9, -8); open(1316, 1372, .85, 12); open(1196, 1450, .8, 40); cupped(1424, 1484, .95, 8)
-  bold(() => land('S', '-20,1272 90,1282 230,1360 345,1530', 1530), 2); open(112, 1422, .76, 20) })
+  bold(() => land('S', '-20,1272 90,1282 230,1360 345,1530', 1530), 2); bold(() => at('leftbed', 0, 0, 1, 0, () => area('G', B('-30,1530! -30,1400! 10,1380 34,1326! 70,1372 110,1400! 150,1426 180,1440! 214,1436 246,1448! 236,1490 216,1530!'), 6)), 2); open(112, 1422, .76, 20) })
 }),
 scene('operahouse', 'Sails on the Harbour', () => {
   bg('L'); pen(5, () => { r('Y', E(1270, 240, 120)); haze(1060, 170, .7, 'S'); haze(180, 170, .62, 'S') }); birds(560, 130, .9, 3)
