@@ -434,39 +434,25 @@ scene('nightskyline', 'City that Never Sleeps', () => {
   // two lamps on the parapet, left and right of the great tower
   for (const X of [-900, 426, 1050, -900]) zoom(0, 0, 1.12, X, deck(X) + 4, () => { const x = 0; const y = 0; ink(L([[x, y - 8], [x, y - 92]]), 13); ink(J(L([[x - 13, y - 78], [x + 13, y - 78]]), L([[x, y - 146], [x, y - 156]])), 8); bold(() => { r('B', P([[x - 26, y + 10], [x - 18, y - 20], [x + 18, y - 20], [x + 26, y + 10]])); r('Y', B(`${x - 16},${y - 88}! ${x - 30},${y - 112} ${x - 24},${y - 140}! ${x + 24},${y - 140}! ${x + 30},${y - 112} ${x + 16},${y - 88}!`)) }, 2) })
 }),
-scene('spiralstairs', 'Spiral Staircase', () => at('look', 0, 0, 1, 0, () => {
-  // One leans over the rail at the top and looks down the well: everything lies on circles round its middle, and what is deeper is
-  // smaller. t counts the turns on the way down, D is the depth there; a point at the distance q from the axis lands at q / depth.
-  const N = 16, TOP = .53, PITCH = .55, IN = 560, OUT = 1120, A0 = 90, END = 44, C = [750, 750]
-  const D = t => TOP + PITCH * t, pt = (q, t, d) => pol(...C, q / d, A0 + 360 * t), HR = .13
-  // a strip along the helix between two lines, each a function of t that gives a radius on the page: smooth curves through a few points
-  const strip = (t0, t1, f, g) => { const n = Math.round((t1 - t0) * 24), run = (h, u) => pol(...C, h(u), A0 + 360 * u), k = rose8(n + 1, i => t0 + (t1 - t0) * i / n), back = [...k].reverse().map(u => run(g, u)); return [...O(k.map(u => run(f, u))), ['L', ...back[0]], ...O(back).slice(1), ['Z']] }
-  const rail = t => IN / (D(t) - HR), half = t => Math.max(20, 26 / D(t)), foot = t => IN / D(t)
-  // on the first turn balusters stand between the string and the rail; the deeper, the shorter they look, until at the newel post at
-  // t = 1 the string lies close under the rail and stays there
-  const near = t => { const u = Math.min(1, Math.max(0, (t - .4) / .345)); return u ** 1.7 }, mix = (t, a, b) => a + (b - a) * near(t)
-  // the last baluster, at LAST, closes the gap: from there on the string reaches up to the rail
-  const LAST = 10.48 / N, edge = t => t > LAST + 1e-6 ? rail(t) - half(t) : mix(t, foot(t), rail(t) - half(t)), low = t => mix(t, Math.min(IN / (D(t) + .085), foot(t) - 27), rail(t) - half(t) - Math.max(38, 50 / D(t)))
-  // the floor far below, with its star
-  r('M', E(...C, 384)); at('floor', 0, 0, 1, 0, () => { each(16, i => r(i % 2 ? 'S' : 'G', SEC(...C, 146, 218, i * 22.5, (i + 1) * 22.5), 5)); r('Y', E(...C, 146)); each(8, i => { const p = (q, a) => pol(...C, q, -90 + i * 45 + a); r(i % 2 ? 'R' : 'O', P([C, p(62, -22.5), p(134, 0), p(62, 22.5)]), 5) }); r('Y', E(...C, 30), 5) })
-  for (let k = Math.floor((END - 1) / N); k >= 0; k--) {
-    const from = k * N, to = Math.min(END, from + N)
-    // the steps of this turn, from the lowest up; each lies level and ends in a brown nosing
-    for (let i = to - 1; i >= from; i--) { const d = D(i / N), t0 = i / N, t1 = (i + 1) / N, flat = (q0, q1, u0 = t0, u1 = t1) => SEC(...C, q0 / d, q1 / d, A0 + 360 * u0, A0 + 360 * u1)
-      const q0 = (Math.min(edge(t0), edge(t1)) - 12) * d // hidden under the string
-      at('step', 0, 0, 1, 0, () => r(i % 2 ? 'S' : 'O', flat(q0, OUT), 6))
-      if (i < 2 * N) at('nosing', 0, 0, 1, 0, () => r('B', flat(q0, OUT, t1 - .0088 * Math.max(1, d), t1), 5)); else if (i < END - 1) ink(L([pt(IN + 100, t1 - .008, d), pt(735, t1 - .008, d)]), 4) }
-    const a = from / N, b = to / N
-    at('string', 0, 0, 1, 0, () => r('G', k ? strip(a, b, edge, low) : (() => { const run = (h, t0, t1, n) => O(rose8(n + 1, i => { const u = t0 + (t1 - t0) * i / n; return pol(...C, h(u), A0 + 360 * u) })), on = s => s.map(([o, ...v]) => [o === 'M' ? 'L' : o, ...v]); return [...run(edge, 0, LAST, 16), ...on(run(t => rail(t) - half(t), LAST, 1, 8)), ...on(run(low, 1, 0, 24)), ['Z']] })(), 9))
-    // balusters on the edge of each step, so that every gap shows one step; on the near steps a second one between them
-    for (let i = from * 2; i < to * 2; i++) { if (i % 2 === 0 && i > 27) continue; const t = i % 2 ? ((i >> 1) + 1) / N - .0045 : ((i >> 1) + .48) / N, r0 = edge(t) - 4, r1 = rail(t), A = A0 + 360 * t; if (r1 - half(t) - r0 < 24) continue
-      at('spindle', 0, 0, 1, 0, () => { const n = pol(0, 0, i === 31 ? 22 : (i < 6 ? 23 : 19) / Math.min(1, D(t)), A + 90), p = pol(...C, r0, A), q = pol(...C, r1, A); r('M', P([[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]], [q[0] + n[0], q[1] + n[1]], [q[0] - n[0], q[1] - n[1]]]), 5) }) }
-    at('rail', 0, 0, 1, 0, () => r('U', strip(a, b, t => rail(t) + half(t), t => rail(t) - half(t)), 11))
-    // a newel post with its ball where one flight ends and the next begins, and at the foot of the stair
-    const A = A0 + 360 * b, h = half(b), in0 = low(b) - (b > 2.5 ? 34 : 12), put = (q, w) => { const p = pol(...C, q, A), n = pol(0, 0, w, A + 90); return [p[0] + n[0], p[1] + n[1]] }
-    at('post', 0, 0, 1, 0, () => bold(() => r('B', P([put(in0, -h - 4), put(in0, h + 4), put(rail(b), h + 1), put(rail(b), -h - 1)])), 3))
-    at('knob', 0, 0, 1, 0, () => bold(() => r('Y', E(...pol(...C, rail(b), A), h + 14)), 3))
-  }
+scene('spiralstairs', 'Spiral Staircase', () => at('well', 0, 0, 1, 0, () => {
+  // One leans over the rail at the top and looks down the well. Every turn is the turn above it, smaller by the factor Z, so that
+  // string, balusters, rail and steps keep their proportions all the way down. t counts the turns; R(t) is the inner edge of the string.
+  const C = [750, 750], N = 16, Z = .57, A0 = 202, STEPS = 42, E0 = .5 / N, END = STEPS / N + E0, START = -.75, R = t => 1062 * Z ** t, place = (q, t) => pol(...C, q * R(t), A0 + 360 * t)
+  const STRING = 1.13, RAIL = [1.3, 1.43], ABOVE = 1 / Z + .05 // as shares of R: the string, the handrail, and where a step hides under the turn above
+  const strip = (a, b, p, q) => { const n = Math.max(2, Math.round((b - a) * 24)), run = (s, back) => O(Array.from({ length: n + 1 }, (_, i) => place(s, back ? b - (b - a) * i / n : a + (b - a) * i / n))); const [[, ...v], ...w] = run(q, true); return [...run(p), ['L', ...v], ...w, ['Z']] }
+  // the floor at the bottom with its star
+  at('floor', 0, 0, 1, 0, () => { each(8, i => r(i % 2 ? 'K' : 'M', SEC(...C, 172, 470, i * 45 - 33.75, i * 45 + 11.25), 5)); each(16, i => r(i % 2 ? 'S' : 'G', SEC(...C, 126, 184, i * 22.5, (i + 1) * 22.5), 5)); r('Y', E(...C, 126)); each(8, i => { const p = (q, a) => pol(...C, q, -90 + i * 45 + a); r(i % 2 ? 'R' : 'O', P([C, p(50, -22.5), p(i % 2 ? 86 : 102, 0), p(50, 22.5)]), 5) }); r('Y', E(...C, 27), 5) })
+  // the steps, from the lowest up
+  for (let i = STEPS - 1; i >= START * N; i--) { const t0 = i / N + E0, t1 = t0 + 1 / N
+    at('tread', 0, 0, 1, 0, () => r(i % 2 ? 'S' : 'O', strip(t0, t1, 1.05, ABOVE), 6))
+    at('nose', 0, 0, 1, 0, () => r('B', strip(t1 - .0145, t1, 1.36, ABOVE), 5)) }
+  // a baluster on the edge of every step, in line with the nosing beyond the rail; its ends are hidden under the string and the rail
+  for (let i = START * N; i < STEPS; i++) { const t = i / N + E0 - .0055, n = pol(0, 0, 4 + .048 * R(t), A0 + 360 * t + 90), p = place(1.06, t), q = place(1.36, t)
+    at('bar', 0, 0, 1, 0, () => r('M', P([[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]], [q[0] + n[0], q[1] + n[1]], [q[0] - n[0], q[1] - n[1]]]), 5)) }
+  at('string', 0, 0, 1, 0, () => r('G', strip(START, END, 1, STRING), 10))
+  at('rail', 0, 0, 1, 0, () => r('U', strip(START, END, ...RAIL), 10))
+  // the newel post at the foot of the stair: it stands on the floor on its base and carries the rail and a ball
+  at('newel', ...place(1, END), 1, A0 + 360 * END, () => bold(() => { r('B', Q(-10, -19, 110, 38)); r('R', RR(-18, -34, 32, 68, 8)); r('Y', E(.365 * R(END), 0, 33)) }, 3))
 })),
 scene('libraryhall', 'Great Reading Room', () => {
   const c = camera(0, 285, -520, 0, 900, 750, 860), D = 1500, W = 500, H = 640, bay = 300
