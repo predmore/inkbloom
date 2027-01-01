@@ -71,22 +71,22 @@ export const sunflowers = (() => {
   // Jug: first its mouth, then every stem standing in it, then the front
   bold(() => r('jug-mouth', 'brown', B('580,872! 620,842 700,830 800,830 860,840 884,864 868,900! 750,914 640,904')), 5)
   const stem = (n, p) => { bold(() => r(n, 'green', s.tube(p, [17, 16, 17], 0, 1, false)), 2); ink(TICKS(p, 5, 12, 60), 3) }
-  stem('stem-3', [[776, 950], [880, 690], [1130, 330]]); stem('stem-2', [[776, 960], [916, 800], [1080, 640]]); stem('stem-1', [[690, 950], [580, 770], [380, 672]]); stem('stem-0', [[738, 950], [700, 700], [620, 480]])
+  stem('stem-3', [[776, 950], [880, 690], [1130, 330]]); stem('stem-2', [[776, 960], [916, 800], [1080, 640]]); stem('stem-1', [[690, 950], [590, 756], [392, 654]]); stem('stem-0', [[738, 950], [700, 700], [620, 480]])
   // `ribs`: where side veins leave the midrib, on which sides, and where the midrib ends, for leaves half hidden behind petals
   const leaf = (i, x, y, a, l, w, k = 1, ribs = [[.24, .4, .56], [1, -1], .74]) => { bold(() => r('leaf-' + i, 'green', put(B(`0,0! ${l * .06},${-w * .34} ${l * .26},${-w * .58} ${l * .6},${-w * .42} ${l},0! ${l * .62},${w * .4} ${l * .3},${w * .56} ${l * .06},${w * .36}`), x, y, a, k)), 3); ink(put(s.join(O([[l * .1, 0], [l * ribs[2] * .54, -w * .03], [l * ribs[2], 0]]), ...ribs[0].flatMap(t => ribs[1].map(m => O([[l * t, 0], [l * t + l * .07, m * w * .14], [l * t + l * .12, m * w * .26]])))), x, y, a, k), 4) }
-  leaf(1, 560, 806, 166, 260, 170, 1, [[.18, .32], [1, -1], .4]); leaf(2, 925, 806, 6, 290, 120, 1, [[.16, .3], [1], .4]); leaf(6, 520, 716, -132, 270, 170); leaf(4, 690, 760, -154, 150, 110);
+  leaf(1, 614, 800, 170, 312, 160, 1, [[.18, .32], [1, -1], .4]); leaf(2, 925, 806, 6, 290, 120, 1, [[.16, .3], [1], .4]); leaf(6, 1092, 388, -146, 132, 92, 1, [[.3, .52], [1, -1], .78]); leaf(4, 690, 760, -154, 150, 110);
   // Sunflowers: a back and a front row of petals about a disc whose seeds lie in spirals
   const flower = (n, x, y, k, c, t, sq = 1, tilt = 0) => {
     const f = sh => s.move(s.move(sh, { sx: k, sy: k * sq }), { x, y, rot: tilt }), N = 11, st = 360 / N
-    for (const back of [1, 0]) each(N, i => { const g = sh => f(s.move(sh, { rot: (i + back / 2) * st + t + (i * 7 % 3 - 1) * 3 })), l = (back ? 290 : 256) - (i * 5 % 3) * 10, w = back ? 60 : 50, b = (i * 3 % 5 - 2) * 6
-      r(`${n}-${back ? 'back' : 'petal'}-${i + 1}`, c[back], g(B(`80,0! 124,${-w * .74} 176,${-w + b} 226,${-w * .6 + b} ${l},${b}! 222,${w * .66 + b} 172,${w} 124,${w * .74}`)), 8)
+    for (const back of [1, 0]) each(N, i => { const sway = j => (j % N * 7 % 3 - 1) * 3, g = sh => f(s.move(sh, { rot: (i + back / 2) * st + t + (back ? (sway(i) + sway(i + 1)) / 2 : sway(i)) })), l = (back ? 290 : 256) - (i * 5 % 3) * 10, w = back ? 60 : 50, b = (i * 3 % 5 - 2) * 6
+      r(`${n}-${back ? 'back' : 'petal'}-${i + 1}`, c[back], g(back ? B(`80,0! 130,-34 190,-42 238,-28 ${l + 18},0! 238,28 190,42 130,34`) : B(`80,0! 124,${-w * .74} 176,${-w + b} 226,${-w * .6 + b} ${l},${b}! 222,${w * .66 + b} 172,${w} 124,${w * .74}`)), 8)
       if (!back) ink(g(s.join(O([[134, -3], [174, b * .4], [l - 40, b]]), O(`142,-22 168,${-24 + b * .5} 194,${-18 + b}`), O(`142,22 168,${24 + b * .5} 194,${18 + b}`))), 4) })
     bold(() => r(n + '-disc', 'brown', f(E(0, 0, 118))), 3); r(n + '-seeds', 'orange', f(E(0, 0, 66)), 6)
     each(22, i => ink(f(s.move(E(103, 0, 9, 5), { rot: i * 360 / 22 })), 4)); each(15, i => ink(f(E(...s.polar(0, 0, 15 * Math.sqrt(i), i * 137.5), 2.5)), 4, true))
   }
   flower('half', 1084, 612, .94, ['orange', 'yellow'], 10, .84, 34); flower('main', 620, 420, 1.16, ['yellow', 'orange'], 4, .96, -20)
   // One in profile, looking to the left: far petals, the disc as a narrow ellipse, near petals that fan forward, the green calyx behind
-  { const f = sh => put(sh, 288, 672, -14, 1), pet = (n, c, x, y, a, l, w, vein = true) => { const g = sh => f(put(sh, x, y, a)); r(n, c, g(B(`0,0! ${l * .26},${-w * .8} ${l * .6},${-w} ${l * .84},${-w * .5} ${l},0! ${l * .84},${w * .5} ${l * .6},${w} ${l * .26},${w * .8}`)), 8); if (vein) ink(g(O(`${l * .34},0 ${l * .56},4 ${l * .8},0`)), 4) }
+  { const f = sh => put(sh, 276, 684, -14, 1), pet = (n, c, x, y, a, l, w, vein = true) => { const g = sh => f(put(sh, x, y, a)); r(n, c, g(B(`0,0! ${l * .26},${-w * .8} ${l * .6},${-w} ${l * .84},${-w * .5} ${l},0! ${l * .84},${w * .5} ${l * .6},${w} ${l * .26},${w * .8}`)), 8); if (vein) ink(g(O(`${l * .34},0 ${l * .56},4 ${l * .8},0`)), 4) }
     for (const [i, x, y, a, l] of [[1, 6, -92, -122, 140], [2, 6, 92, 122, 140], [3, -14, -66, -149, 150], [4, -14, 66, 149, 150], [5, -22, -24, -172, 160], [6, -22, 24, 172, 160]]) pet('side-back-' + i, 'orange', x, y, a, l, 32)
     bold(() => r('side-disc', 'brown', f(E(0, 0, 40, 112))), 2); times(9, i => ink(f(E(...s.polar(0, 0, 1, i * 40 + 20).map((v, j) => v * [22, 84][j]), 5, 7)), 4)); for (const y of [-40, 0, 40]) ink(f(E(-2, y, 3)), 3, true)
     for (const [i, x, y, a, l] of [[1, 28, -98, -96, 132], [2, 28, 98, 96, 132], [3, 44, -66, -70, 140], [4, 44, 66, 70, 140]]) pet('side-petal-' + i, 'yellow', x, y, a, l, 30)
