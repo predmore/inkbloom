@@ -132,7 +132,7 @@ progress starts at zero. Nothing old is deleted: the saves of 1.3 stay in `profi
 
 ## The drawings
 
-From 30 areas to 219: 98 easy (under 80 areas), 232 medium, 191 intricate (120 and more). Each one is a composition of its own,
+From 30 areas to 219: 98 easy (under 80 areas), 231 medium, 192 intricate (120 and more). Each one is a composition of its own,
 drawn to one [standard](docs/art-standard.md).
 
 [wildlife](preview/sheets/wildlife.png) · [birds](preview/sheets/birds.png) · [ocean life](preview/sheets/ocean.png) · [small wonders](preview/sheets/wonders.png) · [pets](preview/sheets/pets.png) · [flowers](preview/sheets/flowers.png) · [garden corners](preview/sheets/gardens.png) · [landscapes](preview/sheets/landscapes.png) · [coast and harbor](preview/sheets/coast.png) · [around the world](preview/sheets/travel.png) · [architecture](preview/sheets/buildings.png) · [cozy rooms](preview/sheets/interiors.png) · [still life](preview/sheets/stilllife.png) · [kitchen treats](preview/sheets/kitchen.png) · [seasons](preview/sheets/seasons.png) · [night and space](preview/sheets/sky.png) · [storybook](preview/sheets/storybook.png) · [journeys](preview/sheets/journeys.png) · [stained glass](preview/sheets/glass.png) · [patterns](preview/sheets/patterns.png)
